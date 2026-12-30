@@ -1,5 +1,6 @@
 "use client";
 
+import type { PostingView } from "@/lib/roznamcha/posting-view";
 import type { LedgerBill } from "@/lib/reports/detailed-ledger-source";
 
 import { apiFetch, apiGet } from "@/lib/api/client";
@@ -73,6 +74,7 @@ export type LedgerStatementLine = {
   createdByCode?: string | null;
   entrySerialNo?: string | null;
   bill?: LedgerBill | null;
+  posting?: PostingView | null;
 };
 
 export async function listLedgerReportLedgers(params: {

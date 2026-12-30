@@ -46,6 +46,8 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { translateValue } from "@/lib/i18n/table-values";
 import { rtlLanguages } from "@/lib/i18n/languages";
+import { postingDetailLines, postingTypeLabel } from "@/lib/roznamcha/posting-view";
+import { PostingBookCell, PostingDetailsCell, PostingTypeCell } from "@/components/ledger/posting-cells";
 import type { LedgerBillKind } from "@/lib/reports/detailed-ledger-source";
 
 type SessionInfo = {
@@ -110,21 +112,15 @@ export function UnifiedDetailedLedgerView() {
     const kind = line.bill?.kind ?? line.category;
     return kind && kind !== "other" && kind !== "opening" ? L(`ldg.cat_${kind}`, BILL_TYPES[kind as LedgerBillKind]?.[1] ?? kind) : "";
   };
-  const entryTypeText = (line: LedgerStatementLine) => [entryBook(line), entryKind(line)].filter(Boolean).join(" · ");
-  const formatQuantity = (n: number) => n.toLocaleString(lang, { maximumFractionDigits: 3 });
-  const billDetails = (line: LedgerStatementLine): [string, string][] => {
-    const bill = line.bill;
-    if (!bill) return [];
-    return [
-      ...(bill.quantity !== null ? [[tr("Quantity"), `${formatQuantity(bill.quantity)}${bill.unit ? ` ${tv(bill.unit)}` : ""}`] as [string, string]] : []),
-      ...(bill.grossKg !== null ? [[tr("Gross Weight"), `${formatQuantity(bill.grossKg)} kg`] as [string, string]] : []),
-      ...(bill.netKg !== null ? [[tr("Net Weight"), `${formatQuantity(bill.netKg)} kg`] as [string, string]] : []),
-      ...(bill.purchaseAmount !== null && bill.purchaseCurrency
-        ? [[tr("Purchase Amount"), `${fmt(bill.purchaseAmount)} ${bill.purchaseCurrency}`] as [string, string]] : []),
-    ];
+  const postingLines = (line: LedgerStatementLine) => line.posting
+    ? postingDetailLines(line.posting, { currency: line.currency, amount: line.debit || line.credit || 0, usdAmount: line.usdAmount, usdRate: line.usdRate, canSeeUsd: isSuperAdmin }, lang, (goods) => localizeGoods(goods, lang))
+    : [];
+  const typeText = (line: LedgerStatementLine) => {
+    const type = (line.posting && postingTypeLabel(line.posting, lang)) || entryKind(line) || entryBook(line);
+    return line.posting?.bank ? `${type} · ${line.posting.bank}` : type;
   };
-  const statementDescription = (line: LedgerStatementLine) =>
-    [localizeGoods(line.bill?.goods, lang), line.description, ...billDetails(line).map(([label, value]) => `${label}: ${value}`)].filter(Boolean).join(" · ");
+  const numberText = (line: LedgerStatementLine) => line.posting?.number || statementReference(line);
+  const statementDescription = (line: LedgerStatementLine) => postingLines(line).join(" · ") || line.description || "";
 
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -362,20 +358,19 @@ export function UnifiedDetailedLedgerView() {
   // Dr comes before Cr everywhere. USD columns only for Super Admin.
   const buildExportTable = () => {
     const headers = [
-      tr("Date"), tr("Serial No"), L("lgdet.col_roznamcha", "Roznamcha"), L("lgdet.col_roznamcha_no", "Roznamcha No."),
-      L("lgdet.col_user_name", "User Name"), tr("User Code"), L("lgdet.col_country", "Country"), tr("Branch"),
-      L("ldg.bill_no", "Bill No"), tr("Description / Particulars"), tr("Debit (Dr)"), tr("Credit (Cr)"), tr("Balance"),
+      tr("Date"), tr("Serial No"), L("pv.col_book", "Roz."), L("pv.col_book_no", "Roz. No."), L("pv.col_user", "User"), tr("Branch"),
+      L("pv.col_type", "Type"), L("pv.col_number", "Number"), L("pv.col_details", "Details"), tr("Debit (Dr)"), tr("Credit (Cr)"), tr("Balance"),
       ...(showUsd ? [tr("USD Rate"), tr("Dr (USD)"), tr("Cr (USD)"), L("ldg.usd_balance", "Balance (USD)")] : [])
     ];
     const rows = calculatedTotals.lines.map((line) => [
       line.entryDate?.split("T")[0] || "",
       statementSerial(line) || "",
-      entryTypeText(line),
-      statementSerial(line) || "",
-      line.createdByName || "", line.createdByCode || "",
-      header?.countryName || "",
-      line.branchName || line.branchCode || "",
-      statementReference(line) || "",
+      line.posting?.book ?? entryBook(line),
+      line.posting?.bookNo ?? "",
+      line.createdByCode || line.createdByName || "",
+      line.branchCode || line.branchName || "",
+      typeText(line),
+      numberText(line) || "",
       statementDescription(line),
       line.debit || 0, line.credit || 0, line.runningBalance || 0,
       ...(showUsd ? [line.usdRate || 0, line.drUsd || 0, line.crUsd || 0, line.runningUsd || 0] : [])
@@ -587,8 +582,8 @@ export function UnifiedDetailedLedgerView() {
         closingBalance: calculatedTotals.running,
         lines: calculatedTotals.lines.map((l) => {
           const serial = statementSerial(l);
-          const rznNo = serial;
-          const rznName = entryTypeText(l);
+          const rznNo = l.posting ? l.posting.bookNo ?? "—" : serial;
+          const rznName = l.posting?.book ?? entryBook(l);
           const userCode = l.createdByCode ?? null;
           const lineBranchCode = l.branchCode ?? null;
 
@@ -598,12 +593,12 @@ export function UnifiedDetailedLedgerView() {
             entryNo: serial || l.referenceNo || null,
             rznNo: rznNo || null,
             rznName,
-            manualRef: statementReference(l),
+            manualRef: numberText(l),
+            type: typeText(l),
             source: l.sourceTable,
             branch: l.branchName ?? null,
             branchCode: lineBranchCode,
-            user: l.createdByName,
-            country: countryName,
+            user: userCode ? null : l.createdByName,
             userCode,
             description: statementDescription(l),
             currency: l.currency,
@@ -1006,12 +1001,13 @@ export function UnifiedDetailedLedgerView() {
             <thead>
               <tr className="bg-[#fef3c7] text-[#78350f] dark:bg-amber-950/80 dark:text-amber-200 border-b-2 border-amber-300 dark:border-amber-700 font-bold">
                 <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 text-center min-w-[6.5rem]">{L("lgdet.col_date_serial", "Date / Serial")}</Th>
-                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[8rem]">{L("lgdet.col_roznamcha", "Roznamcha")}</Th>
-                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[8rem]">{L("lgdet.col_user_name", "User Name")}</Th>
-                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[6rem]">{L("lgdet.col_country", "Country")}</Th>
-                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[7rem]">{tr("Branch")}</Th>
-                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[7rem]">{L("ldg.bill_no", "Bill No")}</Th>
-                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[14rem] whitespace-normal">{tr("Description / Particulars")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{L("pv.col_book", "Roz.")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{L("pv.col_book_no", "Roz. No.")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{L("pv.col_user", "User")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{tr("Branch")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{L("pv.col_type", "Type")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60">{L("pv.col_number", "Number")}</Th>
+                <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 min-w-[19rem]">{L("pv.col_details", "Details")}</Th>
                 <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 text-end min-w-[7rem] !text-rose-800 dark:!text-rose-300">{tr("Debit (Dr)")}</Th>
                 <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 text-end min-w-[7rem] !text-emerald-800 dark:!text-emerald-300">{tr("Credit (Cr)")}</Th>
                 <Th className="px-2.5 py-2 whitespace-nowrap font-bold text-amber-950 dark:text-amber-100 border-x border-amber-200/60 dark:border-amber-800/60 text-end min-w-[7rem] font-black">{tr("Balance")}</Th>
@@ -1043,42 +1039,29 @@ export function UnifiedDetailedLedgerView() {
                     </div>
                   </td>
                   <td className="px-2.5 py-2 align-top whitespace-nowrap">
-                    <span className="block text-[11px] font-bold text-slate-800 dark:text-slate-200">{entryBook(line)}</span>
-                    {entryKind(line) ? <span className="mt-0.5 inline-block rounded bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-300">{entryKind(line)}</span> : null}
-                    <span className="block font-mono text-[11px] text-slate-500 dark:text-slate-400"><bdi dir="ltr">{statementSerial(line) || "—"}</bdi></span>
+                    {line.posting ? <PostingBookCell view={line.posting} lang={lang} /> : <span className="text-[11px] font-bold">{entryBook(line)}</span>}
                   </td>
-                  <td className="px-2.5 py-2 align-top text-slate-800 dark:text-slate-200">
-                    <div className="font-semibold">{line.createdByName ? <bdi>{line.createdByName}</bdi> : "—"}</div>
-                    {line.createdByCode ? (
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        <LedgerCodeDetails code={line.createdByCode} details={[
-                          [tr("User Code"), line.createdByCode], [tr("Full Name"), line.createdByName],
-                        ]} />
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-2.5 py-2 align-top text-slate-700 dark:text-slate-300">{header?.countryName ? <bdi>{header.countryName}</bdi> : "—"}</td>
-                  <td className="px-2.5 py-2 align-top text-slate-700 dark:text-slate-300">
-                    <div>{line.branchName ? <bdi>{line.branchName}</bdi> : "—"}</div>
-                    {line.branchCode ? (
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        <LedgerCodeDetails code={line.branchCode} details={[
-                          [tr("Branch Code"), line.branchCode], [tr("Branch Name"), line.branchName],
-                        ]} />
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-2.5 py-2 align-top font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                    <LedgerCodeDetails code={statementReference(line)} details={[
-                      [L("ldg.bill_no", "Bill No"), line.bill?.number || line.billNo], [L("ldg.voucher_no", "Voucher No"), line.referenceNo],
+                  <td className="px-2.5 py-2 align-top whitespace-nowrap font-mono text-[11px] text-slate-600 dark:text-slate-300"><bdi dir="ltr">{line.posting?.bookNo || "—"}</bdi></td>
+                  <td className="px-2.5 py-2 align-top whitespace-nowrap text-slate-700 dark:text-slate-300">
+                    <LedgerCodeDetails code={line.createdByCode || line.createdByName} details={[
+                      [tr("User Code"), line.createdByCode], [tr("Full Name"), line.createdByName],
                     ]} />
                   </td>
-                  <td className="px-2.5 py-2 align-top text-slate-700 dark:text-slate-300 min-w-[14rem] max-w-sm leading-snug">
-                    {line.bill?.goods && <div className="font-semibold">{localizeGoods(line.bill.goods, lang)}</div>}
-                    {billDetails(line).map(([label, value]) => (
-                      <div key={label} className="text-[11px] whitespace-nowrap"><span>{label}: </span><bdi>{value}</bdi></div>
-                    ))}
-                    <div>{line.description || (!line.bill ? "—" : null)}</div>
+                  <td className="px-2.5 py-2 align-top whitespace-nowrap text-slate-700 dark:text-slate-300">
+                    <LedgerCodeDetails code={line.branchCode || line.branchName} details={[
+                      [tr("Branch Code"), line.branchCode], [tr("Branch Name"), line.branchName], [L("lgdet.col_country", "Country"), header?.countryName],
+                    ]} />
+                  </td>
+                  <td className="px-2.5 py-2 align-top">
+                    {line.posting ? <PostingTypeCell view={line.posting} lang={lang} fallback={entryKind(line)} /> : typeText(line)}
+                  </td>
+                  <td className="px-2.5 py-2 align-top font-mono font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                    <LedgerCodeDetails code={numberText(line)} details={[
+                      [L("ldg.bill_no", "Bill No"), line.posting?.billNo || line.bill?.number || line.billNo], [L("ldg.voucher_no", "Voucher No"), line.referenceNo],
+                    ]} />
+                  </td>
+                  <td className="px-2.5 py-2 align-top text-slate-700 dark:text-slate-300 min-w-[19rem] max-w-sm leading-snug">
+                    <PostingDetailsCell lines={postingLines(line)} fallback={line.description} />
                   </td>
                   <td className="px-2.5 py-2 align-top text-end font-mono tabular-nums whitespace-nowrap min-w-[7rem] font-bold text-rose-600 dark:text-rose-400">
                     {line.debit ? <bdi dir="ltr">{fmt(line.debit)}</bdi> : "—"}
@@ -1118,7 +1101,7 @@ export function UnifiedDetailedLedgerView() {
 
               {calculatedTotals.lines.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={showUsd ? 14 : 10} className="text-center py-10 text-slate-400">
+                  <td colSpan={showUsd ? 15 : 11} className="text-center py-10 text-slate-400">
                     <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-30" />
                     <p className="text-sm font-semibold">{tr("No ledger transactions found for the selected period.")}</p>
                     <p className="text-xs mt-1">{tr("Please choose an account from the search selector above or adjust your date range.")}</p>
@@ -1128,7 +1111,7 @@ export function UnifiedDetailedLedgerView() {
 
               {loading && (
                 <tr>
-                  <td colSpan={showUsd ? 14 : 10} className="text-center py-10 text-slate-500">
+                  <td colSpan={showUsd ? 15 : 11} className="text-center py-10 text-slate-500">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
                     <p className="text-xs font-semibold">{tr("Loading live ledger statement from database...")}</p>
                   </td>

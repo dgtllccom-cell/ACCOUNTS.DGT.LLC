@@ -1,5 +1,6 @@
 import { sqlInvestmentEntryVisible, filterInvestmentRows } from "@/lib/investment/access";
 import { attachLocalPurchaseSource } from "@/lib/roznamcha/local-purchase-source";
+import { attachSourceBills } from "@/lib/roznamcha/attach-source-bills";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { resolveReportScope } from "@/lib/permissions/middleware";
 import { applyDailyUsdRates, canViewUsd } from "@/lib/roznamcha/daily-usd-rate";
@@ -402,7 +403,7 @@ export async function GET(request: NextRequest) {
       : slice.map((row) => ({ ...row, roznamcha_lines: (row.roznamcha_lines ?? []).map((l: any) => ({ ...l, usd_rate: null, usd_amount: null })) }));
 
     return apiOk({
-      entries: await attachLocalPurchaseSource(pageRows as any[]),
+      entries: await attachSourceBills(await attachLocalPurchaseSource(pageRows as any[]), showUsd),
       canViewUsd: showUsd,
       // decides what the Branch column shows: code (global), branch names (country), nothing (own branch)
       viewerLevel: resolveReportScope(session).level,
