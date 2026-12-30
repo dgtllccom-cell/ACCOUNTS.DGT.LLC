@@ -280,12 +280,16 @@ export function LocalPurchaseTransferPaymentView({
   const [postError, setPostError] = useState<string | null>(null);
   const postingLock = useRef(false);
 
-  useEffect(() => {
-    // Reset only when a different bill is opened: a list reload hands back the same bill as a new object, and that must
-    // not wipe the reviewer's tick or a failed-post message.
+  // Reset only when a different bill is opened: a list reload hands back the same bill as a new object, and that must not
+  // wipe the reviewer's tick or a failed-post message. Done while rendering, not in an effect: an effect runs after the
+  // bill is already on screen and could remove a tick set in that moment.
+  const viewingBillId = viewingBill?.id ?? null;
+  const [reviewBillId, setReviewBillId] = useState<string | null>(null);
+  if (viewingBillId !== reviewBillId) {
+    setReviewBillId(viewingBillId);
     setReviewConfirmed(false);
     setPostError(null);
-  }, [viewingBill?.id]);
+  }
 
   // Edit Form State
   const [editForm, setEditForm] = useState({
