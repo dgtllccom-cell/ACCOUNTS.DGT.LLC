@@ -148,18 +148,15 @@ export default function GlobalClientError({
         </div>
 
         {/* Detailed Error Box */}
-        <div className="rounded-xl bg-slate-900 text-slate-100 p-4 text-left font-mono text-[11px] space-y-1.5 overflow-x-auto max-h-48 border border-slate-800" dir="ltr">
-          <div className="flex items-center justify-between text-[11px] text-amber-400 border-b border-slate-800 pb-1">
+        <div className="rounded-xl bg-slate-50 text-slate-800 p-4 text-left font-mono text-[11px] space-y-1.5 overflow-x-auto max-h-48 border border-slate-200" dir="ltr">
+          <div className="flex items-center justify-between text-[11px] text-slate-600 border-b border-slate-200 pb-1">
             <span>{error?.name || tt("error_fallback", "Error")}</span>
-            <button onClick={handleCopyDiagnostic} className="hover:text-white flex items-center gap-1">
-              {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            <button onClick={handleCopyDiagnostic} className="hover:text-slate-900 flex items-center gap-1">
+              {copied ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
               {copied ? tt("copied", "Copied") : tt("copy_diagnostic", "Copy Diagnostic")}
             </button>
           </div>
-          <p className="font-bold text-rose-300">{error?.message || tt("unknown_error", "Unknown client error")}</p>
-          {error?.stack && (
-            <pre className="text-[11px] text-slate-400 whitespace-pre-wrap opacity-90">{error.stack}</pre>
-          )}
+          <p className="font-bold text-rose-700">{error?.message || tt("unknown_error", "Unknown client error")}</p>
         </div>
 
         {/* Action Buttons */}

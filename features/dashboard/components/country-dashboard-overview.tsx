@@ -293,7 +293,7 @@ export function CountryDashboardOverview({ data }: CountryDashboardOverviewProps
       value: formatMoney(data.stockValueTotal || 0, currency),
       badge: "↑ +0%",
       badgeType: "up",
-      link: "/dashboard/journal-stock",
+      link: "/dashboard/inventory/journal-stock",
       iconBg: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400",
       icon: <Banknote className="h-5 w-5" />,
       illustration: <IsoPackage3D className="w-14 h-14" />

@@ -109,26 +109,23 @@ export default function GlobalError({
 
   return (
     <html lang={lang} dir={isRtl ? "rtl" : "ltr"}>
-      <body style={{ margin: 0, padding: 0, fontFamily: "system-ui, -apple-system, sans-serif", backgroundColor: "#0f172a", color: "#f8fafc", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <div style={{ maxWidth: "480px", width: "90%", margin: "auto", padding: "2rem", backgroundColor: "#1e293b", borderRadius: "1rem", border: "1px solid #334155", textAlign: "center", boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)" }}>
+      <body style={{ margin: 0, padding: 0, fontFamily: "system-ui, -apple-system, sans-serif", backgroundColor: "#f8fafc", color: "#0f172a", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ maxWidth: "480px", width: "90%", margin: "auto", padding: "2rem", backgroundColor: "#ffffff", borderRadius: "1rem", border: "1px solid #e2e8f0", textAlign: "center", boxShadow: "0 20px 25px -5px rgba(15, 23, 42, 0.12)" }}>
           <div style={{ width: "48px", height: "48px", margin: "0 auto 1rem", borderRadius: "1rem", backgroundColor: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px" }}>
             ⚠️
           </div>
-          <div style={{ fontSize: "11px", fontFamily: "monospace", color: "#94a3b8", marginBottom: "8px" }}>
+          <div style={{ fontSize: "11px", fontFamily: "monospace", color: "#475569", marginBottom: "8px" }}>
             {tt("reference_id", "Reference ID:")} {refId}
           </div>
           <h2 style={{ fontSize: "1.25rem", fontWeight: 900, marginBottom: "0.5rem" }}>
             {tt("diagnostic_notice", "Application Diagnostic Notice")}
           </h2>
-          <p style={{ fontSize: "0.85rem", color: "#94a3b8", lineHeight: 1.5, marginBottom: "1rem" }}>
+          <p style={{ fontSize: "0.85rem", color: "#475569", lineHeight: 1.5, marginBottom: "1rem" }}>
             {tt("exception_occurred", "A client-side execution exception occurred. Details:")}
           </p>
 
-          <div style={{ textAlign: "left", backgroundColor: "#090d16", padding: "12px", borderRadius: "8px", border: "1px solid #1e293b", fontSize: "11px", fontFamily: "monospace", color: "#f87171", marginBottom: "1.5rem", overflowX: "auto", maxHeight: "140px" }}>
+          <div style={{ textAlign: "left", backgroundColor: "#f1f5f9", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "11px", fontFamily: "monospace", color: "#b91c1c", marginBottom: "1.5rem", overflowX: "auto", maxHeight: "140px" }}>
             <strong>{error?.name}: {error?.message}</strong>
-            {error?.stack && (
-              <pre style={{ margin: "8px 0 0 0", fontSize: "10px", opacity: 0.8, whiteSpace: "pre-wrap" }}>{error.stack}</pre>
-            )}
           </div>
 
           <div style={{ display: "flex", gap: "0.5rem" }}>
@@ -140,7 +137,7 @@ export default function GlobalError({
             </button>
             <button
               onClick={() => (window.location.href = "/dashboard")}
-              style={{ flex: 1, padding: "0.75rem", backgroundColor: "transparent", color: "#cbd5e1", border: "1px solid #475569", borderRadius: "0.75rem", fontWeight: "bold", fontSize: "0.85rem", cursor: "pointer" }}
+              style={{ flex: 1, padding: "0.75rem", backgroundColor: "transparent", color: "#334155", border: "1px solid #cbd5e1", borderRadius: "0.75rem", fontWeight: "bold", fontSize: "0.85rem", cursor: "pointer" }}
             >
               🏠 {tt("dashboard", "Dashboard")}
             </button>

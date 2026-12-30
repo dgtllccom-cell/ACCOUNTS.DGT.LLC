@@ -475,7 +475,7 @@ export class UaeTaxService {
   sourceLink(line: Pick<UaeTaxLine, "source_module" | "source_id">): string {
     switch (line.source_module) {
       case "expenses_bill":
-        return `/dashboard/roznamcha/expenses?bill=${line.source_id}`;
+        return `/dashboard/roznamcha/expenses-bill?bill=${line.source_id}`;
       case "local_purchase":
         return `/dashboard/purchase/local-purchase?id=${line.source_id}`;
       case "purchase_order":

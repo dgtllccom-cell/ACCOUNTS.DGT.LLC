@@ -522,7 +522,7 @@ export function PaymentBillManagementView({ lang: langProp, clearingMenuOnly = f
             orderReference={form.bill_no || form.order_no || form.id}
             sourceTable="clearing_payment_bills"
             sourceId={form.id}
-            targetUrl={clearingMenuOnly ? `/dashboard/clearing-agent/payment-bill-entry?id=${form.id}` : `/dashboard/clearing-agent/payment-bill?id=${form.id}`}
+            targetUrl={`/dashboard/clearing-agent/payment-bill-entry?id=${form.id}`}
             defaultTask={tt("tc.please_complete_work", "Please review and complete assigned work.")}
             sourceCountryId={form.country_id || null}
             sourceCountryBranchId={form.country_branch_id || null}

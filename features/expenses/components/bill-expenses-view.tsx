@@ -1231,9 +1231,11 @@ function BillExpenseDetailModal({
     if (!res.ok) throw new Error(j?.error?.message || j?.error || j?.message || `HTTP ${res.status}`);
     return j;
   }
+  // Asked on the screen itself: the browser's own confirm box is silently dismissed in some browsers, so the click did nothing.
+  const [transferFor, setTransferFor] = useState<{ id: string; serialNo: string; hasAccounts?: boolean } | null>(null);
   async function transferLinked(b: { id: string; hasAccounts?: boolean }) {
     if (!b.hasAccounts) { setErr(lt("ebl.no_accounts", "Open the bill, choose the credit account and save it first.")); return; }
-    if (!window.confirm(lt("ebl.transfer_confirm", "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards."))) return;
+    setTransferFor(null);
     setRowBusy(b.id); setErr(null);
     try {
       // the server posts the accounts saved with the bill; the ids below are only required by the endpoint's schema
@@ -1557,7 +1559,7 @@ function BillExpenseDetailModal({
                             {/* paper-bill photo / PDF: the existing document store (entity "expenses_bill") */}
                             <span data-testid="linked-attach"><DocumentAttachmentIcon entityType="expenses_bill" entityId={b.id} className="h-6 px-2 py-0" /></span>
                             {!b.transferred && <Button data-testid="linked-edit-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void editLinked(b.id)}>{lt("ebl.edit", "Edit")}</Button>}
-                            {!b.transferred && <Button data-testid="linked-transfer-btn" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => void transferLinked(b)}>{lt("ebl.transfer", "Transfer to Journal")}</Button>}
+                            {!b.transferred && <Button data-testid="linked-transfer-btn" size="sm" className="h-6 px-2 text-[11px] font-bold" disabled={rowBusy === b.id} onClick={() => { if (b.hasAccounts) setTransferFor({ id: b.id, serialNo: b.serialNo, hasAccounts: true }); else void transferLinked(b); }}>{lt("ebl.transfer", "Transfer to Journal")}</Button>}
                             {b.transferred && canReopen && <Button data-testid="linked-reopen-btn" variant="outline" size="sm" className="h-6 px-2 text-[11px] font-bold text-amber-700" disabled={rowBusy === b.id} onClick={() => { setReopenReason(""); setReopenFor({ id: b.id, serialNo: b.serialNo }); }}>{lt("ebl.reopen", "Reopen")}</Button>}
                             {b.transferred && !canReopen && <span data-testid="linked-locked" className="inline-flex h-6 items-center text-slate-400" title={s.t("posting_locked_super_admin", "Locked. Only a Super Admin can reopen, edit or remove a transferred bill.")}><Lock className="h-3 w-3" /></span>}
                           </div>
@@ -1581,6 +1583,18 @@ function BillExpenseDetailModal({
               </Card>
 
               {err && <p className="rounded-md border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700">{err}</p>}
+
+              {transferFor && (
+                <SimpleModal onClose={() => setTransferFor(null)} title={`${lt("ebl.transfer", "Transfer to Journal")} — ${transferFor.serialNo}`} className="max-w-[520px] w-[94vw]">
+                  <div dir={s.dir} className="space-y-3 p-4 text-xs">
+                    <p className="rounded border border-amber-200 bg-amber-50 p-2 text-amber-900">{lt("ebl.transfer_confirm", "Post this bill to the journal? Debit: the linked bill's account. Credit: the account chosen on the bill. It is locked afterwards.")}</p>
+                    <div className="flex justify-end gap-2">
+                      <Button variant="outline" onClick={() => setTransferFor(null)}>{lt("common.cancel", "Cancel")}</Button>
+                      <Button data-testid="linked-transfer-confirm" disabled={rowBusy === transferFor.id} onClick={() => void transferLinked(transferFor)}>{lt("ebl.transfer", "Transfer to Journal")}</Button>
+                    </div>
+                  </div>
+                </SimpleModal>
+              )}
 
               {reopenFor && (
                 <SimpleModal onClose={() => setReopenFor(null)} title={`${lt("ebl.reopen_title", "Reopen transferred bill (Super Admin)")} — ${reopenFor.serialNo}`} className="max-w-[520px] w-[94vw]">

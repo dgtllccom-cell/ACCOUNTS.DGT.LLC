@@ -1746,7 +1746,7 @@ export function BranchGeneralReportView({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  window.location.href = `/dashboard/settings/countries?edit=${encodeURIComponent(country.id)}`;
+                                  window.location.href = `/dashboard/branch-management/country/${encodeURIComponent(country.id)}`;
                                 }}
                                 className="inline-flex items-center gap-0.5 rounded border border-indigo-200 bg-white px-2 py-0.5 text-[11px] font-bold text-indigo-700 shadow-xs hover:bg-indigo-50 transition-all whitespace-nowrap"
                                 title={tt("bgr.edit", "Edit")}
