@@ -27,6 +27,7 @@ const reviewSchema = z.object({
     unitPrice: nullableNum, amount: nullableNum, grossWeight: nullableNum, tareWeight: nullableNum, netWeight: nullableNum,
     lotNo: z.string().max(80).default(""), variety: z.string().max(120).default(""), quality: z.string().max(200).default(""),
     sourcePage: z.number().int().nullable().optional().transform((v) => v ?? null),
+    packages: nullableNum, packageUnit: z.string().max(30).default(""), brand: z.string().max(120).default(""),
   })).max(200),
   exchange: z.object({
     originalAmount: nullableNum, originalCurrency: z.string().max(3).default(""), finalCurrency: z.string().max(3).default(""),
