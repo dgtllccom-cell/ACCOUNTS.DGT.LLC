@@ -64,6 +64,8 @@ export type LedgerPrintLine = {
   branchCode?: string | null;
   /** the account's country, shown in its own column */
   country?: string | null;
+  /** bill type or payment way, printed above its number */
+  type?: string | null;
 };
 
 export type LedgerPrintData = {
@@ -343,8 +345,8 @@ export function buildLedgerStatementPrintHtml(
     { key: "date", label: L("col_date", "Date"), w: 7.5, cls: "nw date" },
     { key: "rznName", label: L("col_rzn_name", "Rzn. Name"), w: 8.0, cls: "txt" },
     { key: "rznNo", label: L("col_rzn_no", "Rzn. No."), w: 5.5, cls: "code" },
-    { key: "user", label: L("col_user_name", "User Name"), w: 9.0, cls: "txt" },
-    { key: "country", label: L("col_country", "Country"), w: 7.0, cls: "txt" },
+    { key: "user", label: L("col_user_name", "User Name"), w: 7.0, cls: "txt" },
+    { key: "type", label: t(lang as never, "pv.col_type" as never, "Type"), w: 9.0, cls: "txt" },
     { key: "details", label: L("col_details", "Details"), w: 14.0, cls: "txt" },
     { key: "debit", label: L("col_dr", "DR"), w: 7.5, cls: "num" },
     { key: "credit", label: L("col_cr", "CR"), w: 7.5, cls: "num" },
@@ -359,8 +361,8 @@ export function buildLedgerStatementPrintHtml(
     { key: "date", label: L("col_date", "Date"), w: 7.0, cls: "nw date" },
     { key: "rznName", label: L("col_rzn_name", "Rzn. Name"), w: 8.0, cls: "txt" },
     { key: "rznNo", label: L("col_rzn_no", "Rzn. No."), w: 5.0, cls: "code" },
-    { key: "user", label: L("col_user_name", "User Name"), w: 8.5, cls: "txt" },
-    { key: "country", label: L("col_country", "Country"), w: 6.5, cls: "txt" },
+    { key: "user", label: L("col_user_name", "User Name"), w: 6.5, cls: "txt" },
+    { key: "type", label: t(lang as never, "pv.col_type" as never, "Type"), w: 8.5, cls: "txt" },
     { key: "details", label: L("col_details", "Details"), w: 12.5, cls: "txt" },
     { key: "debit", label: L("col_dr", "DR"), w: 8.0, cls: "num" },
     { key: "credit", label: L("col_cr", "CR"), w: 8.0, cls: "num" },
@@ -468,8 +470,10 @@ export function buildLedgerStatementPrintHtml(
         return l.user || l.userCode
           ? `<span class="desc">${esc(l.user || l.userCode || "")}</span>${l.user && l.userCode ? `<span class="sub">${ltr(l.userCode)}</span>` : ""}`
           : `<span class="dash">—</span>`;
-      case "country":
-        return l.country ? esc(l.country) : `<span class="dash">—</span>`;
+      case "type":
+        return l.type || l.manualRef
+          ? `<span class="desc">${esc(l.type || "")}</span>${l.manualRef ? `<span class="sub">${ltr(l.manualRef)}</span>` : ""}`
+          : `<span class="dash">—</span>`;
       case "rznName": {
         // The source type is a label (translated), not business data.
         const known =
@@ -478,7 +482,7 @@ export function buildLedgerStatementPrintHtml(
             : l.source === "ledger_posting_batches"
             ? L("src_batch_posting", "Batch Posting")
             : null;
-        return esc(known || l.rznName || src(l.source) || "—");
+        return esc(l.rznName || known || src(l.source) || "—");
       }
       case "details": {
         const main = `<span class="desc">${esc(l.description || "—")}</span>`;
@@ -486,8 +490,7 @@ export function buildLedgerStatementPrintHtml(
           showUsd && foreign(l) && l.usdRate
             ? ` <span class="fx-meta">(${esc(l.currency)} @ ${ltr(l.usdRate)})</span>`
             : "";
-        const bill = l.manualRef ? `<span class="sub">${esc(L("bill_no", "Bill No"))}: ${ltr(l.manualRef)}</span>` : "";
-        return main + fxTag + bill;
+        return main + fxTag;
       }
       case "debit":
         return amtCell(l.debit);

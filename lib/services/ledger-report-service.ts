@@ -1,3 +1,4 @@
+import { postingView, type PostingView } from "@/lib/roznamcha/posting-view";
 import { accountReach, savedContacts, type AccountReach } from "@/lib/accounts/account-contact";
 import { sqlInvestmentAccountVisible, sqlInvestmentAccountReadable, filterInvestmentRows } from "@/lib/investment/access";
 import { LEDGER_BILL_TABLES, ledgerBillMatches, ledgerBillSource, ledgerSerialVisibility, projectLedgerBill, restrictLedgerBillCurrency } from "@/lib/reports/detailed-ledger-source";
@@ -92,6 +93,7 @@ export type LedgerStatementLine = {
   createdByCode?: string | null;
   entrySerialNo?: string | null;
   bill?: LedgerBill | null;
+  posting?: PostingView | null;
 };
 
 function toNumber(value: unknown) {
@@ -1021,7 +1023,7 @@ export class LedgerReportService {
       .limit(limit);
 
     const detailColumns = input.includeBillDetails
-      ? ", entry_category, source_module, source_transaction_type, source_transaction_id, source_reference_no, entry_serial_number, city_branch_transaction_serial, main_branch_transaction_serial"
+      ? ", entry_category, journal_no, reference_no, narration, source_module, source_transaction_type, source_transaction_id, source_reference_no, entry_serial_number, city_branch_transaction_serial, main_branch_transaction_serial"
       : "";
     let rozQuery = supabase
       .from("roznamcha_lines")
@@ -1197,6 +1199,11 @@ export class LedgerReportService {
         createdAt: (row.roznamcha_entries?.created_at as string | null) ?? (row.roznamcha_entries?.entry_date as string),
         countryId: row.roznamcha_entries?.country_id ?? null,
         entrySerialNo: row.entry_serial_number ?? row.roznamcha_entries?.entry_serial_number ?? null,
+        entry: input.includeBillDetails && row.roznamcha_entries ? {
+          sourceModule: row.roznamcha_entries.source_module, sourceType: row.roznamcha_entries.source_transaction_type,
+          entryCategory: row.roznamcha_entries.entry_category, journalNo: row.roznamcha_entries.journal_no,
+          referenceNo: row.roznamcha_entries.source_reference_no || row.roznamcha_entries.reference_no, narration: row.roznamcha_entries.narration,
+        } : null,
         sourceModule: (row.roznamcha_entries?.source_module as string | null) ?? null,
         sourceType: (row.roznamcha_entries?.source_transaction_type as string | null) ?? null,
         sourceRef: (row.roznamcha_entries?.source_reference_no as string | null) ?? null,
@@ -1320,6 +1327,7 @@ export class LedgerReportService {
         branchName,
         ...(input.includeBillDetails ? {
           bill: detailsByEntry.get(row.sourceId) ?? null,
+          posting: (row as any).entry ? postingView({ ...(row as any).entry, bill: detailsByEntry.get(row.sourceId) ?? null }) : null,
           entrySerialNo: row.entrySerialNo,
           branchCode: branchId ? branchCodeById.get(branchId) ?? null : null,
           createdByCode: row.createdById ? userById.get(row.createdById)?.user_code ?? null : null,
