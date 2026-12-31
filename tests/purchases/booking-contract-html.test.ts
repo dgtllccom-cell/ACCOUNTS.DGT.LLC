@@ -74,3 +74,15 @@ describe("long reports move to annex pages (owner 31-Dec-2026)", () => {
     expect(html.match(/<li dir="auto">/g)?.length).toBe(40);
   });
 });
+
+describe("page 1 stays on its A4 sheet", () => {
+  it("cuts a long quality text in the terms box", async () => {
+    const { buildPurchaseBookingReport } = await import("@/lib/purchases/booking-report");
+    const { renderBookingContractHtml } = await import("@/lib/purchases/booking-contract-html");
+    const q = "Yunnan Walnut Kernels — Extra Light Halves. Halves more than 90%; Extra Light colour more than 90%. Packing: 10 kg net per blank carton, no mark; gross 10.250 kg per carton. Origin: Yunnan, China.";
+    const data = buildPurchaseBookingReport({ id: "x", purchase_order_no: "AE-1", form_data: { form: { qualityReport: q }, goodsEntries: [{ goodsName: "Walnut Kernel", qtyNo: 1, coursePrice: 1, qualityReport: q }] } } as never);
+    const html = renderBookingContractHtml(data, null, "en");
+    expect(html).not.toContain("Origin: Yunnan, China.</bdi>");
+    expect(html).toContain(" …</bdi>");
+  });
+});
