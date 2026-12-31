@@ -27,6 +27,7 @@ import type { BeneficiaryBank, TradeDocType, TradeDocumentInput } from "@/lib/re
 import { applyLoadingOverride, type LoadingDocOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { DGT_TEMPLATE_ID, isInvoicePaper } from "@/lib/reports/invoice-templates/dgt-layout";
 import { renderInvoiceHtml } from "@/lib/reports/invoice-templates/render-invoice-html";
+import { hasReports, normalizeReportLayout, REPORT_LAYOUTS, REPORT_LAYOUT_STORAGE_KEY, type ReportLayoutChoice } from "@/lib/reports/invoice-templates/booking-reports-block";
 import { openInvoiceDocument } from "@/lib/reports/invoice-templates/open-invoice-document";
 import { invoiceFormKey, OFFICE_TEMPLATE_ID } from "@/lib/reports/invoice-templates/office";
 import { DocumentEditPanel, ExtraLines } from "@/components/invoices/document-edit-panel";
@@ -110,6 +111,11 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
   // Purchase and Sales Booking alike, with the Damaan Business Group seal in the centre
   const [layoutChoice, setLayout] = useState<"office" | "dgt" | null>(null);
   const layout = layoutChoice ?? "dgt";
+  // owner 31-Dec-2026: the booking reports (loading, goods, payment, final) print on every document in a layout of the
+  // user's choice; the choice is remembered on this browser
+  const [reportsLayout, setReportsLayoutState] = useState<ReportLayoutChoice>("stacked");
+  useEffect(() => { try { setReportsLayoutState(normalizeReportLayout(window.localStorage.getItem(REPORT_LAYOUT_STORAGE_KEY))); } catch { /* storage unavailable */ } }, []);
+  const setReportsLayout = (v: ReportLayoutChoice) => { setReportsLayoutState(v); try { window.localStorage.setItem(REPORT_LAYOUT_STORAGE_KEY, v); } catch { /* storage unavailable */ } };
   const recordId = record?.id;
   useEffect(() => { setNameId(opened); setEdits({}); setCopy(null); }, [opened, recordId, isOpen]);
   const type: TradeDocType = documentName(nameId)?.docType ?? docType ?? defaultDocTypeFor(source);
@@ -223,15 +229,15 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     if (!built || !shown) return;
     if (form.isChanged) form.keep(); // the design on screen is the one that prints
     const { copyName: _copy, ...doc } = shown;
-    void openInvoiceDocument({ ...doc, lang: dl }, templateId, built.flags);
+    void openInvoiceDocument({ ...doc, lang: dl, reportsLayout }, templateId, built.flags);
   };
 
   const html = useMemo(() => {
     if (!built || !shown) return "";
     // phones must not enlarge the invoice's text inside the frame (text autosizing breaks the A4 table layout)
     const noAutosize = "<style>html,body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}</style>";
-    return renderInvoiceHtml({ ...applyDocumentTranslations(shown, dl, dict), lang: dl }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
-  }, [built, shown, dict, design, dl, templateId]);
+    return renderInvoiceHtml({ ...applyDocumentTranslations(shown, dl, dict), lang: dl, reportsLayout }, templateId, { ...built.flags, design, finalColumns: true }).replace("</head>", () => `${noAutosize}</head>`);
+  }, [built, shown, dict, design, dl, templateId, reportsLayout]);
 
   // the headings of every column, the hidden ones included, so that a hidden one can be brought back
   const headings = useMemo(() => {
@@ -332,6 +338,16 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
                   </button>
                 ))}
               </PanelSection>
+              {built && hasReports(built.input.bookingReports) && type !== "bilty" && (
+                <PanelSection id="reports" title={t(lang, "brx.layout")} testId="report-layout">
+                  {([...REPORT_LAYOUTS, "none"] as const).map((l) => (
+                    <button key={l} type="button" data-testid={`report-layout-${l}`} aria-pressed={reportsLayout === l} onClick={() => setReportsLayout(l)}
+                      className="min-h-9 rounded px-3 text-start text-sm font-semibold text-slate-100 hover:bg-slate-700 aria-pressed:bg-blue-600 aria-pressed:text-white">
+                      {t(lang, `brx.layout_${l}` as never)}
+                    </button>
+                  ))}
+                </PanelSection>
+              )}
               <PanelSection id="names" title={t(lang, "dname.names")} note={nameNow} testId="document-names">
                 {groupedNames(names, built?.input.transport?.mode).map((g) => (
                   <div key={g.group} role="group" aria-label={t(lang, `dname.g_${g.group}` as never)} data-testid={`names-${g.group}`} className="flex flex-col gap-1">

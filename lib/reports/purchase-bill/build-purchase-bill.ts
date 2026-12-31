@@ -141,13 +141,37 @@ html[lang=ur] body{font-size:${(9 * k).toFixed(2)}pt}
 .pty{border:.5pt solid #6b7280;padding:.45em .6em}.ti{font-size:1.5em}.bl{margin-bottom:.7em}.sg{padding-top:3.4em}`;
 }
 
+/**
+ * The DGT look for the bill when no other template is chosen (owner, 31-Dec-2026: the printed bill looked plain and came out
+ * sideways): navy and gold, a framed title, account cards marked DR / CR, navy table heads with light zebra rows and section
+ * titles with a gold rule. Portrait A4 unless landscape is picked in the print window.
+ */
+export function dgtBillCss(): string {
+  return `
+.hd{border-bottom:2.2pt solid #c9a227;padding-bottom:.7em;margin-bottom:.9em}
+.co b{color:#0b2a5c;font-size:1.45em;letter-spacing:.02em}
+.ti{color:#fff;background:#0b2a5c;border-radius:1.2mm;padding:.15em .8em;display:inline-block;font-size:1.45em;box-shadow:inset 0 -2.4pt 0 #c9a227}
+.no{color:#0b2a5c}.no div:first-child{font-weight:700}
+.pts{gap:.8em}.pty{border:.7pt solid #c9a227!important;border-radius:1.6mm;padding:0!important;overflow:hidden;background:#fff}
+.pty>b{background:#0b2a5c;color:#fff!important;padding:.35em .7em;font-size:.92em;letter-spacing:.02em}
+.pty>b+div{padding:.4em .7em 0;color:#0b2a5c;font-size:1.08em}.pty>div{padding:0 .7em}.pty>div:last-child{padding-bottom:.45em}
+.pts>.pty:nth-child(2)>b{background:#7a5c00}
+.fd{border:.7pt solid #cbd5e1;border-radius:1.6mm;padding:.55em .7em;background:#f8fafc;gap:.35em 1em}.fd .lb{color:#64748b;font-size:.82em}
+.tb{border:.7pt solid #0b2a5c}.tb thead th{background:#0b2a5c!important;color:#fff!important;border-color:#0b2a5c!important;font-weight:700}
+.tb tbody tr:nth-child(even) td{background:#f4f7fc}.tb td{border-color:#cbd5e1!important}
+.tb tfoot td{background:#fdf6dc!important;color:#0b2a5c;border-top:1.2pt solid #c9a227!important}
+.sct{color:#0b2a5c;border-bottom:1.2pt solid #c9a227;padding-bottom:.15em;margin-top:.4em}
+.sg>div{border-top:.8pt solid #0b2a5c;color:#0b2a5c;font-weight:600}`;
+}
+
 export function renderPurchaseBill(i: PurchaseBillInput): string {
   const chosen = cleanFormDesign(i.design) ?? DEFAULT_FORM_DESIGN;
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
+  const dgtLook = chosen.design === ORIGINAL_DESIGN || chosen.design === OFFICE_DEFAULT_DESIGN;
   return renderFlowDocument(leaveOutParts(purchaseBillDocument(i), chosen), {
-    ...defaultOptions(PURCHASE_TRANSFER_BILL_KIND, i.lang), textSize: Math.round((86 * chosen.textSize) / 100), design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? design.orientation ?? "portrait",
+    ...defaultOptions(PURCHASE_TRANSFER_BILL_KIND, i.lang), textSize: Math.round((86 * chosen.textSize) / 100), design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? "portrait",
     customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
-  }, slimBillCss(chosen.textSize) + frameCss(design));
+  }, slimBillCss(chosen.textSize) + (dgtLook ? dgtBillCss() : "") + frameCss(design));
 }
 
 /**

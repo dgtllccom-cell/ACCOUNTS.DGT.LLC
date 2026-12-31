@@ -5,6 +5,7 @@
  * summary and both signatures. Every value comes from the bill; a value the bill does not carry prints as a dash.
  * The company on top is the bill's branch company. A purchase: seller = supplier, buyer = our company; a sale the other way.
  */
+import { formatReportText, REPORT_BLOCK_CSS } from "./booking-reports-block";
 import type { TradeDocumentInput, TradeLineItem } from "@/lib/reports/trade-documents/types";
 import type { InvoiceTemplateFlags } from "./types";
 import { esc, prepareInvoiceData, documentShell, money, num, isReal } from "./shared";
@@ -58,7 +59,10 @@ export function renderDgtContract(booked: TradeDocumentInput, flags: InvoiceTemp
     ${isReal(p.accountCode) ? `<br/>A/C: ${esc(String(p.accountCode))}${isReal(p.accountName) && p.accountName !== p.name ? ` — ${esc(String(p.accountName))}` : ""}` : ""}
     ${isReal(p.phone) ? `<br/>${LE("phone", "Phone")}: ${esc(String(p.phone))}` : ""}${isReal(p.email) ? `<br/>${LE("email", "Email")}: ${esc(String(p.email))}` : ""}`;
   const kv = (rows: Array<[string, unknown]>) => rows.map(([k, v]) => `<div>${esc(k)}</div><div>:</div><div>${typeof v === "string" && v.startsWith("<") ? v : dash(v)}</div>`).join("");
-  const remark = (v: unknown) => `<div class="rm"><b>${LE("remarks", "Remarks")}:</b><span>${dash(v)}</span></div>`;
+  // Reports print with their own lines and numbered points (owner 31-Dec-2026). With a columns / grid / timeline layout
+  // chosen in the print window they move to their own sheet (withReportsAnnex), so the steps stay short.
+  const reportsOnOwnSheet = ["columns", "grid", "timeline"].includes(String(input.reportsLayout ?? ""));
+  const remark = (v: unknown) => reportsOnOwnSheet || !isReal(v) || !String(v).trim() ? "" : `<div class="rm"><b>${LE("remarks", "Remarks")}:</b><span class="brx">${formatReportText(String(v))}</span></div>`;
 
   // the price is per KG when price × net weight gives the amount (as on the DGT invoice), else per package
   const perUnit = (g: TradeLineItem) => {
@@ -145,6 +149,9 @@ export function renderDgtContract(booked: TradeDocumentInput, flags: InvoiceTemp
     .wrap { display: flex; flex-direction: column; align-items: center; padding: 14px; }
     .page.sheet { width: 210mm; min-height: 297mm; height: 297mm; background: #fff; position: relative; padding: 8mm 9mm; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 8px 24px #0003; }
     @media print { .page.sheet { height: 273mm; min-height: 0; } }
+    .page.page-2.sheet { height: auto; overflow: visible; } @media print { .page.page-2.sheet { height: auto; min-height: 273mm; } }
+    ${REPORT_BLOCK_CSS}
+    .rm .brx { font-size: 8.5pt; } .rm span.brx { display: block; } .rm .brx li { margin: 0 0 .8mm; line-height: 1.35; } .rm .brx ol, .rm .brx p { margin-top: 0; }
     .cor { position: absolute; width: 30mm; height: 30mm; background: linear-gradient(135deg,#0b2a5c 0 45%,#c9a227 45% 52%,transparent 52%); }
     .c1 { left: 0; top: 0; } .c2 { right: 0; top: 0; transform: scaleX(-1); } .c3 { left: 0; bottom: 0; transform: scaleY(-1); width: 15mm; height: 15mm; } .c4 { right: 0; bottom: 0; transform: scale(-1); width: 15mm; height: 15mm; }
     .hd { display: flex; align-items: center; gap: 5mm; justify-content: center; position: relative; z-index: 1; }

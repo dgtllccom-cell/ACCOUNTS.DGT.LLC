@@ -20,6 +20,7 @@ import {
 import { t } from "@/lib/i18n/ui";
 import { BkCard, BkLeg, BkRows, BkStepFooter, bkCardClass, bkHeaderClass, bkPrimaryBtn, bkSecondaryBtn } from "@/components/booking/booking-ui";
 import { cn } from "@/lib/utils";
+import { useContractDownloadGate } from "@/features/purchases/components/use-contract-download-gate";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { printStore } from "@/lib/store/print-store";
 import { resolveDocumentBranding, type BrandingScope } from "@/lib/reports/resolve-document-branding";
@@ -109,33 +110,11 @@ export function PurchaseBookingStep5View({
   const [branding, setBranding] = useState<ContractBranding | null>(null);
 
   // Owner rule (31-Dec-2026): a booking entered from a scanned contract cannot be transferred until the original
-  // contract has been downloaded once. Bookings without a source document are not affected.
-  const [sourceDocs, setSourceDocs] = useState<{ jobId: string; jobNo: string; filename: string; downloadUrl: string }[]>([]);
-  const downloadKey = orderId ? `pbk_contract_downloaded_${orderId}` : "";
-  const [contractDownloaded, setContractDownloaded] = useState(false);
-  useEffect(() => {
-    if (!orderId) { setSourceDocs([]); return; }
-    let alive = true;
-    try { setContractDownloaded(window.localStorage.getItem(downloadKey) === "1"); } catch { /* storage unavailable */ }
-    fetch(`/api/erp/purchases/orders/${encodeURIComponent(orderId)}/source-documents`, { credentials: "same-origin", cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (alive) setSourceDocs(Array.isArray(j?.data?.documents) ? j.data.documents : []); })
-      .catch(() => { if (alive) setSourceDocs([]); });
-    return () => { alive = false; };
-  }, [orderId, downloadKey]);
-  const downloadContract = () => {
-    for (const doc of sourceDocs) {
-      const a = document.createElement("a");
-      a.href = doc.downloadUrl;
-      a.download = doc.filename || "contract";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-    setContractDownloaded(true);
-    try { if (downloadKey) window.localStorage.setItem(downloadKey, "1"); } catch { /* storage unavailable */ }
-  };
-  const mustDownloadContract = !isTransferred && sourceDocs.length > 0 && !contractDownloaded;
+  // contract has been downloaded once (shared with the transfer window).
+  const contractGate = useContractDownloadGate(orderId);
+  const sourceDocs = contractGate.documents;
+  const downloadContract = contractGate.download;
+  const mustDownloadContract = !isTransferred && contractGate.required;
 
   useEffect(() => {
     let alive = true;

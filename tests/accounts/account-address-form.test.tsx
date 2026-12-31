@@ -44,8 +44,11 @@ it("keeps Dubai ownership and the draft while selecting foreign Location Managem
   const openNew = async (trigger: () => HTMLButtonElement, name: string) => {
     await waitFor(() => expect(trigger().disabled).toBe(false));
     expect(screen.queryByRole("button", { name })).toBeNull();
-    fireEvent.click(trigger());
-    const popup = screen.getByRole("dialog");
+    // the list reloads after each save: open again when a reload closed the popup in the same moment
+    const popup = await waitFor(() => {
+      if (!screen.queryByRole("dialog")) fireEvent.click(trigger());
+      return screen.getByRole("dialog");
+    }, { timeout: 5000 });
     fireEvent.click(within(popup).getByRole("button", { name }));
   };
   const accountName = screen.getByRole("textbox", { name: /^Account Name/i }) as HTMLInputElement;

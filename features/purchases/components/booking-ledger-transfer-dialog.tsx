@@ -21,6 +21,7 @@ import { resolveAgreedDueDate } from "@/lib/services/payment-due-tracking";
 import { billPlace, day, figure, money, placeSentence, PURCHASE_BILL_FORM_KEY, renderPurchaseBill } from "@/lib/reports/purchase-bill/build-purchase-bill";
 import { useFormDesign } from "@/features/office-studio/use-form-design";
 import { printStore } from "@/lib/store/print-store";
+import { useContractDownloadGate } from "@/features/purchases/components/use-contract-download-gate";
 import { resolveDocumentBranding, type DocumentBranding } from "@/lib/reports/resolve-document-branding";
 
 type Preview = LedgerTransferPreview & { history?: BookingTransferHistory | null };
@@ -46,6 +47,7 @@ export function BookingLedgerTransferDialog(props: {
 }) {
   const { orderId, order, finalCurrency, open, onClose, onPosted, onOpenPayment } = props;
   const s = useErpScreen("btr", props.lang);
+  const contractGate = useContractDownloadGate(orderId, open);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [branding, setBranding] = useState<DocumentBranding | null>(null);
   const [loading, setLoading] = useState(false);
@@ -164,8 +166,11 @@ export function BookingLedgerTransferDialog(props: {
     posted: posted ? { mark: unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : s.t("transferred", "Transferred"), unsure, at: dayTime(p?.postedAt ?? null), by: p?.postedBy ?? "", drNo: p?.branchSerial ?? p?.countrySerial ?? p?.superAdminSerial ?? "", crNo: p?.branchSerial ?? p?.countrySerial ?? p?.superAdminSerial ?? "" } : null,
   });
   const wait = w("after_transfer", "After transfer");
-  const side: RecordSide = { title: w("business_roznamcha", "Business Roznamcha"), say: posted ? w("side_done", "Transferred. The entry is in Business Roznamcha.") : w("side_wait", "Check the bill, then press Transfer."),
-    rows: [[s.t("serial_group", "Group"), posted ? p?.superAdminSerial : wait], [s.t("serial_country", "Country"), posted ? p?.countrySerial : wait], [s.t("serial_branch", "Branch"), posted ? p?.branchSerial : wait], [s.t("transferred_on", "Transferred on"), posted ? dayTime(p?.postedAt ?? null) : wait], [s.t("transferred_by", "Transferred by"), posted ? p?.postedBy : wait]],
+  // A short note on the side: which account gets DR and which gets CR, and how much (owner, 31-Dec-2026).
+  const drAmount = `${money(preview.baseAmount)} ${finalCurrency}`.trim();
+  const drName = preview.debit?.name || preview.debit?.code || "—", crName = preview.credit?.name || preview.credit?.code || "—";
+  const side: RecordSide = { title: w("business_roznamcha", "Business Roznamcha"), say: `${posted ? w("side_done", "Transferred. The entry is in Business Roznamcha.") : w("side_wait", "Check the bill, then press Transfer.")} ${posted ? w("side_dr_cr_done", "Written:") : w("side_dr_cr", "Transfer writes:")} DR ${drName} ${drAmount} · CR ${crName} ${drAmount}`,
+    rows: [[`DR · ${drName}`, drAmount], [`CR · ${crName}`, drAmount], [s.t("serial_group", "Group"), posted ? p?.superAdminSerial : wait], [s.t("serial_country", "Country"), posted ? p?.countrySerial : wait], [s.t("serial_branch", "Branch"), posted ? p?.branchSerial : wait], [s.t("transferred_on", "Transferred on"), posted ? dayTime(p?.postedAt ?? null) : wait], [s.t("transferred_by", "Transferred by"), posted ? p?.postedBy : wait]],
     log: !h ? [[s.t("history_failed", "The history could not be read."), ""]] : [[s.t("ev_saved", "Booking saved"), [h.createdBy, day(h.createdAt)].filter(Boolean).join(", ")], ...(posted ? [[s.t("ev_posted", "Transferred to ledger"), [p?.postedBy, dayTime(p?.postedAt ?? null)].filter(Boolean).join(", ")] as const, [h.editedAfterTransfer ? s.t("ev_edited", "Edited after transfer") : s.t("ev_not_edited", "Not edited after transfer"), ""] as const] : [[s.t("ev_waiting", "Waiting for transfer"), s.t("ev_waiting_note", "Nothing is posted to the ledger yet")] as const])] };
 
   return (
@@ -173,7 +178,10 @@ export function BookingLedgerTransferDialog(props: {
       action={<>
         {atPayment && order && <button type="button" className="fk pr" data-testid="transfer-open-payment" onClick={() => onOpenPayment(order)}>{s.t("open_payment", "Open its payment page")}</button>}
         {posted ? <span role="status" data-testid="transfer-done" className={`fk ${unsure ? "" : "dn"}`} style={{ display: "inline-flex", alignItems: "center" }}>{unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : `${s.t("transferred", "Transferred")} ✓`}</span>
-          : <button type="button" className="fk go" data-testid="transfer-confirm" onClick={() => void confirm()} disabled={!canGo || posting}>{posting ? s.t("posting", "Posting…") : w("transfer", "Transfer")}</button>}
+          : <>
+            {contractGate.documents.length > 0 && <button type="button" className={`fk ${contractGate.required ? "pr" : ""}`} data-testid="transfer-download-contract" onClick={contractGate.download}>{s.tGlobal("pbrep.download_original_contract", "Download Original Contract")}</button>}
+            <button type="button" className="fk go" data-testid="transfer-confirm" title={contractGate.required ? s.tGlobal("pbrep.download_contract_before_transfer", "Download the original contract first. Transfer & Post opens after the download.") : undefined} onClick={() => void confirm()} disabled={!canGo || posting || contractGate.required}>{posting ? s.t("posting", "Posting…") : w("transfer", "Transfer")}</button>
+          </>}
       </>}
       notice={(error || (!posted && preview.blockers.length > 0)) ? <div className="sc">{error && <p role="alert" className="wrong">{error}</p>}{!posted && preview.blockers.length > 0 && <ul data-testid="transfer-blockers" className="wrong">{preview.blockers.map((b) => { const k = BLOCKER_KEYS.find(([part]) => b.includes(part)); return <li key={b}>{k ? s.t(k[1], b) : b}</li>; })}</ul>}</div> : null}>
       {(billHref || ledgerHref) && <div className="sc links">{billHref && <a className="lnk" data-testid="transfer-open-bill" href={billHref}>{s.t("open_bill", "Open bill")}</a>}{ledgerHref && <a className="lnk" data-testid="transfer-open-ledger" href={ledgerHref}>{s.t("open_ledger", "Open ledger")}</a>}<a className="lnk" data-testid="transfer-template" href="/dashboard/office-studio/templates">{s.t("invoice_template", "Invoice template")}</a></div>}

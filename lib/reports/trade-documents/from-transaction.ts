@@ -230,12 +230,21 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   const grand = goods.length && subTotal > 0 ? subTotal : ((storedOriginal && storedOriginal > 0 ? storedOriginal : undefined) ?? fromLocal ?? n(pick(form, "orderTotal", "grandTotal")) ?? subTotal);
   const advance = n(pick(rec, "advance_paid")) ?? n(pick(form, "advanceAmount"));
 
+  // Report texts print in the document language when an approved 5-language record translation exists (owner, 31-Dec-2026:
+  // a report must read A-to-Z in the chosen language); otherwise the saved text.
+  const translationMaps: AnyRec = (rec.translations && typeof rec.translations === "object" ? rec.translations : null)
+    ?? (fd.translations && typeof fd.translations === "object" ? fd.translations : {});
+  const inLang = (translationField: string, value: string) => {
+    const map = translationMaps[translationField];
+    const t = opts.lang && opts.lang !== "en" && map && typeof map === "object" ? String(map[opts.lang] ?? "").trim() : "";
+    return t || value;
+  };
   const saved = (key: string) => String(pick(form, key) || "").trim();
   const bookingReports = String(pick(form, "showRemarksOnA4") ?? "") === "false" ? null : {
-    loading: saved("loadingReport"),
-    quantity: saved("quantityReport"),
-    payment: saved("paymentReport"),
-    final: [saved("orderReportRemarks"), saved("remarks")].filter(Boolean).join("\n"),
+    loading: inLang("loading_report", saved("loadingReport")),
+    quantity: inLang("quantity_report", saved("quantityReport")),
+    payment: inLang("payment_report", saved("paymentReport")),
+    final: [saved("orderReportRemarks"), inLang("remarks", saved("remarks"))].filter(Boolean).join("\n"),
   };
 
   const transport = scope === "international" ? {
@@ -309,7 +318,7 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     },
     bank: opts.bank ?? null,
     validity: opts.overrides?.validity ?? null,
-    notes: opts.overrides?.notes ?? pick(form, "remarks", "orderReportRemarks", "purchaseInvoiceRemarks"),
+    notes: opts.overrides?.notes ?? (pick(form, "remarks") ? inLang("remarks", String(pick(form, "remarks"))) : pick(form, "orderReportRemarks", "purchaseInvoiceRemarks")),
     signatureName: opts.overrides?.signatureName ?? null,
     missingFields: missing,
     orientation: opts.orientation,

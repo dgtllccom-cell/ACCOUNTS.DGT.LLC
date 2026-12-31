@@ -1,6 +1,6 @@
 -- Truck Names list (owner 31-Dec-2026): Settings → Option Masters → Truck Names. The Purchase Booking "Truck Name"
 -- dropdown reads it and its "+ New Truck Name" saves into it. Only the allowed kinds grow (truck_name is kept allowed)
--- and three starting names are added when missing. No existing row is changed or deleted. Safe to run twice.
+-- and "Open Truck Trailer" is added when missing (production already lists Trailer 20FT / 40FT, Container / Reefer Truck, Local Pickup). No existing row is changed or deleted. Safe to run twice.
 DO $$
 DECLARE
   kinds text[];
@@ -17,7 +17,7 @@ BEGIN
 
     INSERT INTO public.erp_option_masters (kind, code, name, sort_order, is_system)
     SELECT 'truck_name', v.code, v.code, v.sort_order, true
-    FROM (VALUES ('20ft', 10), ('40ft', 20), ('Open Truck Trailer', 30)) AS v(code, sort_order)
+    FROM (VALUES ('Open Truck Trailer', 100)) AS v(code, sort_order)
     WHERE NOT EXISTS (
       SELECT 1 FROM public.erp_option_masters m
       WHERE m.kind = 'truck_name' AND lower(m.code) = lower(v.code) AND m.deleted_at IS NULL);
