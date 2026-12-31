@@ -79,11 +79,12 @@ describe("Local Purchase register entry", () => {
     openPurchase();
     await screen.findByText(bill.journal_serial_no);
     for (const id of ["lp-reg-summary", "lp-reg-status", "lp-reg-breakdown"]) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(screen.getByTestId("lp-accounts").textContent).toMatch(/DR.*Dubai Purchase and Sales Account.*AE-AEDU-PS-001.*CR.*Haji.*AE-AEDU-C-001/);
+    expect(screen.getByTestId("lp-account-dr").textContent).toBe("DR Dubai Purchase and Sales AccountAE-AEDU-PS-001");
+    expect(screen.getByTestId("lp-account-cr").textContent).toBe("CR HajiAE-AEDU-C-001");
     expect(screen.getByTestId("lp-weights").textContent).toBe("21,525 kg21,000 kg");
     expect(screen.getByTestId("lp-divide").textContent).toBe("21,000÷ 1 kg");
     expect(screen.getByTestId("lp-price").textContent).toBe("17.00AED / kg");
-    expect(screen.getByTestId("lp-terms").textContent).toMatch(/Credit 30 days.*30-Jan-2027/);
+    expect(screen.getByTestId("lp-terms").textContent).toBe("Credit 30 daysDue: 30-Jan-2027");
     expect(document.querySelector("[data-lp-bill-table]")!.textContent).toContain("14-Nov-2026");
     fireEvent.click(screen.getByTestId("lp-chip-completed"));
     expect(screen.queryByText(bill.journal_serial_no)).toBeNull();
