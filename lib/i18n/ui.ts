@@ -12031,6 +12031,16 @@ export type UiKey =
   | "rv.no_payment"
   | "rv.written_drcr"
   | "rv.will_write"
+  | "rv.chk_details"
+  | "rv.chk_dr"
+  | "rv.chk_cr"
+  | "rv.chk_goods"
+  | "rv.chk_contract"
+  | "rv.chk_posted"
+  | "rv.chk_ready"
+  | "rv.chk_dr_customer"
+  | "rv.chk_cr_sales"
+  | "rv.total_value"
   | "rv.side_dr_cr"
   | "rv.side_dr_cr_done"
   | "rv.side"
@@ -47178,6 +47188,16 @@ const en: Dict = {
   "rv.no_payment": "No payment on this bill yet",
   "rv.written_drcr": "Transferred: DR and CR",
   "rv.will_write": "What will be written: DR and CR",
+  "rv.chk_details": "Booking details completed",
+  "rv.chk_dr": "Purchase account (DR) matched",
+  "rv.chk_cr": "Seller account (CR) matched",
+  "rv.chk_goods": "Goods and amount checked",
+  "rv.chk_contract": "Original contract downloaded",
+  "rv.chk_posted": "Posted to Business Roznamcha",
+  "rv.chk_ready": "Ready to transfer",
+  "rv.chk_dr_customer": "Customer account (DR) matched",
+  "rv.chk_cr_sales": "Sales account (CR) matched",
+  "rv.total_value": "Total transfer amount",
   "rv.side_dr_cr": "Transfer writes:",
   "rv.side_dr_cr_done": "Written:",
   "rv.side": "Side",
@@ -84055,6 +84075,16 @@ const ur: Dict = {
   "rv.no_payment": "اس بل پر ابھی کوئی پیمنٹ نہیں",
   "rv.written_drcr": "ٹرانسفر ہو گیا: DR اور CR",
   "rv.will_write": "کیا لکھا جائے گا: DR اور CR",
+  "rv.chk_details": "بکنگ کی تفصیل مکمل",
+  "rv.chk_dr": "خریداری اکاؤنٹ (DR) مل گیا",
+  "rv.chk_cr": "فروخت کنندہ اکاؤنٹ (CR) مل گیا",
+  "rv.chk_goods": "سامان اور رقم چیک ہو گئی",
+  "rv.chk_contract": "اصل کانٹریکٹ ڈاؤن لوڈ ہو گیا",
+  "rv.chk_posted": "بزنس روزنامچہ میں پوسٹ ہو گیا",
+  "rv.chk_ready": "ٹرانسفر کے لیے تیار",
+  "rv.chk_dr_customer": "کسٹمر اکاؤنٹ (DR) مل گیا",
+  "rv.chk_cr_sales": "سیلز اکاؤنٹ (CR) مل گیا",
+  "rv.total_value": "ٹرانسفر کی کل رقم",
   "rv.side_dr_cr": "ٹرانسفر یہ لکھے گا:",
   "rv.side_dr_cr_done": "لکھا گیا:",
   "rv.side": "سائیڈ",
@@ -121052,6 +121082,16 @@ const ar: Dict = {
   "rv.no_payment": "لا دفعات على هذه الفاتورة بعد",
   "rv.written_drcr": "تم التحويل: DR و CR",
   "rv.will_write": "ما سيُكتب: DR و CR",
+  "rv.chk_details": "اكتملت تفاصيل الحجز",
+  "rv.chk_dr": "تمت مطابقة حساب المشتريات (DR)",
+  "rv.chk_cr": "تمت مطابقة حساب البائع (CR)",
+  "rv.chk_goods": "تم التحقق من البضاعة والمبلغ",
+  "rv.chk_contract": "تم تنزيل العقد الأصلي",
+  "rv.chk_posted": "تم الترحيل إلى روزنامچة الأعمال",
+  "rv.chk_ready": "جاهز للتحويل",
+  "rv.chk_dr_customer": "تمت مطابقة حساب العميل (DR)",
+  "rv.chk_cr_sales": "تمت مطابقة حساب المبيعات (CR)",
+  "rv.total_value": "إجمالي مبلغ التحويل",
   "rv.side_dr_cr": "سيكتب التحويل:",
   "rv.side_dr_cr_done": "كُتب:",
   "rv.side": "الجانب",
@@ -158048,6 +158088,16 @@ const fa: Dict = {
   "rv.no_payment": "هنوز پرداختی برای این بل نیست",
   "rv.written_drcr": "منتقل شد: DR و CR",
   "rv.will_write": "چه نوشته می‌شود: DR و CR",
+  "rv.chk_details": "جزئیات رزرو کامل شد",
+  "rv.chk_dr": "حساب خرید (DR) تطبیق شد",
+  "rv.chk_cr": "حساب فروشنده (CR) تطبیق شد",
+  "rv.chk_goods": "کالا و مبلغ بررسی شد",
+  "rv.chk_contract": "قرارداد اصلی دانلود شد",
+  "rv.chk_posted": "در روزنامچه تجاری ثبت شد",
+  "rv.chk_ready": "آماده انتقال",
+  "rv.chk_dr_customer": "حساب مشتری (DR) تطبیق شد",
+  "rv.chk_cr_sales": "حساب فروش (CR) تطبیق شد",
+  "rv.total_value": "مبلغ کل انتقال",
   "rv.side_dr_cr": "انتقال این را ثبت می‌کند:",
   "rv.side_dr_cr_done": "ثبت شد:",
   "rv.side": "طرف",
@@ -195049,6 +195099,16 @@ const ps: Dict = {
   "rv.no_payment": "پر دې بل لا ورکړه نشته",
   "rv.written_drcr": "ولېږدول شو: DR او CR",
   "rv.will_write": "څه به ولیکل شي: DR او CR",
+  "rv.chk_details": "د بکینګ جزئیات بشپړ دي",
+  "rv.chk_dr": "د پېرود حساب (DR) سمون وخوړ",
+  "rv.chk_cr": "د پلورونکي حساب (CR) سمون وخوړ",
+  "rv.chk_goods": "توکي او مبلغ وکتل شول",
+  "rv.chk_contract": "اصلي قرارداد ښکته شو",
+  "rv.chk_posted": "سوداګریز روزنامچې ته پوسټ شو",
+  "rv.chk_ready": "لېږد ته چمتو",
+  "rv.chk_dr_customer": "د پېرودونکي حساب (DR) سمون وخوړ",
+  "rv.chk_cr_sales": "د پلور حساب (CR) سمون وخوړ",
+  "rv.total_value": "د لېږد ټول مبلغ",
   "rv.side_dr_cr": "لېږد به دا ولیکي:",
   "rv.side_dr_cr_done": "ولیکل شو:",
   "rv.side": "اړخ",
