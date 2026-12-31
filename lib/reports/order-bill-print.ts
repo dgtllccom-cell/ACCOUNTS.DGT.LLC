@@ -64,7 +64,7 @@ async function renderer(lang: SupportedLanguage, order: Rec, build: Build, at?: 
   return (to: SupportedLanguage, orientation?: PrintOrientation, chosenDesign?: FormDesign | null) => {
     const chosen = cleanFormDesign(chosenDesign) ?? DEFAULT_FORM_DESIGN;
     const d = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
-    return renderFlowDocument(leaveOutParts(build(to, br), chosen), { ...defaultOptions(CUSTOMER_ORDER_KIND, to), textSize: Math.round((88 * chosen.textSize) / 100), design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: orientation ?? d.orientation ?? "portrait", customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: false }, frameCss(d));
+    return renderFlowDocument(leaveOutParts(build(to, br), chosen), { ...defaultOptions(CUSTOMER_ORDER_KIND, to), textSize: Math.round((88 * chosen.textSize) / 100), design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: orientation ?? d.orientation ?? "portrait", customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: true }, frameCss(d));
   };
 }
 export async function openPaper(lang: SupportedLanguage, order: Rec, title: string, formKey: string, build: Build, at?: Office, message?: (lang: string) => string) {
