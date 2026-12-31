@@ -4,10 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CheckSquare, RefreshCw, Printer, Plus, Eye, Search, AlertTriangle, Clock,
-  ListChecks, ShieldCheck, Bell, FileText, X
+  ListChecks, ShieldCheck, Bell, X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { openScopedGenericReport, type GenericReportColumn } from "@/lib/reports/open-scoped-report";
@@ -17,10 +16,9 @@ import {
 } from "../lib/shared";
 import { TaskDetailModal } from "./task-detail-modal";
 import { AssignTaskForm } from "./assign-task-form";
-import { Th } from "@/components/ui/translated-th";
 
-import { DemoTopBar } from "@/components/design/demo-kit";
-import { DemoKpiCards } from "@/features/reports/components/demo-page-parts";
+import { DemoTopBar, demoGhostBtn, demoInput, demoSelect } from "@/components/design/demo-kit";
+import { FullLineTable, SmallCards, own, text } from "@/components/design/full-line-table";
 type Scope = "my" | "team" | "overdue" | "completed";
 
 export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { scope: Scope; lang?: string; autoAssign?: boolean }) {
@@ -165,126 +163,30 @@ export function UserTasksView({ scope, lang: langProp, autoAssign = false }: { s
           portalNode
         )}
 
-        <DemoTopBar
-          icon={<ListChecks />}
-          title={s.t(titleKey, titleFallback)}
-          below={<p className="m-0 text-xs font-medium text-indigo-100">{s.t("subtitle", "Assign work, track progress, and verify completion across your team.")}</p>}
-        />
+        <DemoTopBar icon={<ListChecks />} title={s.t(titleKey, titleFallback)}>
+          <label className="relative block w-full sm:w-64"><Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden />
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} aria-label={s.t("search_ph", "Search title, task no, reference…")} placeholder={s.t("search_ph", "Search title, task no, reference…")} className={`${demoInput} w-full ps-8`} /></label>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} aria-label={s.t("col_status", "Status")} className={demoSelect}>
+            {(["all", "open", ...STATUS_ORDER] as const).map((st) => <option key={st} value={st}>{st === "all" ? s.t("filter_all", "All") : st === "open" ? s.t("filter_open", "Open / Active") : s.t(`st_${st}`, st)}</option>)}
+          </select>
+          {statusFilter !== "all" || priorityFilter !== "all" || search ? <button type="button" onClick={() => { setStatusFilter("all"); setPriorityFilter("all"); setSearch(""); }} className={demoGhostBtn}><X className="h-3.5 w-3.5" aria-hidden />{s.t("clear_filters", "Clear Filters")}</button> : null}
+        </DemoTopBar>
 
-        <DemoKpiCards groups={[
-          tiles.slice(0, 2).map((tile, i) => ({ label: s.t(tile.key, tile.fallback), value: tile.value, icon: i === 0 ? <tile.icon /> : undefined })),
-          tiles.slice(2, 3).map((tile) => ({ label: s.t(tile.key, tile.fallback), value: tile.value, icon: <tile.icon /> })),
-          tiles.slice(3).map((tile, i) => ({ label: s.t(tile.key, tile.fallback), value: tile.value, icon: i === 0 ? <tile.icon /> : undefined })),
-        ]} />
+        <SmallCards cards={[tiles.slice(0, 2), tiles.slice(2, 4), tiles.slice(4)].map(([first, ...more]) => ({ title: s.t(first.key, first.fallback), value: first.value, rows: more.map((x): [string, number] => [s.t(x.key, x.fallback), x.value]) }))} />
 
-        {/* filter bar */}
-        <Card className="shadow-sm">
-          <CardContent className="flex flex-wrap items-center gap-2 p-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["all", "open", ...STATUS_ORDER] as const).map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setStatusFilter(st as any)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                    statusFilter === st ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {st === "all" ? s.t("filter_all", "All") : st === "open" ? s.t("filter_open", "Open / Active") : s.t(`st_${st}`, st)}
-                </button>
-              ))}
-            </div>
-            <div className="relative w-full sm:ms-auto sm:w-auto">
-              <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && load()}
-                placeholder={s.t("search_ph", "Search title, task no, reference…")}
-                className="w-full rounded-md border border-slate-300 py-1 ps-7 pe-2 text-xs sm:w-56"
-              />
-            </div>
-            {(statusFilter !== "all" || priorityFilter !== "all" || search) && (
-              <button onClick={() => { setStatusFilter("all"); setPriorityFilter("all"); setSearch(""); }} className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-700">
-                <X className="h-3 w-3" /> {s.t("clear_filters", "Clear Filters")}
-              </button>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* register */}
-        <Card className="overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm">
-              <thead className="border-b bg-slate-50 text-[11px] uppercase text-slate-500">
-                <tr>
-                  <Th className="px-3 py-2 font-semibold text-start">{s.t("col_task", "Task")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-start">{s.t("col_assignee", "Assignee")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-center">{s.t("col_priority", "Priority")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-center">{s.t("col_due", "Due")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-center">{s.t("col_status", "Status")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-start">{s.t("col_module", "Module")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-start">{s.t("col_branch", "Branch")}</Th>
-                  <Th className="px-3 py-2 font-semibold text-center">{s.t("col_actions", "Actions")}</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading && (
-                  <tr><td colSpan={8} className="py-10 text-center text-slate-400">…</td></tr>
-                )}
-                {!loading && rows.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
-                      <FileText className="mx-auto mb-3 h-8 w-8 opacity-20" />
-                      <p className="text-xs">
-                        {statusFilter !== "all" || search
-                          ? s.t("empty_filtered", "No tasks match the selected filters.")
-                          : scope === "my" ? s.t("empty_my", "You have no assigned tasks right now.") : s.t("empty", "No tasks yet.")}
-                      </p>
-                    </td>
-                  </tr>
-                )}
-                {!loading && rows.map((r) => (
-                  <tr
-                    key={r.id}
-                    onClick={() => setOpenId(r.id)}
-                    className={`cursor-pointer transition hover:bg-slate-50 ${r.unread_count > 0 ? "bg-indigo-50/40" : ""}`}
-                  >
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1.5">
-                        {r.unread_count > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />}
-                        <span className="font-medium text-slate-800">{r.title}</span>
-                      </div>
-                      <span className="text-[11px] text-slate-400">{r.task_no}</span>
-                    </td>
-                    <td className="px-3 py-2 text-slate-600">{r.assignee_name || "—"}</td>
-                    <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${priorityTone(r.priority)}`}>
-                        {s.t(`pr_${r.priority}`, r.priority)}
-                      </span>
-                    </td>
-                    <td className={`px-3 py-2 text-center text-xs ${r.is_overdue ? "font-semibold text-rose-600" : "text-slate-600"}`}>
-                      {fmtDate(r.due_at)}
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${statusTone(r.status)}`}>
-                        {s.t(`st_${r.status}`, r.status)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-500">
-                      {r.related_module ? s.t(`mod_${r.related_module}`, r.related_module.replace(/_/g, " ")) : "—"}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-slate-500">{r.city_branch_name || r.country_branch_name || r.country_name || "—"}</td>
-                    <td className="px-3 py-2 text-center">
-                      <button onClick={(e) => { e.stopPropagation(); setOpenId(r.id); }} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-indigo-600">
-                        <Eye className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <FullLineTable storageKey="report:user-tasks" title={s.t(titleKey, titleFallback)} count={rows.length} testId="user-tasks-table"
+          empty={loading ? "…" : statusFilter !== "all" || search ? s.t("empty_filtered", "No tasks match the selected filters.") : scope === "my" ? s.t("empty_my", "You have no assigned tasks right now.") : s.t("empty", "No tasks yet.")}
+          columns={[
+            { key: "task", label: s.t("col_task", "Task"), w: 24 }, { key: "assignee", label: s.t("col_assignee", "Assignee"), w: 13 }, { key: "priority", label: s.t("col_priority", "Priority"), w: 9 }, { key: "due", label: s.t("col_due", "Due"), w: 10 },
+            { key: "status", label: s.t("col_status", "Status"), w: 11 }, { key: "module", label: s.t("col_module", "Module"), w: 13 }, { key: "branch", label: s.t("col_branch", "Branch"), w: 14 },
+          ]}
+          rows={loading ? [] : rows.map((r) => ({ id: r.id, bg: r.unread_count > 0 ? "#eef2ff" : undefined, cells: [
+            [{ t: r.title, bold: true, open: true }, { t: r.task_no || "", muted: true }], text(r.assignee_name), own(<span className={`inline-flex rounded-md px-2 py-0.5 font-semibold ${priorityTone(r.priority)}`}>{s.t(`pr_${r.priority}`, r.priority)}</span>),
+            [{ t: fmtDate(r.due_at), bold: r.is_overdue, tone: r.is_overdue ? "red" as const : undefined }], own(<span className={`inline-flex rounded-md px-2 py-0.5 font-semibold ring-1 ${statusTone(r.status)}`}>{s.t(`st_${r.status}`, r.status)}</span>),
+            text(r.related_module ? s.t(`mod_${r.related_module}`, r.related_module.replace(/_/g, " ")) : ""), text(r.city_branch_name || r.country_branch_name || r.country_name),
+          ] }))}
+          onOpen={(r) => setOpenId(r.id ?? null)}
+          actions={(r) => <button type="button" aria-label={s.tGlobal("common.view", "View")} onClick={() => setOpenId(r.id ?? null)} className="inline-grid h-7 w-7 place-items-center rounded-[7px] border border-[#8fa0b8] bg-white text-[#1b2660] hover:bg-[#e4e9fb]"><Eye className="h-4 w-4" aria-hidden /></button>} />
       </div>
 
       {openId && (

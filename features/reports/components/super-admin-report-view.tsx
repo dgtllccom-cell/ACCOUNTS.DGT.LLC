@@ -2,7 +2,7 @@
 
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Globe, Search, ChevronDown, Users, Building2, FileText, DollarSign, Download, Printer, Columns3, Calendar, ArrowUpRight, Filter, BarChart3, ShieldCheck } from "lucide-react";
+import { Globe, Search, ChevronDown, Users, Building2, FileText, DollarSign, Download, Printer, Calendar, ArrowUpRight, Eye, Filter, BarChart3, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -12,10 +12,9 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { t } from "@/lib/i18n/ui";
 import { getLanguageDirection } from "@/lib/i18n/languages";
-import { Th } from "@/components/ui/translated-th";
 
-import { DemoTopBar, DemoCard, DemoBigFigure, DemoRows, DemoTileRow, DemoTile, DemoListBar, DemoChip, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
-import { DemoCardsBox } from "@/features/reports/components/demo-page-parts";
+import { DemoTopBar, DemoBigFigure, DemoRows, DemoTileRow, DemoTile, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { FullLineTable, SmallCard, badge, strong, text } from "@/components/design/full-line-table";
 interface CountryPerformanceRow {
   id: string;
   name: string;
@@ -61,7 +60,6 @@ export function SuperAdminReportView({
   const [selectedCurrency, setSelectedCurrency] = useState("USD");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [columnsModalOpen, setColumnsModalOpen] = useState(false);
 
   // Data states
   const [countries, setCountries] = useState<LocationCountry[]>([]);
@@ -69,17 +67,6 @@ export function SuperAdminReportView({
   const [ledgerSummary, setLedgerSummary] = useState<LedgerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentDateTime, setCurrentDateTime] = useState("");
-
-  // Visible columns
-  const [visibleColumns, setVisibleColumns] = useState<Record<string, boolean>>({
-    index: true,
-    country: true,
-    totalBranches: true,
-    activeBranches: true,
-    totalUsers: true,
-    status: true,
-    actions: true
-  });
 
   // Clock
   useEffect(() => {
@@ -238,6 +225,8 @@ export function SuperAdminReportView({
     }
   };
 
+  const showCountry = (id?: string) => { if (!id) return; setSelectedCountryId(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
   const handlePrint = () => {
     if (!printDomFragmentViaModal("super-admin-report-shell", t(lang, "rc.report.global", "Super Admin Full Report"), { lang, orientation: "landscape" })) printScreen();
     setActionsOpen(false);
@@ -246,7 +235,7 @@ export function SuperAdminReportView({
   return (
     <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen w-full bg-[#f4f7fb] dark:bg-slate-950 font-sans text-slate-850 dark:text-slate-100 flex flex-col">
       {/* Top Main Content Container */}
-      <div id="super-admin-report-shell" className="flex-1 w-full max-w-[1600px] mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
+      <div id="super-admin-report-shell" className="flex-1 w-full max-w-[1600px] mx-auto p-2 sm:p-3 space-y-2.5">
 
         <DemoTopBar
           icon={<ShieldCheck />}
@@ -262,7 +251,7 @@ export function SuperAdminReportView({
         />
 
         {/* 2. Primary Filter Bar Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
             <div className="flex flex-col">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">{tt("sarh.select_report_label", "Select Report")}</span>
@@ -270,7 +259,7 @@ export function SuperAdminReportView({
                 <select
                   value={selectedReport}
                   onChange={(e) => setSelectedReport(e.target.value)}
-                  className="h-8.5 ps-8 pe-7 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 outline-none cursor-pointer hover:bg-slate-100 transition appearance-none"
+                  className="h-8 ps-8 pe-7 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 outline-none cursor-pointer hover:bg-slate-100 transition appearance-none"
                 >
                   <option value="super-admin-reports">{tt("sarh.opt_super_admin_reports", "Super Admin Reports")}</option>
                   <option value="ledger">{tt("sarh.opt_general_ledger", "General Ledger Report")}</option>
@@ -292,7 +281,7 @@ export function SuperAdminReportView({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={tt("sarh.search_placeholder", "Search & filter reports, countries, branches, users...")}
-                  className="h-8.5 ps-9 pe-3 rounded-lg text-xs font-medium border-slate-200 bg-slate-50/70 focus:bg-white dark:border-slate-700 dark:bg-slate-800/80"
+                  className="h-8 ps-9 pe-3 rounded-lg text-xs font-medium border-slate-200 bg-slate-50/70 focus:bg-white dark:border-slate-700 dark:bg-slate-800/80"
                 />
               </div>
             </div>
@@ -302,7 +291,7 @@ export function SuperAdminReportView({
                 <select
                   value={dateRange}
                   onChange={(e) => setDateRange(e.target.value)}
-                  className="h-8.5 ps-8 pe-7 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 outline-none cursor-pointer hover:bg-slate-100 transition appearance-none"
+                  className="h-8 ps-8 pe-7 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 outline-none cursor-pointer hover:bg-slate-100 transition appearance-none"
                 >
                   <option value="all">{tt("sarh.date_all", "All Dates")}</option>
                   <option value="today">{tt("sarh.date_today", "Today")}</option>
@@ -315,13 +304,13 @@ export function SuperAdminReportView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-end">
+          <div className="flex flex-wrap items-center gap-2 self-end">
             <Button
               type="button"
               variant={filtersOpen ? "default" : "outline"}
               size="sm"
               onClick={() => setFiltersOpen(!filtersOpen)}
-              className="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5"
+              className="h-8 px-3 rounded-lg text-xs font-bold gap-1.5"
             >
               <Filter className="h-3.5 w-3.5 text-blue-500" />
               <span>{t(lang, "common.filters", "Filters")}</span>
@@ -336,7 +325,7 @@ export function SuperAdminReportView({
               size="sm"
               onClick={fetchData}
               disabled={loading}
-              className="h-8.5 px-3 rounded-lg text-xs font-bold gap-1.5 text-slate-700 hover:text-slate-900 dark:text-slate-300"
+              className="h-8 px-3 rounded-lg text-xs font-bold gap-1.5 text-slate-700 hover:text-slate-900 dark:text-slate-300"
             >
               <BarChart3 className={cn("h-3.5 w-3.5", loading && "animate-pulse text-blue-600")} />
               <span>{t(lang, "common.refresh", "Refresh")}</span>
@@ -348,7 +337,7 @@ export function SuperAdminReportView({
                 size="sm"
                 onClick={handleDownloadUrduAuditExcel}
                 disabled={downloadingAuditExcel}
-                className="h-8.5 px-3 rounded-lg text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white gap-1.5 shadow-xs border border-emerald-500/30"
+                className="h-8 px-3 rounded-lg text-xs font-extrabold bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white gap-1.5 shadow-xs border border-emerald-500/30"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>{tt("sarh.urdu_audit_excel", "Urdu Audit Excel")}</span>
@@ -360,7 +349,7 @@ export function SuperAdminReportView({
                 type="button"
                 size="sm"
                 onClick={() => setActionsOpen(!actionsOpen)}
-                className="h-8.5 px-3.5 rounded-lg text-xs font-black bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
+                className="h-8 px-3.5 rounded-lg text-xs font-black bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
               >
                 <span>{t(lang, "common.actions", "Actions")}</span>
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -402,8 +391,8 @@ export function SuperAdminReportView({
           </div>
         </div>
 
-        {/* 3. Secondary Scope Bar */}
-        <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3 text-xs">
+        {/* 3. Role, country, branch and currency: behind the Filters button */}
+        {filtersOpen ? <div className="rounded-lg border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
               <Users className="h-3.5 w-3.5 text-blue-600" />
@@ -474,10 +463,10 @@ export function SuperAdminReportView({
               {tt("sarh.data_synced", "Data synced in real-time")}
             </span>
           </div>
-        </div>
+        </div> : null}
 
-        <DemoCardsBox four>
-          <DemoCard title={tt("sarh.card1_title", "1. Branch & User Details")} sub={tt("sarh.card1_sub", "Global user and branch information")} icon={<Users />} color={DEMO_CARD_COLORS[0]}>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-2.5 print:hidden">
+          <SmallCard title={tt("sarh.card1_title", "1. Branch & User Details")} sub={tt("sarh.card1_sub", "Global user and branch information")} icon={<Users />} color={DEMO_CARD_COLORS[0]}>
             <DemoRows rows={[
               [tt("sarh.country_colon", "Country:"), tt("sarh.all_countries_global", "All Countries (Global)")],
               [tt("sarh.branch_name_colon", "Branch Name:"), tt("sarh.all_branches", "All Branches")],
@@ -487,28 +476,28 @@ export function SuperAdminReportView({
               [tt("sarh.date_time_colon", "Date & Time:"), currentDateTime],
               [tt("sarh.status_colon", "Status:"), <span key="s" className="text-emerald-700 dark:text-emerald-300">{t(lang, "common.active", "Active").toUpperCase()}</span>],
             ]} />
-          </DemoCard>
-          <DemoCard title={tt("sarh.card2_title", "2. Global Financial Summary")} sub={tt("sarh.card2_sub", "Financial overview across all countries")} icon={<BarChart3 />} color={DEMO_CARD_COLORS[1]}>
+          </SmallCard>
+          <SmallCard title={tt("sarh.card2_title", "2. Global Financial Summary")} sub={tt("sarh.card2_sub", "Financial overview across all countries")} icon={<BarChart3 />} color={DEMO_CARD_COLORS[1]}>
             <DemoBigFigure value={netBalance.toFixed(2)} badge={tt("sarh.net_balance_colon", "Net Balance (USD):")} />
             <DemoRows rows={[
               [tt("sarh.total_records_colon", "Total Records:"), ledgerSummary?.totalRecords ?? 0],
               [tt("sarh.total_credit_colon", "Total Credit (USD):"), <span key="c" className="font-mono text-emerald-600">{(ledgerSummary?.totalCredit ?? 0).toFixed(2)}</span>],
               [tt("sarh.total_debit_colon", "Total Debit (USD):"), <span key="d" className="font-mono text-rose-600">{(ledgerSummary?.totalDebit ?? 0).toFixed(2)}</span>],
             ]} />
-          </DemoCard>
-          <DemoCard title={tt("sarh.card3_title", "3. Bill Entries Summary")} sub={tt("sarh.card3_sub", "Status of bill entries worldwide")} icon={<FileText />} color={DEMO_CARD_COLORS[2]}>
+          </SmallCard>
+          <SmallCard title={tt("sarh.card3_title", "3. Bill Entries Summary")} sub={tt("sarh.card3_sub", "Status of bill entries worldwide")} icon={<FileText />} color={DEMO_CARD_COLORS[2]}>
             <DemoTileRow cols={3}>
               <DemoTile color="#334155" label={tt("sarh.total_bill_entries_colon", "Total Bill Entries:")} value={ledgerSummary?.totalRecords ?? 0} />
               <DemoTile color="#059669" label={tt("sarh.cleared_entries_colon", "Cleared Entries:")} value={ledgerSummary?.posted ?? 0} />
               <DemoTile color="#e11d48" label={tt("sarh.remaining_entries_colon", "Remaining Entries:")} value={ledgerSummary?.pending ?? 0} />
             </DemoTileRow>
             <DemoRows rows={[[tt("sarh.system_status_colon", "System Status:"), <span key="o" className="text-emerald-700 dark:text-emerald-300">{tt("sarh.online_synced", "Online & Synced")}</span>]]} />
-          </DemoCard>
-          <DemoCard title={tt("sarh.card4_title", "4. All Countries Report")} sub={tt("sarh.card4_sub", "Coverage across global operations")} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
+          </SmallCard>
+          <SmallCard title={tt("sarh.card4_title", "4. All Countries Report")} sub={tt("sarh.card4_sub", "Coverage across global operations")} icon={<Globe />} color={DEMO_CARD_COLORS[3]}>
             <DemoBigFigure value={totals.activeCountries} badge={tt("sarh.active_countries_colon", "Active Countries:")} />
             <DemoRows rows={[[tt("sarh.total_branches_colon", "Total Branches:"), totals.totalBranches]]} />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <button type="button" onClick={() => setColumnsModalOpen(true)} className="flex items-center gap-1 text-[11px] font-extrabold text-blue-700 hover:underline">
+              <button type="button" onClick={() => document.getElementById("country-performance")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex items-center gap-1 text-[11px] font-extrabold text-blue-700 hover:underline">
                 <span>{tt("sarh.show_details", "Show Details").toUpperCase()}</span>
                 <span>{isRtl ? "←" : "→"}</span>
               </button>
@@ -517,180 +506,26 @@ export function SuperAdminReportView({
                 <ArrowUpRight className="h-3 w-3" />
               </button>
             </div>
-          </DemoCard>
-        </DemoCardsBox>
+          </SmallCard>
+        </div>
 
         {/* 5. Country Performance Table Card */}
-        <div className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
-          <DemoListBar title={tt("sarh.country_performance_title", "Country Performance")} suffix={tt("sarh.country_performance_sub", "Country-wise branch and user coverage")}>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.12] px-2.5 py-1 text-[11px] font-extrabold text-white">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span>{tt("sarh.records_loaded", "Records Loaded")}</span>
-            </span>
-            <DemoChip on={columnsModalOpen} onClick={() => setColumnsModalOpen(!columnsModalOpen)}>
-              <Columns3 className="h-3.5 w-3.5" />
-              <span>{translateHeader(lang, "Columns")}</span>
-            </DemoChip>
-            <DemoChip on={false} onClick={handleExportCsv}>
-              <Download className="h-3.5 w-3.5" />
-              <span>{t(lang, "common.export", "Export")}</span>
-              <ChevronDown className="h-3 w-3" />
-            </DemoChip>
-          </DemoListBar>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100/60 dark:border-slate-800 dark:bg-slate-900/90 text-[11px] font-black uppercase tracking-wider text-slate-500">
-                  {visibleColumns.index && <Th className="py-2.5 px-3 w-10 text-center">#</Th>}
-                  {visibleColumns.country && <Th className="py-2.5 px-4 text-start">{tt("sarh.col_country", "Country")}</Th>}
-                  {visibleColumns.totalBranches && <Th className="py-2.5 px-3 text-center">{tt("sarh.col_total_branches", "Total Branches")}</Th>}
-                  {visibleColumns.activeBranches && <Th className="py-2.5 px-3 text-center">{tt("sarh.col_active_branches", "Active Branches")}</Th>}
-                  {visibleColumns.totalUsers && <Th className="py-2.5 px-3 text-center">{tt("sarh.col_total_users", "Total Users")}</Th>}
-                  {visibleColumns.status && <Th className="py-2.5 px-3 text-center">{t(lang, "common.status", "Status")}</Th>}
-                  {visibleColumns.actions && <Th className="py-2.5 px-3 text-center">{t(lang, "common.actions", "Actions")}</Th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                {loading ? (
-                  <tr>
-                    <td colSpan={7} className="py-16 text-center text-xs text-slate-400">
-                      {t(lang, "common.loading", "Loading...")}
-                    </td>
-                  </tr>
-                ) : filteredCountryRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-16 text-center">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <div className="h-12 w-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-1">
-                          <svg className="w-6 h-6 stroke-slate-400 fill-none" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                          </svg>
-                        </div>
-                        <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                          {tt("sarh.no_data_found", "No data found")}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          {tt("sarh.try_adjusting", "Try adjusting your filters or select a different time period.")}
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  filteredCountryRows.map((row, index) => (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors"
-                    >
-                      {visibleColumns.index && (
-                        <td className="py-2.5 px-3 text-center text-slate-400 font-mono text-[11px]">
-                          {index + 1}
-                        </td>
-                      )}
-                      {visibleColumns.country && (
-                        <td className="py-2.5 px-4 font-bold text-slate-850 dark:text-slate-100 flex items-center gap-2">
-                          <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            {row.iso2}
-                          </span>
-                          <span>{row.name}</span>
-                        </td>
-                      )}
-                      {visibleColumns.totalBranches && (
-                        <td className="py-2.5 px-3 text-center font-mono font-bold">
-                          {row.totalBranches}
-                        </td>
-                      )}
-                      {visibleColumns.activeBranches && (
-                        <td className="py-2.5 px-3 text-center font-mono font-bold text-emerald-600">
-                          {row.activeBranches}
-                        </td>
-                      )}
-                      {visibleColumns.totalUsers && (
-                        <td className="py-2.5 px-3 text-center font-mono text-slate-600 dark:text-slate-300">
-                          {row.totalUsers}
-                        </td>
-                      )}
-                      {visibleColumns.status && (
-                        <td className="py-2.5 px-3 text-center">
-                          <span className={cn(
-                            "px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border",
-                            row.status === "ACTIVE"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
-                              : "bg-slate-50 text-slate-500 border-slate-200"
-                          )}>
-                            {row.status === "ACTIVE" ? t(lang, "common.active", "Active").toUpperCase() : t(lang, "common.inactive", "Inactive").toUpperCase()}
-                          </span>
-                        </td>
-                      )}
-                      {visibleColumns.actions && (
-                        <td className="py-2.5 px-3 text-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedCountryId(row.id);
-                              window.scrollTo({ top: 0, behavior: "smooth" });
-                            }}
-                            className="px-2 py-1 rounded text-[11px] font-bold bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 transition"
-                          >
-                            {t(lang, "common.view", "View")}
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+        <div id="country-performance" className="scroll-mt-16">
+        <FullLineTable storageKey="report:super-admin" title={tt("sarh.country_performance_title", "Country Performance")} count={filteredCountryRows.length} testId="super-admin-countries"
+          tools={<button type="button" onClick={handleExportCsv} className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border border-[#8fa0b8] bg-white px-2.5 text-xs font-semibold text-[#1b2660] hover:bg-[#e4e9fb]"><Download className="h-3.5 w-3.5" aria-hidden />{t(lang, "common.export", "Export")}</button>}
+          empty={loading ? t(lang, "common.loading", "Loading...") : <><b className="block">{tt("sarh.no_data_found", "No data found")}</b>{tt("sarh.try_adjusting", "Try adjusting your filters or select a different time period.")}</>}
+          columns={[
+            { key: "index", label: "#", w: 5 }, { key: "country", label: tt("sarh.col_country", "Country"), w: 30 }, { key: "totalBranches", label: tt("sarh.col_total_branches", "Total Branches"), w: 14, num: true }, { key: "activeBranches", label: tt("sarh.col_active_branches", "Active Branches"), w: 14, num: true },
+            { key: "totalUsers", label: tt("sarh.col_total_users", "Total Users"), w: 14, num: true }, { key: "status", label: t(lang, "common.status", "Status"), w: 12 },
+          ]}
+          rows={loading ? [] : filteredCountryRows.map((row, index) => ({ id: row.id, cells: [
+            text(index + 1), [{ t: row.name, bold: true, open: true }, { t: row.iso2, muted: true }], strong(String(row.totalBranches)), strong(String(row.activeBranches)), strong(String(row.totalUsers)),
+            badge(row.status === "ACTIVE" ? t(lang, "common.active", "Active") : t(lang, "common.inactive", "Inactive"), row.status === "ACTIVE" ? "green" : "yellow"),
+          ] }))}
+          onOpen={(r) => showCountry(r.id)}
+          actions={(r) => <button type="button" aria-label={t(lang, "common.view", "View")} title={t(lang, "common.view", "View")} onClick={() => showCountry(r.id)} className="inline-grid h-7 w-7 place-items-center rounded-[7px] border border-[#8fa0b8] bg-white text-[#1b2660] hover:bg-[#e4e9fb]"><Eye className="h-4 w-4" aria-hidden /></button>} />
         </div>
       </div>
-
-      {/* 6. Columns Manager Modal */}
-      {columnsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in">
-          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center justify-between border-b pb-2 mb-3 gap-x-2">
-              <span className="text-xs font-black uppercase text-slate-800 dark:text-slate-100">
-                {tt("sarh.visible_columns", "Visible Columns")}
-              </span>
-              <button
-                type="button"
-                onClick={() => setColumnsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="space-y-2 max-h-72 overflow-y-auto pe-1">
-              {Object.keys(visibleColumns).map((col) => (
-                <label key={col} className="flex flex-wrap items-center justify-between px-2 py-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer text-xs gap-x-2">
-                  <span className="capitalize font-semibold text-slate-700 dark:text-slate-200">
-                    {col.replace(/([A-Z])/g, " $1")}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={visibleColumns[col]}
-                    onChange={(e) =>
-                      setVisibleColumns((prev) => ({ ...prev, [col]: e.target.checked }))
-                    }
-                    className="rounded text-blue-600"
-                  />
-                </label>
-              ))}
-            </div>
-            <div className="mt-4 pt-2 border-t flex justify-end">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setColumnsModalOpen(false)}
-                className="text-xs font-bold"
-              >
-                {t(lang, "datepick.done", "Done")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 7. Footer */}
       <footer className="w-full border-t border-slate-200 bg-white/90 py-3 px-6 dark:border-slate-800 dark:bg-slate-900/90 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-3 mt-8">

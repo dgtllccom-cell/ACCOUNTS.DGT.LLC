@@ -18360,6 +18360,9 @@ export type UiKey =
   | "jbc.whatsapp"
   | "jbc.wider"
   | "jbc.write_here"
+  | "audit.edits_and_deleted"
+  | "audit.tab_edits"
+  | "audit.tab_deleted"
   | "tpb.acc_customer"
   | "tpb.acc_purchase"
   | "tpb.acc_sales"
@@ -24465,6 +24468,9 @@ const en: Dict = {
   "jbc.whatsapp": "WhatsApp",
   "jbc.wider": "Wider",
   "jbc.write_here": "Write here",
+  "audit.edits_and_deleted": "All Edits & Deleted Entries",
+  "audit.tab_edits": "All edits",
+  "audit.tab_deleted": "Deleted entries",
   "tpb.acc_customer": "Customer account",
   "tpb.acc_purchase": "Purchase account",
   "tpb.acc_sales": "Sales account",
@@ -61859,6 +61865,9 @@ const ur: Dict = {
   "jbc.whatsapp": "واٹس ایپ",
   "jbc.wider": "چوڑا کریں",
   "jbc.write_here": "یہاں لکھیں",
+  "audit.edits_and_deleted": "تمام ترمیمات اور ڈیلیٹ شدہ انٹریاں",
+  "audit.tab_edits": "تمام ترمیمات",
+  "audit.tab_deleted": "ڈیلیٹ شدہ انٹریاں",
   "tpb.acc_customer": "کسٹمر کھاتہ",
   "tpb.acc_purchase": "خریداری کھاتہ",
   "tpb.acc_sales": "فروخت کھاتہ",
@@ -99144,6 +99153,9 @@ const ar: Dict = {
   "jbc.whatsapp": "واتساب",
   "jbc.wider": "توسيع",
   "jbc.write_here": "اكتب هنا",
+  "audit.edits_and_deleted": "كل التعديلات والقيود المحذوفة",
+  "audit.tab_edits": "كل التعديلات",
+  "audit.tab_deleted": "القيود المحذوفة",
   "tpb.acc_customer": "حساب العميل",
   "tpb.acc_purchase": "حساب المشتريات",
   "tpb.acc_sales": "حساب المبيعات",
@@ -136430,6 +136442,9 @@ const fa: Dict = {
   "jbc.whatsapp": "واتساپ",
   "jbc.wider": "پهن‌تر",
   "jbc.write_here": "اینجا بنویسید",
+  "audit.edits_and_deleted": "همه ویرایش‌ها و ثبت‌های حذف‌شده",
+  "audit.tab_edits": "همه ویرایش‌ها",
+  "audit.tab_deleted": "ثبت‌های حذف‌شده",
   "tpb.acc_customer": "حساب مشتری",
   "tpb.acc_purchase": "حساب خرید",
   "tpb.acc_sales": "حساب فروش",
@@ -173715,6 +173730,9 @@ const ps: Dict = {
   "jbc.whatsapp": "واټساپ",
   "jbc.wider": "پراخ کړئ",
   "jbc.write_here": "دلته ولیکئ",
+  "audit.edits_and_deleted": "ټول سمونونه او ړنګې شوې داخلې",
+  "audit.tab_edits": "ټول سمونونه",
+  "audit.tab_deleted": "ړنګې شوې داخلې",
   "tpb.acc_customer": "د پیرودونکي حساب",
   "tpb.acc_purchase": "د پېرلو حساب",
   "tpb.acc_sales": "د پلور حساب",

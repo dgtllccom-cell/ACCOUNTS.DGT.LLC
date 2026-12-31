@@ -6,7 +6,7 @@ import { leftOf, minus, runningBalance, sumQty, type Account, type BillCheck, ty
 
 export type Tr = (key: string, fallback: string) => string;
 export type Tone = "green" | "yellow" | "blue" | "red" | "violet";
-export type Line = { t: string; label?: string; bold?: boolean; muted?: boolean; tag?: "DR" | "CR"; tone?: Tone; open?: boolean; title?: string; bar?: number; color?: string; nowrap?: boolean };
+export type Line = { t: string; label?: string; bold?: boolean; muted?: boolean; tag?: "DR" | "CR"; tone?: Tone; open?: boolean; title?: string; bar?: number; color?: string; nowrap?: boolean; /** an element of the page itself (screen only) */ node?: unknown };
 export type Cell = Line[];
 export type Column = { key: string; label: string; w: number; num?: boolean; bg?: string; /** hidden until the user adds it in Settings */ off?: boolean };
 export type Row = { id?: string; href?: string; edit?: string; bg?: string; cells: Cell[] };

@@ -1,5 +1,5 @@
 "use client";
-import { DemoListBar, DemoTopBar } from "@/components/design/demo-kit";
+import { DemoTopBar } from "@/components/design/demo-kit";
 
 // DGT ERP V21 LOCAL visual upgrade of the existing Super Admin edit-history route.
 // Read-only audit interface. All rows/KPIs come from the ORIGINAL authenticated ERP API.
@@ -20,7 +20,7 @@ import { t } from "@/lib/i18n/ui";
 import { downloadCsv } from "@/features/branches/components/branch-report-export";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { VersionComparisonModal } from "./version-comparison-modal";
-import { KpiCards3 } from "@/components/ui/kpi-cards3";
+import { FullLineTable, SmallCards, badge, own, strong, text } from "@/components/design/full-line-table";
 import { roleBreakdown } from "@/components/layout/top-bar-tools";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 
@@ -82,7 +82,6 @@ const EMPTY_KPIS: AuditKpis = {
   totalModules: 0, totalUsers: 0
 };
 const selectClass = "h-9 min-w-0 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-blue-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
-const pillClass = "inline-flex items-center justify-center rounded-full px-2.5 py-1 text-[11px] font-bold";
 
 function mobilePageSize(): number {
   if (typeof window === "undefined") return 50;
@@ -105,7 +104,7 @@ function normalizeKpis(input: unknown): AuditKpis {
   return result;
 }
 
-export function EditHistoryV21LocalView() {
+export function EditHistoryV21LocalView({ tabs }: { tabs?: React.ReactNode } = {}) {
   const lang = useActiveLanguage();
   const rtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const tt = useCallback((key: string, fallback: string) => t(lang, key, fallback), [lang]);
@@ -264,8 +263,8 @@ export function EditHistoryV21LocalView() {
     { label: tt("audit.status_rejected", "Rejected"), value: kpis.rejectedChanges, icon: XCircle, color: "text-rose-600", surface: "bg-rose-50 dark:bg-rose-950/40" },
     { label: tt("audit.kpi_expired_access", "Expired Access"), value: kpis.expiredAccess, icon: LockKeyhole, color: "text-slate-600", surface: "bg-slate-100 dark:bg-slate-800" }
   ];
-  const riskBadge = (risk: string) => risk === "High" ? "bg-rose-100 text-rose-700" : risk === "Medium" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700";
-  const statusBadge = (status: string) => status === "Pending" ? "bg-amber-100 text-amber-700" : status === "Rejected" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700";
+  const riskTone = (risk: string) => risk === "High" ? "red" as const : risk === "Medium" ? "yellow" as const : "green" as const;
+  const statusTone = (status: string) => status === "Pending" ? "yellow" as const : status === "Rejected" ? "red" as const : "green" as const;
   const statusText = (status: string) => status === "Pending" ? tt("audit.status_pending", "Pending") : status === "Rejected" ? tt("audit.status_rejected", "Rejected") : tt("audit.status_approved", "Approved");
 
   return (
@@ -278,6 +277,7 @@ export function EditHistoryV21LocalView() {
         backLabel={tt("common.back", "Back")}
         below={
           <>
+            {tabs}
             <p className="m-0 text-xs font-medium text-indigo-100">{tt("audit.edit_history_subtitle_v2", "Track every change. Ensure compliance. Maintain a complete and immutable audit trail.")}</p>
             <span className="ms-auto inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200"><ShieldCheck className="h-3.5 w-3.5 shrink-0" />{tt("audit.immutable_banner", "Immutable Audit Trail - All records are read-only and cannot be altered or deleted.")}</span>
           </>
@@ -318,21 +318,31 @@ export function EditHistoryV21LocalView() {
 
       {/* Three flat cards (owner-approved demo): edits · approvals · role-wise */}
       <section aria-label={tt("audit.edit_activity_summary", "Edit Activity Summary")}>
-        <KpiCards3 cards={[
+        <SmallCards cards={[
           { title: stats[0].label, value: stats[0].value.toLocaleString(), rows: [[stats[1].label, stats[1].value.toLocaleString()], [stats[2].label, stats[2].value.toLocaleString()]] },
           { title: stats[3].label, value: stats[3].value.toLocaleString(), rows: [[stats[4].label, stats[4].value.toLocaleString()], [stats[5].label, stats[5].value.toLocaleString()]] },
           { title: rb.title, sub: rb.sub, value: rb.rows.length, rows: rb.rows.length ? rb.rows.slice(0, 6) : [["—", t(lang, "tb.no_records_yet", "No records yet")]] }
         ]} />
       </section>
 
-      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
-        <DemoListBar title={tt("audit.register_title", "Version History & Audit Register")} count={total.toLocaleString()} countLabel={tt("audit.showing_records", "records")} />
-        {error && <div role="alert" className="border-b border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300">{error}</div>}
-        <div className="hidden overflow-x-auto xl:block"><table className="w-full min-w-[1000px] text-left text-[11px]"><thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-800/70"><tr><th className="px-3 py-3">#</th><th className="px-3 py-3">{tt("audit.last_edited_at", "Date & Time")}</th><th className="px-3 py-3">{tt("audit.th_module", "Module")}</th><th className="px-3 py-3">{tt("audit.th_bill_ref", "Record / Reference")}</th><th className="px-3 py-3">{tt("audit.th_change_type", "Change Type")}</th><th className="px-3 py-3">{tt("audit.th_edited_by", "User")}</th><th className="px-3 py-3">{tt("audit.th_risk", "Risk")}</th><th className="px-3 py-3">{tt("audit.th_status", "Status")}</th><th className="px-3 py-3">{tt("audit.th_edits", "Edits")}</th><th className="px-3 py-3 text-center">{tt("audit.th_action", "Action")}</th></tr></thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{loading ? <tr><td colSpan={10} className="p-10 text-center text-slate-500"><RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin" />{tt("audit.loading_edit_history", "Loading enterprise edit & version history...")}</td></tr> : records.length === 0 ? <tr><td colSpan={10} className="p-10 text-center text-slate-500">{tt("audit.no_versioned_records", "No versioned records found matching current criteria.")}</td></tr> : records.map((row, idx) => <tr key={`${row.entity_type}:${row.entity_id}:${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50"><td className="px-3 py-3 text-slate-500">{(page - 1) * pageSize + idx + 1}</td><td className="px-3 py-3">{dateText(row.created_at)}</td><td className="px-3 py-3 font-semibold">{row.module}</td><td className="px-3 py-3 font-mono font-bold text-blue-700 dark:text-blue-300">{row.reference_no || row.entity_id}</td><td className="px-3 py-3">{row.reason || tt("audit.field_update", "Field Update")}</td><td className="px-3 py-3">{row.user_name || "-"}</td><td className="px-3 py-3"><span className={`${pillClass} ${riskBadge(row.risk_level)}`}>{tt(`audit.risk_${String(row.risk_level).toLowerCase()}`, row.risk_level)}</span></td><td className="px-3 py-3"><span className={`${pillClass} ${statusBadge(row.approval_status)}`}>{statusText(row.approval_status)}</span></td><td className="px-3 py-3"><EditsCounter count={Math.max(1, Number(row.edit_count || (row.total_versions || 1) - 1 || 1))} label={tt("audit.edit_n", "Edit")} /></td><td className="px-3 py-3 text-center"><Button type="button" variant="outline" size="sm" onClick={() => void openVersion(row)} className="h-8 rounded-lg border-blue-200 px-2.5 text-blue-700"><Eye className="h-4 w-4" /><span className="sr-only">{tt("audit.view_changes", "View Changes")}</span></Button></td></tr>)}</tbody></table></div>
-        <div className="space-y-2 p-2.5 xl:hidden">{loading ? <div className="p-8 text-center text-xs text-slate-500"><RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin" />{tt("audit.loading_edit_history", "Loading enterprise edit & version history...")}</div> : records.length === 0 ? <p className="p-8 text-center text-xs text-slate-500">{tt("audit.no_versioned_records", "No versioned records found matching current criteria.")}</p> : records.map((row, idx) => <button key={`${row.entity_type}:${row.entity_id}:${idx}`} type="button" onClick={() => void openVersion(row)} className="flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-start transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800/40"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-600 dark:bg-blue-950"><History className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block break-words font-mono text-[11px] font-bold text-blue-700 dark:text-blue-300">{row.reference_no || row.entity_id}</span><span className="block break-words text-[11px] text-slate-500">{row.module} / {row.country_name || "-"} / {row.branch_name || "-"}</span><span className="block break-words text-[11px] text-slate-500">{dateText(row.created_at)} / {row.user_name || "-"}</span></span><span className="flex shrink-0 flex-col items-end gap-1"><span className={`${pillClass} ${riskBadge(row.risk_level)}`}>{tt(`audit.risk_${String(row.risk_level).toLowerCase()}`, row.risk_level)}</span><span className={`${pillClass} ${statusBadge(row.approval_status)}`}>{statusText(row.approval_status)}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400 rtl:rotate-180" /></button>)}</div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/80 px-3 py-3 text-[11px] dark:border-slate-800 dark:bg-slate-800/30 sm:px-4"><span className="font-medium text-slate-500">{tt("audit.showing_range", "Showing")} <strong>{total > 0 ? (page - 1) * pageSize + 1 : 0}</strong> {tt("audit.showing_to", "to")} <strong>{Math.min(page * pageSize, total)}</strong> {tt("audit.showing_of", "of")} <strong>{total}</strong> {tt("audit.showing_records", "records")}</span><div className="flex items-center gap-2"><label className="sr-only" htmlFor="dgt-v21-pagesize">{tt("audit.per_page", "per page")}</label><select id="dgt-v21-pagesize" value={pageSize} onChange={(e) => { setAutoSize(false); setPage(1); setPageSize(Number(e.target.value)); }} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{[4, 5, 6, 8, 10, 12, 25, 50, 100].filter((n) => n === pageSize || n === 4 || n === 5 || n === 10 || n === 25 || n === 50 || n === 100).map((n) => <option key={n} value={n}>{n} {tt("audit.per_page", "per page")}</option>)}</select><Button type="button" variant="outline" size="icon" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label={tt("common.back", "Previous page")} className="h-8 w-8"><ChevronLeft className="h-4 w-4 rtl:rotate-180" /></Button><span className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white">{page} / {totalPages}</span><Button type="button" variant="outline" size="icon" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label={tt("common.next", "Next page")} className="h-8 w-8"><ChevronRight className="h-4 w-4 rtl:rotate-180" /></Button></div></div>
-      </section>
+      <FullLineTable storageKey="report:edit-history" title={tt("audit.register_title", "Version History & Audit Register")} count={total.toLocaleString("en-US")} testId="edit-history-table"
+        notice={error ? <div role="alert" className="mb-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">{error}</div> : null}
+        empty={loading ? tt("audit.loading_edit_history", "Loading enterprise edit & version history...") : tt("audit.no_versioned_records", "No versioned records found matching current criteria.")}
+        columns={[
+          { key: "no", label: "#", w: 4 }, { key: "date", label: tt("audit.last_edited_at", "Date & Time"), w: 11 }, { key: "module", label: tt("audit.th_module", "Module"), w: 11 }, { key: "ref", label: tt("audit.th_bill_ref", "Record / Reference"), w: 15 },
+          { key: "place", label: `${tt("audit.filter_country", "Country")} / ${tt("audit.filter_branch", "Branch")}`, w: 13 }, { key: "reason", label: tt("audit.th_change_type", "Change Type"), w: 13 }, { key: "user", label: tt("audit.th_edited_by", "User"), w: 11 },
+          { key: "risk", label: tt("audit.th_risk", "Risk"), w: 7 }, { key: "status", label: tt("audit.th_status", "Status"), w: 8 }, { key: "edits", label: tt("audit.th_edits", "Edits"), w: 10 },
+        ]}
+        rows={loading ? [] : records.map((row, idx) => ({ id: String(idx), cells: [
+          text((page - 1) * pageSize + idx + 1), text(dateText(row.created_at)), strong(row.module), [{ t: row.reference_no || row.entity_id, bold: true, open: true }, ...(row.party_name ? [{ t: row.party_name, muted: true }] : [])], strong(row.country_name || "—", row.branch_name),
+          text(row.reason || tt("audit.field_update", "Field Update")), text(row.user_name), badge(tt(`audit.risk_${String(row.risk_level).toLowerCase()}`, row.risk_level), riskTone(row.risk_level)), badge(statusText(row.approval_status), statusTone(row.approval_status)),
+          own(<EditsCounter count={Math.max(1, Number(row.edit_count || (row.total_versions || 1) - 1 || 1))} label={tt("audit.edit_n", "Edit")} />),
+        ] }))}
+        onOpen={(r) => void openVersion(records[Number(r.id)])}
+        actions={(r) => <Button type="button" variant="outline" size="sm" aria-label={tt("audit.view_changes", "View Changes")} title={tt("audit.view_changes", "View Changes")} onClick={() => void openVersion(records[Number(r.id)])} className="h-7 rounded-md border-[#8fa0b8] px-2 text-[#1b2660]"><Eye className="h-4 w-4" aria-hidden /></Button>}
+        footer={
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-3 text-[11px] dark:border-slate-800 dark:bg-slate-800/30 sm:px-4"><span className="font-medium text-slate-500">{tt("audit.showing_range", "Showing")} <strong>{total > 0 ? (page - 1) * pageSize + 1 : 0}</strong> {tt("audit.showing_to", "to")} <strong>{Math.min(page * pageSize, total)}</strong> {tt("audit.showing_of", "of")} <strong>{total}</strong> {tt("audit.showing_records", "records")}</span><div className="flex items-center gap-2"><label className="sr-only" htmlFor="dgt-v21-pagesize">{tt("audit.per_page", "per page")}</label><select id="dgt-v21-pagesize" value={pageSize} onChange={(e) => { setAutoSize(false); setPage(1); setPageSize(Number(e.target.value)); }} className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{[4, 5, 6, 8, 10, 12, 25, 50, 100].filter((n) => n === pageSize || n === 4 || n === 5 || n === 10 || n === 25 || n === 50 || n === 100).map((n) => <option key={n} value={n}>{n} {tt("audit.per_page", "per page")}</option>)}</select><Button type="button" variant="outline" size="icon" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label={tt("common.back", "Previous page")} className="h-8 w-8"><ChevronLeft className="h-4 w-4 rtl:rotate-180" /></Button><span className="rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white">{page} / {totalPages}</span><Button type="button" variant="outline" size="icon" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label={tt("common.next", "Next page")} className="h-8 w-8"><ChevronRight className="h-4 w-4 rtl:rotate-180" /></Button></div></div>
+        } />
       {comparisonOpen && selectedRow && <VersionComparisonModal isOpen={comparisonOpen} onClose={() => setComparisonOpen(false)} versionData={selectedRow} lifecycleTimeline={timeline} />}
     </main>
   );

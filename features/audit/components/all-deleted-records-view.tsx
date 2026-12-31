@@ -1,6 +1,6 @@
 "use client";
-import { DemoListBar, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
-import { DemoKpiCards } from "@/features/settings/components/demo-list-helpers";
+import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { FullLineTable, SmallCards, badge, strong, text } from "@/components/design/full-line-table";
 import { translateHeader } from "@/lib/i18n/table-headers";
 
 import React, { useState, useEffect, useMemo } from "react";
@@ -36,7 +36,6 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { downloadCsv } from "@/features/branches/components/branch-report-export";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
-import { Th } from "@/components/ui/translated-th";
 
 interface DeletedRecordRow {
   id: string;
@@ -64,7 +63,8 @@ interface DeletedRecordRow {
   is_restored?: boolean;
 }
 
-export function AllDeletedRecordsView() {
+export function AllDeletedRecordsView({ tabs }: { tabs?: React.ReactNode } = {}) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
   const router = useRouter();
@@ -218,6 +218,7 @@ export function AllDeletedRecordsView() {
   }
 
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
+  const openRecord = (id?: string) => { if (id) router.push(`/dashboard/super-admin/deleted-records/${encodeURIComponent(id)}`); };
 
   return (
     <div className="mx-auto w-full max-w-[1720px] p-4 lg:p-6 space-y-4 font-sans antialiased text-slate-900 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
@@ -227,8 +228,12 @@ export function AllDeletedRecordsView() {
         testId="deleted-records-top"
         icon={<Trash2 />}
         title={t(lang, "audit.deleted_records_title", "Deleted Records Control — All Countries & Branches")}
-        below={<p className="m-0 text-xs font-medium text-indigo-100">{t(lang, "audit.deleted_records_subtitle", "Complete deletion monitoring, approval evidence and recoverable record history")}</p>}
+        below={<>{tabs}<p className="m-0 text-xs font-medium text-indigo-100">{t(lang, "audit.deleted_records_subtitle", "Complete deletion monitoring, approval evidence and recoverable record history")}</p></>}
       >
+        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} className={demoWhiteBtn}>
+          <Filter className="h-3.5 w-3.5" />
+          <span>{t(lang, "common.filter", "Filters")}</span>
+        </button>
         <button type="button" onClick={handleExportCsv} className={demoGhostBtn}>
           <Download className="h-3.5 w-3.5" />
           <span>{t(lang, "audit.export_csv", "Export CSV")}</span>
@@ -244,17 +249,14 @@ export function AllDeletedRecordsView() {
       </DemoTopBar>
 
       {/* ── KPI SUMMARY CARDS (demo design) ── */}
-      <DemoKpiCards items={[
-        { label: t(lang, "audit.kpi_deleted_today", "Deleted Today"), value: kpis.deletedToday.toLocaleString(), icon: <Trash2 /> },
-        { label: t(lang, "audit.kpi_pending_review", "Pending Review"), value: <span className="text-amber-600">{kpis.pendingReview.toLocaleString()}</span>, icon: <Clock /> },
-        { label: t(lang, "audit.kpi_high_risk_deletions", "High-Risk Deletions"), value: <span className="text-rose-700">{kpis.highRiskDeletions.toLocaleString()}</span>, icon: <ShieldAlert /> },
-        { label: t(lang, "audit.kpi_restored_records", "Restored Records"), value: <span className="text-emerald-600">{kpis.restoredRecords.toLocaleString()}</span>, icon: <RotateCcw /> },
-        { label: t(lang, "audit.kpi_countries", "Countries"), value: kpis.totalCountries, sub: t(lang, "audit.all_operating_countries", "All operating countries"), icon: <Globe /> },
-        { label: t(lang, "audit.kpi_branches", "Branches"), value: kpis.totalBranches, sub: t(lang, "audit.all_offices_branches", "All offices / branches"), icon: <Building2 /> },
+      <SmallCards cards={[
+        { title: t(lang, "audit.kpi_deleted_today", "Deleted Today"), value: kpis.deletedToday.toLocaleString("en-US"), rows: [[t(lang, "audit.kpi_high_risk_deletions", "High-Risk Deletions"), kpis.highRiskDeletions.toLocaleString("en-US")]] },
+        { title: t(lang, "audit.kpi_pending_review", "Pending Review"), value: kpis.pendingReview.toLocaleString("en-US"), rows: [[t(lang, "audit.kpi_restored_records", "Restored Records"), kpis.restoredRecords.toLocaleString("en-US")]] },
+        { title: t(lang, "audit.kpi_countries", "Countries"), value: kpis.totalCountries, rows: [[t(lang, "audit.kpi_branches", "Branches"), kpis.totalBranches]] },
       ]} />
 
       {/* ── COMPREHENSIVE FILTER BAR ── */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
+      {filtersOpen ? <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-3">
         
         {/* Row 1: Dropdown selectors */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
@@ -441,165 +443,26 @@ export function AllDeletedRecordsView() {
             </Button>
           </div>
         </div>
-      </section>
+      </section> : null}
 
       {/* ── MAIN DELETED RECORDS TABLE ── */}
-      <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
-        <DemoListBar title={t(lang, "audit.deleted_records_title", "Deleted Records Control — All Countries & Branches")} count={totalCount} />
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse whitespace-nowrap">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <Th className="py-3 px-3.5 text-center w-8">#</Th>
-                <Th className="py-3 px-3.5 flex items-center gap-1 text-rose-700 dark:text-rose-400">
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>{t(lang, "audit.th_deleted_at", "Deleted At")}</span>
-                </Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_original_date", "Original Date")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_module", "Module")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_country", "Country")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_branch", "Branch")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_bill_ref", "Bill / Ref No.")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_record_party", "Record / Party")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_deleted_by", "Deleted By")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_user_role", "User Role")}</Th>
-                <Th className="py-3 px-3">{t(lang, "audit.th_reason", "Reason")}</Th>
-                <Th className="py-3 px-3 text-center">{t(lang, "audit.th_risk", "Risk")}</Th>
-                <Th className="py-3 px-3 text-center">{t(lang, "audit.th_status", "Status")}</Th>
-                <Th className="py-3 px-3.5 text-center">{t(lang, "audit.th_action", "Action")}</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-[11.5px]">
-              {loading ? (
-                <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400 font-medium">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-600" />
-                    {t(lang, "audit.loading_deleted_records", "Loading enterprise deleted records...")}
-                  </td>
-                </tr>
-              ) : records.length === 0 ? (
-                <tr>
-                  <td colSpan={14} className="py-12 text-center text-slate-400 font-medium">
-                    {t(lang, "audit.no_deleted_records", "No deleted records found matching current criteria.")}
-                  </td>
-                </tr>
-              ) : (
-                records.map((row, idx) => {
-                  const itemNumber = (currentPage - 1) * pageSize + idx + 1;
-                  return (
-                    <tr key={row.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition">
-                      <td className="py-2.5 px-3.5 text-center font-mono text-slate-400 text-[11px]">
-                        {itemNumber}
-                      </td>
-                      
-                      {/* Deleted At */}
-                      <td className="py-2.5 px-3.5 font-medium text-slate-800 dark:text-slate-200">
-                        {new Date(row.deleted_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
-                      </td>
-
-                      {/* Original Date */}
-                      <td className="py-2.5 px-3 text-slate-500 font-mono text-[11px]">
-                        {row.original_date ? new Date(row.original_date).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "-"}
-                      </td>
-
-                      {/* Module Badge */}
-                      <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md font-bold text-[11px] bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 whitespace-nowrap">
-                          {row.module}
-                        </span>
-                      </td>
-
-                      {/* Country */}
-                      <td className="py-2.5 px-3 font-semibold text-slate-700 dark:text-slate-300">
-                        {row.country_name || translateHeader(lang, "Global")}
-                      </td>
-
-                      {/* Branch */}
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                        {row.branch_name || "Main Branch"}
-                      </td>
-
-                      {/* Bill / Ref No with +History tag */}
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-slate-900 dark:text-white">
-                            {row.reference_no || row.entity_id}
-                          </span>
-                          {(row.previous_edit_count || 0) > 0 && (
-                            <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[11px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                              +History
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Record / Party */}
-                      <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">
-                        {row.party_name || translateHeader(lang, "General Entry")}
-                      </td>
-
-                      {/* Deleted By */}
-                      <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-300">
-                        {row.user_name || "—"}
-                      </td>
-
-                      {/* User Role */}
-                      <td className="py-2.5 px-3 text-slate-500">
-                        {row.user_role || "Admin"}
-                      </td>
-
-                      {/* Reason */}
-                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 max-w-[160px] break-words" title={row.reason}>
-                        {row.reason || translateHeader(lang, "Soft Deleted")}
-                      </td>
-
-                      {/* Risk Level Badge */}
-                      <td className="py-2.5 px-3 text-center">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black ${
-                          row.risk_level === "High"
-                            ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-                            : row.risk_level === "Medium"
-                            ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                        }`}>
-                          {row.risk_level}
-                        </span>
-                      </td>
-
-                      {/* Review Status Badge */}
-                      <td className="py-2.5 px-3 text-center">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black ${
-                          row.review_status === "Pending"
-                            ? "bg-amber-50 text-amber-600 border border-amber-200"
-                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        }`}>
-                          {row.review_status}
-                        </span>
-                      </td>
-
-                      {/* Action Button */}
-                      <td className="py-2.5 px-3.5 text-center">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/dashboard/super-admin/deleted-records/${encodeURIComponent(row.id)}`)}
-                          className="h-7.5 px-2.5 text-[11px] font-bold border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400"
-                        >
-                          <Eye className="h-3 w-3 mr-1" />
-                          {t(lang, "audit.view_deleted_record", "View Deleted Record")}
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* ── PAGINATION CONTROLS ── */}
-        <div className="p-3.5 bg-slate-50/50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <FullLineTable storageKey="report:deleted" title={t(lang, "audit.deleted_records_title", "Deleted Records Control — All Countries & Branches")} count={totalCount} testId="deleted-table" head="#8f1d14"
+        empty={loading ? t(lang, "audit.loading_deleted_records", "Loading enterprise deleted records...") : t(lang, "audit.no_deleted_records", "No deleted records found matching current criteria.")}
+        columns={[
+          { key: "no", label: "#", w: 4 }, { key: "deleted", label: t(lang, "audit.th_deleted_at", "Deleted At"), w: 10 }, { key: "original", label: t(lang, "audit.th_original_date", "Original Date"), w: 10 }, { key: "module", label: t(lang, "audit.th_module", "Module"), w: 9 },
+          { key: "place", label: `${t(lang, "audit.th_country", "Country")} / ${t(lang, "audit.th_branch", "Branch")}`, w: 12 }, { key: "ref", label: t(lang, "audit.th_bill_ref", "Bill / Ref No."), w: 12 }, { key: "party", label: t(lang, "audit.th_record_party", "Record / Party"), w: 12 },
+          { key: "by", label: t(lang, "audit.th_deleted_by", "Deleted By"), w: 11 }, { key: "reason", label: t(lang, "audit.th_reason", "Reason"), w: 11 }, { key: "risk", label: t(lang, "audit.th_risk", "Risk"), w: 7 }, { key: "status", label: t(lang, "audit.th_status", "Status"), w: 8 },
+        ]}
+        rows={loading ? [] : records.map((row, idx) => ({ id: row.id, cells: [
+          text((currentPage - 1) * pageSize + idx + 1), text(new Date(row.deleted_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })), text(row.original_date ? new Date(row.original_date).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : ""), strong(row.module),
+          strong(row.country_name || translateHeader(lang, "Global"), row.branch_name || translateHeader(lang, "Main Branch")), [{ t: row.reference_no || row.entity_id, bold: true, open: true }, ...((row.previous_edit_count || 0) > 0 ? [{ t: `+${row.previous_edit_count} ${t(lang, "audit.th_edits", "Edits")}`, muted: true }] : [])],
+          strong(row.party_name || translateHeader(lang, "General Entry")), strong(row.user_name || "—", t(lang, `role.${row.user_role || "super_admin"}`, translateHeader(lang, String(row.user_role || "Admin").replace(/_/g, " ")))), text(row.reason || translateHeader(lang, "Soft Deleted")),
+          badge(t(lang, `audit.risk_${String(row.risk_level).toLowerCase()}`, row.risk_level), row.risk_level === "High" ? "red" : row.risk_level === "Medium" ? "yellow" : "green"), badge(t(lang, `audit.status_${String(row.review_status).toLowerCase()}`, row.review_status), row.review_status === "Pending" ? "yellow" : "green"),
+        ] }))}
+        onOpen={(r) => openRecord(r.id)}
+        actions={(r) => <Button type="button" size="sm" variant="outline" aria-label={t(lang, "audit.view_deleted_record", "View Deleted Record")} title={t(lang, "audit.view_deleted_record", "View Deleted Record")} onClick={() => openRecord(r.id)} className="h-7 rounded-md border-[#8fa0b8] px-2 text-[#1b2660]"><Eye className="h-4 w-4" aria-hidden /></Button>}
+        footer={
+        <div className="p-3.5 bg-slate-50/50 dark:bg-slate-800/40 rounded-md border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="text-slate-500 font-medium">
             {t(lang, "audit.showing_range", "Showing")} <span className="font-bold text-slate-800 dark:text-slate-200">{records.length > 0 ? (currentPage - 1) * pageSize + 1 : 0}</span> {t(lang, "audit.showing_to", "to")} <span className="font-bold text-slate-800 dark:text-slate-200">{Math.min(currentPage * pageSize, totalCount)}</span> {t(lang, "audit.showing_of", "of")} <span className="font-bold text-slate-800 dark:text-slate-200">{totalCount.toLocaleString()}</span> {t(lang, "audit.showing_records", "records")}
           </div>
@@ -667,7 +530,7 @@ export function AllDeletedRecordsView() {
             </div>
           </div>
         </div>
-      </section>
+        } />
 
     </div>
   );

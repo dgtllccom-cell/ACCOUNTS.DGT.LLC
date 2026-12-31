@@ -24,7 +24,8 @@ import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
 import { ReportViewModal, type ViewTarget } from "@/features/reports/components/report-view-modal";
 import { ErpDateRangeField } from "@/components/ui/erp-date-range-field";
 
-import { DemoTopBar, DemoCard, demoGhostBtn, demoTabClass, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { DemoTopBar, demoGhostBtn, demoTabClass, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
+import { FullLineTable, SmallCard, own } from "@/components/design/full-line-table";
 type Options = {
   countries: Array<{ id: string; name: string }>;
   mainBranches: Array<{ id: string; name: string; countryId: string }>;
@@ -63,6 +64,8 @@ const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).pad
 const timeOf = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : ""; };
 const shortDate = (iso: string) => { const d = new Date(`${iso}T00:00:00`); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); };
 const humanRole = (r: string) => r.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const COL_WIDTH: Record<string, number> = { serial: 4, serials: 10, date: 9, type: 10, entry: 12, party: 15, bl: 9, container: 9, truck: 8, vessel: 9, port: 11, shipment: 9, clearing: 9, branch: 11, user: 11, amount: 12, status: 9 };
 
 export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", titleFallback = "Reports Center" }: { nav?: ReactNode; lang: string; initialDomain?: CenterDomain; titleKey?: string; titleFallback?: string }) {
   const s = useErpScreen("rc", lang as never);
@@ -211,8 +214,7 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
   const shipping = dom === "shipping";
   const sel = "h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100";
   const lbl = "mb-0.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500";
-  const th = "whitespace-nowrap bg-slate-800 px-2.5 py-2.5 !text-start text-[12px] font-bold text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
-  const td = "whitespace-nowrap border-b border-slate-200 px-2.5 py-2 align-top text-[13px] text-slate-900 dark:border-slate-800 dark:text-slate-100";
+  const td = "min-w-0 [overflow-wrap:anywhere]";
   const cols = shipping
     ? ["serial", "serials", "date", "type", "entry", "party", "bl", "container", "truck", "vessel", "port", "shipment", "clearing", "branch", "user", "amount", "status", "view"]
     : ["serial", "serials", "date", "type", "entry", "party", "branch", "user", "amount", "status", "view"];
@@ -222,8 +224,34 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
     country: ["col.country", "Country"], branch: ["col.branch", "Branch"], user: ["col.user", "User"], currency: ["col.currency", "Currency"], amount: ["col.amount", "Amount"], status: ["col.status", "Status"], view: ["col.view", "View"]
   };
 
+  const cellOf = (r: CenterRow, c: string): ReactNode => {
+    switch (c) {
+      case "serial": return <div className={td}>{r.serial}</div>;
+      case "date": return <div className={td}><span className="block font-semibold"><bdi dir="ltr">{shortDate(r.date)}</bdi></span><span className="block text-[12px] text-slate-600 dark:text-slate-400"><bdi dir="ltr">{timeOf(r.createdAt)}</bdi></span></div>;
+      case "type": return <div className={td}><span className="rounded bg-slate-200 px-2 py-0.5 text-[12px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{typeLabel(r.type)}</span></div>;
+      case "entry": return <div className={td}><span className="block font-bold"><bdi>{r.entryNo || "—"}</bdi></span>{r.referenceNo && r.referenceNo !== r.entryNo ? <span className="block max-w-[220px] break-words text-[12px] text-slate-600 dark:text-slate-400" title={r.referenceNo}><bdi>{r.referenceNo}</bdi></span> : null}</div>;
+      case "serials": return <div className={td}><SerialCell serials={r.serials} label={(k, en) => s.t(k, en)} /></div>;
+      case "reference": return <div className={cn(td, "max-w-[160px] break-words")} title={r.referenceNo} dir="auto">{r.referenceNo || "—"}</div>;
+      case "party": return <div className={cn(td, "min-w-[160px] max-w-[260px] break-words font-semibold")} title={r.party} dir="auto">{localizeName(r.party, s.lang) || "—"}</div>;
+      case "bl": return <div className={td} dir="auto">{r.blNumber || "—"}</div>;
+      case "container": return <div className={td} dir="auto">{r.container || "—"}</div>;
+      case "truck": return <div className={td} dir="auto">{r.truck || "—"}</div>;
+      case "vessel": return <div className={cn(td, "max-w-[130px] break-words")} title={r.vessel}>{localizeName(r.vessel, s.lang) || "—"}</div>;
+      case "port": return <div className={cn(td, "max-w-[160px] break-words")} title={r.port}>{centerCell(r, "port", s.lang, typeLabel) || "—"}</div>;
+      case "shipment": return <div className={cn(td, "max-w-[130px] break-words")} title={r.shipment}>{r.shipment || "—"}</div>;
+      case "clearing": return <div className={td}>{r.clearingStatus ? translateValue(s.lang, r.clearingStatus.replace(/_/g, " ")) : "—"}</div>;
+      case "country": return <div className={td}>{r.countryName ? translateCountry(r.countryName, s.lang) : "—"}</div>;
+      case "branch": { const p = branchPatch(r.branchName); const name = localizeName(r.branchName, s.lang) || "—"; return <div className={cn(td, "max-w-[130px]")}>{p ? <button type="button" data-testid="rc-branch" title={s.t("col.branch_only", "Show only this branch")} onClick={() => choose(p)} className="block max-w-full break-words text-[12px] font-semibold text-blue-800 underline underline-offset-2 dark:text-blue-300">{name}</button> : <span className="block break-words text-[12px]" title={r.branchName}>{name}</span>}</div>; }
+      case "user": return <div className={cn(td, "max-w-[120px] break-words text-[12px]")} title={r.userName}>{localizeName(r.userName, s.lang) || "—"}</div>;
+      case "currency": return <div className={td}>{currencyLabel(r.currency, s.lang) || "—"}</div>;
+      case "amount": return <div className={cn(td, "text-end tabular-nums")}><span className="block font-bold"><bdi dir="ltr">{r.amount == null ? "—" : fmt(r.amount)}</bdi></span><span className="block text-[12px] text-slate-600 dark:text-slate-400">{currencyLabel(r.currency, s.lang)}</span></div>;
+      case "status": { const st = r.status.toLowerCase(); return <div className={td}><span className={cn("inline-block rounded px-2 py-0.5 text-[12px] font-bold", /posted|paid|complete|received|approved/.test(st) && !/un|partial|not/.test(st) ? "bg-emerald-100 text-emerald-900" : /cancel|reject|revers/.test(st) ? "bg-slate-200 text-slate-700" : st ? "bg-amber-100 text-amber-950" : "")}>{r.status ? translateValue(s.lang, r.status) : "—"}</span></div>; }
+      default: return null;
+    }
+  };
+
   return (
-    <div dir={s.dir} className="space-y-3" data-testid="reports-center">
+    <div dir={s.dir} className="space-y-2.5" data-testid="reports-center">
       <DemoTopBar
         testId="rc-top"
         icon={<FileBarChart />}
@@ -240,10 +268,9 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
         <button type="button" data-testid="rc-print" disabled={Boolean(busy) || !data} onClick={() => void output("print")} className={demoGhostBtn}><Printer className="h-3.5 w-3.5" aria-hidden />{busy === "print" ? s.t("print_preparing", "Preparing…") : s.t("print", "Print")}</button>
         <button type="button" data-testid="rc-excel" disabled={Boolean(busy) || !data} onClick={() => void output("excel")} className={demoGhostBtn}><FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />{busy === "excel" ? s.t("print_preparing", "Preparing…") : s.t("excel", "Excel")}</button>
       </DemoTopBar>
-      <div className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900">
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3" data-testid="rc-cards">
+      <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3" data-testid="rc-cards">
         {/* card 1: whose report this is and what the login may see */}
-        <DemoCard testId="rc-header" color={DEMO_CARD_COLORS[0]} icon={<ShieldCheck />} title={s.t("hdr.scope", "Access scope")} sub={viewer ? s.t(`scope.${viewer.level}`, humanRole(viewer.level)) : undefined}>
+        <SmallCard testId="rc-header" color={DEMO_CARD_COLORS[0]} icon={<ShieldCheck />} title={s.t("hdr.scope", "Access scope")} sub={viewer ? s.t(`scope.${viewer.level}`, humanRole(viewer.level)) : undefined}>
           {viewer ? (
             <dl className="m-0 divide-y divide-slate-100 dark:divide-slate-800" data-testid="rc-identity">
               {([
@@ -254,10 +281,10 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
               ] as Array<[string, string]>).map(([k, v]) => <div key={k} className="flex flex-wrap justify-between gap-3 py-1.5 text-xs"><dt className="font-semibold text-slate-500">{k}</dt><dd className="m-0 min-w-0 break-words text-end font-bold text-slate-900 dark:text-slate-100" title={v}>{v}</dd></div>)}
             </dl>
           ) : null}
-        </DemoCard>
+        </SmallCard>
 
         {/* card 2: the day's entries, then the whole selection; amounts per currency, never added across currencies */}
-        <DemoCard testId="rc-kpis" color={DEMO_CARD_COLORS[1]} icon={<CalendarDays />} title={s.t("kpi.daily", "Daily entries")}
+        <SmallCard testId="rc-kpis" color={DEMO_CARD_COLORS[1]} icon={<CalendarDays />} title={s.t("kpi.daily", "Daily entries")}
           right={data?.daily ? <button type="button" data-testid="rc-day" onClick={() => choose({ from: data.daily!.day, to: data.daily!.day })} className="min-h-8 rounded-md border border-blue-700 px-2.5 text-[12px] font-bold text-blue-800 hover:bg-blue-50 dark:text-blue-200"><bdi dir="ltr">{shortDate(data.daily.day)}</bdi></button> : null}>
           <table data-no-cards className="!table mt-1 w-full text-[13px] tabular-nums">
             <thead><tr className="text-[12px] text-slate-600 dark:text-slate-400"><th className="px-0 py-1 !text-start font-semibold">{s.t("col.currency", "Currency")}</th><th className="py-1 !text-end font-semibold">{s.t("kpi.day", "This day")}</th><th className="py-1 !text-end font-semibold">{s.t("kpi.all", "All in this list")}</th></tr></thead>
@@ -269,18 +296,17 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
             </tbody>
           </table>
           {data?.daily && data.daily.total > 0 ? <p className="mt-1 border-t border-slate-200 pt-1 text-[12px] text-slate-700 dark:border-slate-800 dark:text-slate-300">{Object.entries(data.daily.countsByType).filter(([, v]) => v > 0).map(([k, v]) => `${typeLabel(k)} ${v}`).join(" · ")}</p> : null}
-        </DemoCard>
+        </SmallCard>
 
         {/* card 3: which report, search, filters */}
-        <DemoCard testId="rc-tools" color={DEMO_CARD_COLORS[2]} icon={<SlidersHorizontal />} title={s.t("f.filters", "Filters")}>
+        <SmallCard testId="rc-tools" color={DEMO_CARD_COLORS[2]} icon={<SlidersHorizontal />} title={s.t("f.filters", "Filters")}>
           <div className="flex flex-col gap-2">
           {nav}
           <span className="relative block"><Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
             <input data-testid="rc-search" aria-label={s.t("f.search", "Search")} className={cn(sel, "!h-10 !ps-9 !text-[13px]")} value={draft.search} placeholder={s.t("f.search_ph", "Entry no, reference, party…")} onChange={(e) => setDraft({ ...draft, search: e.target.value })} onBlur={() => { if (draft.search !== applied.search) apply(); }} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} /></span>
           <button type="button" data-testid="rc-filters-toggle" aria-expanded={curtain} onClick={() => setCurtain((v) => !v)} className={cn(tool, "w-full", curtain && "!border-blue-700 !bg-blue-50 !text-blue-900")}><SlidersHorizontal className="h-4 w-4" aria-hidden />{s.t("f.filters", "Filters")}{active.length ? <span className="rounded-full bg-blue-700 px-1.5 text-[11px] text-white">{active.length}</span> : null}</button>
           </div>
-        </DemoCard>
-      </div>
+        </SmallCard>
       </div>
 
       {/* the curtain: every list holds only what the login's own scope allows, and works as soon as something is chosen */}
@@ -347,59 +373,19 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
       ) : null}
 
       {/* register */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {error ? <div className="border-b border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" data-testid="rc-error" role="alert">{error}</div> : null}
-        {data?.truncated ? <div className="border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">{s.t("truncated", "Showing the newest records of each source - narrow the filters to see more.")}</div> : null}
-        <div className="overflow-x-auto">
-          <table data-no-cards className="w-full min-w-[980px] border-collapse" data-testid="rc-table">
-            <thead><tr>{cols.map((c) => <th key={c} scope="col" className={cn(th, c === "amount" && "!text-end")}>{s.t(colLabel[c][0], colLabel[c][1])}</th>)}</tr></thead>
-            <tbody>
-              {loading && !data ? <tr><td colSpan={cols.length} className={cn(td, "py-8 text-center text-slate-500")}><Loader2 className="me-2 inline h-4 w-4 animate-spin" aria-hidden />{s.t("loading", "Loading…")}</td></tr> : null}
-              {!loading && data && data.rows.length === 0 ? (
-                <tr><td colSpan={cols.length} className="px-3 py-10 text-center" data-testid="rc-empty">
-                  <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{s.t("empty.title", "No records to show")}</div>
-                  <div className="mt-1 text-xs text-slate-500">{s.t("empty.hint", "No saved records match your filters and access scope.")}</div>
-                </td></tr>
-              ) : null}
-              {(data?.rows ?? []).map((r, i) => (
-                <tr key={r.key} data-testid="rc-row" className={cn(i % 2 ? "bg-slate-50/60 dark:bg-slate-900/60" : "bg-white dark:bg-slate-900", !r.counted && "opacity-60")}>
-                  {cols.map((c) => {
-                    switch (c) {
-                      case "serial": return <td key={c} className={td}>{r.serial}</td>;
-                      case "date": return <td key={c} className={td}><span className="block font-semibold"><bdi dir="ltr">{shortDate(r.date)}</bdi></span><span className="block text-[12px] text-slate-600 dark:text-slate-400"><bdi dir="ltr">{timeOf(r.createdAt)}</bdi></span></td>;
-                      case "type": return <td key={c} className={td}><span className="rounded bg-slate-200 px-2 py-0.5 text-[12px] font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">{typeLabel(r.type)}</span></td>;
-                      case "entry": return <td key={c} className={td}><span className="block font-bold"><bdi>{r.entryNo || "—"}</bdi></span>{r.referenceNo && r.referenceNo !== r.entryNo ? <span className="block max-w-[220px] break-words text-[12px] text-slate-600 dark:text-slate-400" title={r.referenceNo}><bdi>{r.referenceNo}</bdi></span> : null}</td>;
-                      case "serials": return <td key={c} data-no-hover-title="" className={td}><SerialCell serials={r.serials} label={(k, en) => s.t(k, en)} /></td>;
-                      case "reference": return <td key={c} className={cn(td, "max-w-[160px] break-words")} title={r.referenceNo} dir="auto">{r.referenceNo || "—"}</td>;
-                      case "party": return <td key={c} className={cn(td, "min-w-[160px] max-w-[260px] break-words font-semibold")} title={r.party} dir="auto">{localizeName(r.party, s.lang) || "—"}</td>;
-                      case "bl": return <td key={c} className={td} dir="auto">{r.blNumber || "—"}</td>;
-                      case "container": return <td key={c} className={td} dir="auto">{r.container || "—"}</td>;
-                      case "truck": return <td key={c} className={td} dir="auto">{r.truck || "—"}</td>;
-                      case "vessel": return <td key={c} className={cn(td, "max-w-[130px] break-words")} title={r.vessel}>{localizeName(r.vessel, s.lang) || "—"}</td>;
-                      case "port": return <td key={c} className={cn(td, "max-w-[160px] break-words")} title={r.port}>{centerCell(r, "port", s.lang, typeLabel) || "—"}</td>;
-                      case "shipment": return <td key={c} className={cn(td, "max-w-[130px] break-words")} title={r.shipment}>{r.shipment || "—"}</td>;
-                      case "clearing": return <td key={c} className={td}>{r.clearingStatus ? translateValue(s.lang, r.clearingStatus.replace(/_/g, " ")) : "—"}</td>;
-                      case "country": return <td key={c} className={td}>{r.countryName ? translateCountry(r.countryName, s.lang) : "—"}</td>;
-                      case "branch": { const p = branchPatch(r.branchName); const name = localizeName(r.branchName, s.lang) || "—"; return <td key={c} className={cn(td, "max-w-[130px]")}>{p ? <button type="button" data-testid="rc-branch" title={s.t("col.branch_only", "Show only this branch")} onClick={() => choose(p)} className="block max-w-full break-words text-[12px] font-semibold text-blue-800 underline underline-offset-2 dark:text-blue-300">{name}</button> : <span className="block break-words text-[12px]" title={r.branchName}>{name}</span>}</td>; }
-                      case "user": return <td key={c} className={cn(td, "max-w-[120px] break-words text-[12px]")} title={r.userName}>{localizeName(r.userName, s.lang) || "—"}</td>;
-                      case "currency": return <td key={c} className={td}>{currencyLabel(r.currency, s.lang) || "—"}</td>;
-                      case "amount": return <td key={c} className={cn(td, "text-end tabular-nums")}><span className="block font-bold"><bdi dir="ltr">{r.amount == null ? "—" : fmt(r.amount)}</bdi></span><span className="block text-[12px] text-slate-600 dark:text-slate-400">{currencyLabel(r.currency, s.lang)}</span></td>;
-                      case "status": { const st = r.status.toLowerCase(); return <td key={c} className={td}><span className={cn("inline-block rounded px-2 py-0.5 text-[12px] font-bold", /posted|paid|complete|received|approved/.test(st) && !/un|partial|not/.test(st) ? "bg-emerald-100 text-emerald-900" : /cancel|reject|revers/.test(st) ? "bg-slate-200 text-slate-700" : st ? "bg-amber-100 text-amber-950" : "")}>{r.status ? translateValue(s.lang, r.status) : "—"}</span></td>; }
-                      default: return (
-                        <td key={c} className={td}>
-                          <button type="button" data-testid="rc-view" onClick={() => setView({ table: r.source.table, id: r.source.id, entryNo: r.entryNo })} className="inline-flex h-7 items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-[11px] font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-                            <Eye className="h-3.5 w-3.5" aria-hidden />{s.t("col.view", "View")}
-                          </button>
-                        </td>
-                      );
-                    }
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300" data-testid="rc-pagination">
+      <FullLineTable storageKey={`report:center:${dom}`} title={s.t(titleKey, titleFallback)} count={(data?.total ?? 0).toLocaleString("en-US")} testId="rc-table" rowTestId="rc-row"
+        notice={<>
+          {error ? <div className="mb-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800" data-testid="rc-error" role="alert">{error}</div> : null}
+          {data?.truncated ? <div className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">{s.t("truncated", "Showing the newest records of each source - narrow the filters to see more.")}</div> : null}
+        </>}
+        empty={loading && !data ? <span role="status"><Loader2 className="me-2 inline h-4 w-4 animate-spin" aria-hidden />{s.t("loading", "Loading…")}</span> : <span data-testid="rc-empty"><b className="block">{s.t("empty.title", "No records to show")}</b>{s.t("empty.hint", "No saved records match your filters and access scope.")}</span>}
+        columns={cols.filter((c) => c !== "view").map((c) => ({ key: c, label: s.t(colLabel[c][0], colLabel[c][1]), w: COL_WIDTH[c] ?? 9, num: c === "amount" }))}
+        rows={(data?.rows ?? []).map((r) => ({ id: r.key, bg: r.counted ? undefined : "#eef1f5", cells: cols.filter((c) => c !== "view").map((c) => own(cellOf(r, c))) }))}
+        actions={(row) => { const r = data?.rows.find((x) => x.key === row.id); return r ? (
+          <button type="button" data-testid="rc-view" aria-label={s.t("col.view", "View")} title={s.t("col.view", "View")} onClick={() => setView({ table: r.source.table, id: r.source.id, entryNo: r.entryNo })} className="inline-grid h-7 w-7 place-items-center rounded-[7px] border border-[#8fa0b8] bg-white text-[#1b2660] hover:bg-[#e4e9fb]"><Eye className="h-4 w-4" aria-hidden /></button>
+        ) : null; }}
+        footer={
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300" data-testid="rc-pagination">
           <span>{s.t("rows_total", "{n} records").replace("{n}", (data?.total ?? 0).toLocaleString("en-US"))}</span>
           <div className="flex items-center gap-1.5">
             <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 font-bold disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{s.t("prev", "Previous")}</button>
@@ -407,7 +393,7 @@ export function ReportsCenter({ nav, lang, initialDomain, titleKey = "title", ti
             <button type="button" disabled={page >= pages || loading} onClick={() => setPage((p) => p + 1)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 font-bold disabled:opacity-40 dark:border-slate-700">{s.t("next", "Next")}<ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden /></button>
           </div>
         </div>
-      </section>
+        } />
 
       {view ? <ReportViewModal target={view} lang={s.lang} onClose={() => setView(null)} /> : null}
     </div>
