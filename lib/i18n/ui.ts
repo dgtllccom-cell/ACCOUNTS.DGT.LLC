@@ -12009,6 +12009,9 @@ export type UiKey =
   | "rv.bill_total"
   | "rv.condition"
   | "rv.price"
+  | "rv.divide"
+  | "rv.unit_price"
+  | "rv.due"
   | "rv.no_goods"
   | "rv.payment_report"
   | "rv.method"
@@ -47070,6 +47073,9 @@ const en: Dict = {
   "rv.bill_total": "Bill total",
   "rv.condition": "Condition",
   "rv.price": "Price",
+  "rv.divide": "Divide",
+  "rv.unit_price": "Unit price",
+  "rv.due": "Due",
   "rv.no_goods": "No goods are saved on this bill",
   "rv.payment_report": "Payment report",
   "rv.method": "Payment method",
@@ -83898,6 +83904,9 @@ const ur: Dict = {
   "rv.bill_total": "بل کا کل",
   "rv.condition": "شرط",
   "rv.price": "ریٹ",
+  "rv.divide": "تقسیم",
+  "rv.unit_price": "فی یونٹ ریٹ",
+  "rv.due": "ادائیگی کی تاریخ",
   "rv.no_goods": "اس بل میں مال محفوظ نہیں",
   "rv.payment_report": "پیمنٹ رپورٹ",
   "rv.method": "پیمنٹ کا طریقہ",
@@ -120846,6 +120855,9 @@ const ar: Dict = {
   "rv.bill_total": "إجمالي الفاتورة",
   "rv.condition": "الشرط",
   "rv.price": "السعر",
+  "rv.divide": "القسمة",
+  "rv.unit_price": "سعر الوحدة",
+  "rv.due": "تاريخ الاستحقاق",
   "rv.no_goods": "لا بضاعة محفوظة في هذه الفاتورة",
   "rv.payment_report": "تقرير الدفعات",
   "rv.method": "طريقة الدفع",
@@ -157793,6 +157805,9 @@ const fa: Dict = {
   "rv.bill_total": "جمع بل",
   "rv.condition": "شرط",
   "rv.price": "نرخ",
+  "rv.divide": "تقسیم",
+  "rv.unit_price": "قیمت واحد",
+  "rv.due": "تاریخ سررسید",
   "rv.no_goods": "کالایی در این بل ذخیره نشده",
   "rv.payment_report": "گزارش پرداخت",
   "rv.method": "روش پرداخت",
@@ -194745,6 +194760,9 @@ const ps: Dict = {
   "rv.bill_total": "د بل ټول",
   "rv.condition": "شرط",
   "rv.price": "نرخ",
+  "rv.divide": "وېش",
+  "rv.unit_price": "د واحد نرخ",
+  "rv.due": "د ورکړې نېټه",
   "rv.no_goods": "په دې بل کې مال نه دی خوندي شوی",
   "rv.payment_report": "د ورکړې راپور",
   "rv.method": "د ورکړې طریقه",
