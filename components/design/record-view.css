@@ -477,12 +477,11 @@
 /* Arabic-script titles hang below the line; Nastaliq most of all */
 [dir=rtl] .rv .hd h2,.rv[dir=rtl] .hd h2{line-height:1.6}
 html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.lk .top b,.lf b,.pk b,.kd b,.rt li button){line-height:1.65}
-/* Local Purchase list: small line under a column name, DR / CR marks and the totals row (owner 31-Dec-2026) */
+/* Local Purchase list: small line under a column name and the DR / CR marks (owner 31-Dec-2026) */
 .rv [data-lp-bill-table] th small{display:block;font-size:12.5px;font-weight:600;color:#5d7188}
 .rv [data-lp-bill-table] :is(th,td){padding-inline:10px}
 .rv [data-lp-bill-table] .dc{display:inline-block;border-radius:5px;padding:0 6px;font-size:11.5px;font-weight:800;color:#fff;background:#1d4ed8}
 .rv [data-lp-bill-table] .dc.c{background:#15803d}
-.rv [data-lp-bill-table] tfoot td{background:#eef3f9;border-bottom:0}
 .rv [data-lp-bill-table] :is(td bdi[dir=ltr],.lnk){white-space:nowrap}
 .rv [data-lp-bill-table] .mini{width:90px}
 .rv [data-testid=lp-reg-list-bar] button{font-size:12px;font-weight:700}
