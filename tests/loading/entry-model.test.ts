@@ -199,6 +199,8 @@ describe("validateLoadingEntry — common fields", () => {
   it("loose mobile check", () => {
     for (const ok of ["+971 50 123 4567", "0501234567", "(050) 123-4567"]) expect(isLooseMobile(ok)).toBe(true);
     for (const bad of ["", "12", "abc", "+9", "1".repeat(16)]) expect(isLooseMobile(bad)).toBe(false);
+    // zeros only = the number is not known (owner 31-Dec-2026): accepted so the loading can be completed
+    for (const unknown of ["0", "00", "0000"]) expect(isLooseMobile(unknown)).toBe(true);
   });
 });
 
