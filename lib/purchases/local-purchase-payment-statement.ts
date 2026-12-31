@@ -217,6 +217,10 @@ export type LocalPurchasePaymentStatementData = {
   terms: { condition: string; paymentMode: string | null; dueDate: string | null; advancePercent: number };
   remarks: string | null;
   paymentReport: string | null;
+  /** The four bill reports in the requested language (translation when saved, else the written text). */
+  loadingReport?: string | null;
+  goodsReport?: string | null;
+  finalReport?: string | null;
   statement: PaymentStatementSummary;
   paymentEntryLimit: number | null;
   payments: StatementPaymentInput[];
