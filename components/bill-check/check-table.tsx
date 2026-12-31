@@ -5,7 +5,7 @@
  * text size, remembered per user in this browser. Used by Journal Bill Checking and by the four transfer lists. Display only.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MoreVertical, SlidersHorizontal, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import type { Cell, Column, Row } from "@/lib/bill-check/sections";
@@ -15,9 +15,10 @@ const WIDTH = [0.7, 1, 1.45, 2];
 
 export function CellView({ cell, onOpen, href }: { cell: Cell; onOpen?: () => void; href?: string }) {
   return <>{cell.map((l, i) => {
+    if (l.node !== undefined) return <Fragment key={i}>{l.node as ReactNode}</Fragment>;
     if (l.bar !== undefined) return <div key={i} className="pb"><i style={{ width: `${Math.max(0, Math.min(100, l.bar))}%` }} /></div>;
     if (l.label) return <span key={i} className="kv"><span>{l.label}</span><b dir="ltr" style={l.color ? { color: l.color } : undefined}>{l.t}</b></span>;
-    if (l.tone) return <span key={i} className={`pill ${l.tone}`}>{l.t}</span>;
+    if (l.tone) return <span key={i} className={`pill ${l.tone}`}><bdi>{l.t}</bdi></span>;
     const text = <bdi>{l.t}</bdi>, open = "cursor-pointer text-start font-semibold text-[#1d4ed8] underline underline-offset-2 hover:text-[#1e3a8a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1d4ed8]";
     return (
       <span key={i} className={`l${l.muted ? " mu" : ""}${l.nowrap ? " nw" : ""}`} title={l.title}>

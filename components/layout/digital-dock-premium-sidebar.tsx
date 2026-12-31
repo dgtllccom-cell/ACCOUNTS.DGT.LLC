@@ -617,8 +617,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         icon: ShieldAlert,
         children: [
           { label: nt("Compliance & Audit Monitoring"), href: "/dashboard/audit-monitoring", icon: ShieldAlert },
-          { label: nt("All Edit / Version History"), href: "/dashboard/super-admin/edit-history?view=all", icon: History, roles: ["super_admin"] },
-          { label: nt("Deleted Entries Audit"), href: "/dashboard/super-admin/deleted-records?view=all", icon: Trash2, roles: ["super_admin"] },
+          { label: nt("All Edits & Deleted Entries"), href: "/dashboard/super-admin/edit-history?view=all", icon: History, roles: ["super_admin"] },
           { label: nt("Mobile Devices"), href: "/dashboard/super-admin/mobile-devices", icon: Smartphone, roles: ["super_admin"] },
         ],
       },
@@ -1273,6 +1272,7 @@ export function sidebarMenuLabel(lang: SupportedLanguage, s: string): string {
     ? tUi(lang, HR_MENU_KEYS[s], s)
     : s === "Receivable & Payable"
     ? tUi(lang, "rpb.title", "Receivable & Payable")
+    : s === "All Edits & Deleted Entries" ? tUi(lang, "audit.edits_and_deleted", s)
     : s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
     : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")
