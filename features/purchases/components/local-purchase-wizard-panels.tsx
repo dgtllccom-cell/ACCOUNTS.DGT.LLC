@@ -14,7 +14,7 @@ import {
 import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { cn } from "@/lib/utils";
-import type { LpReport, LpSerials, LpStage } from "@/lib/purchases/local-purchase-wizard";
+import { reportText, type LpReport, type LpSerials, type LpStage } from "@/lib/purchases/local-purchase-wizard";
 import { bkCardClass, bkHeaderClass, BkRowMenu, CompanyPickButton, chosenCompany, useAccountCompanies } from "@/components/booking/booking-ui";
 
 type Lang = SupportedLanguage;
@@ -399,7 +399,7 @@ export function ReportCard({ lang, title, icon, accent, rows, report, editable, 
             className="w-full resize-y rounded-lg border border-slate-200 bg-white p-2 text-[12px] leading-relaxed outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950"
           />
         ) : report.text ? (
-          <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-slate-700 dark:text-slate-200" data-testid={testId ? `${testId}-saved` : undefined}>{report.text}</p>
+          <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-slate-700 dark:text-slate-200" data-testid={testId ? `${testId}-saved` : undefined}>{reportText(report, lang)}</p>
         ) : (
           <p className="text-[11.5px] italic text-slate-400">{canEdit ? t(lang, "lpw.report_empty_pencil", "No report yet. Press the pencil to write one.") : t(lang, "lpw.report_empty", "No report saved.")}</p>
         )}
