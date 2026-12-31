@@ -12031,6 +12031,16 @@ export type UiKey =
   | "rv.no_payment"
   | "rv.written_drcr"
   | "rv.will_write"
+  | "rv.chk_details"
+  | "rv.chk_dr"
+  | "rv.chk_cr"
+  | "rv.chk_goods"
+  | "rv.chk_contract"
+  | "rv.chk_posted"
+  | "rv.chk_ready"
+  | "rv.chk_dr_customer"
+  | "rv.chk_cr_sales"
+  | "rv.total_value"
   | "rv.side_dr_cr"
   | "rv.side_dr_cr_done"
   | "rv.side"
@@ -14927,6 +14937,13 @@ export type UiKey =
   | "dintake.x_fx_confirm_short"
   | "dintake.x_unsaved"
   | "dintake.x_role_supplier"
+  | "sdr.title"
+  | "sdr.contract"
+  | "sdr.open"
+  | "sdr.note"
+  | "dintake.x_goods_master_found"
+  | "dintake.x_brand"
+  | "dintake.x_size"
   | "dintake.x_role_sales_cr"
   | "dintake.x_role_purchase_dr"
   | "dintake.x_acct_search"
@@ -18695,6 +18712,36 @@ export type UiKey =
   | "bpe.total_sale"
   | "bpe.user"
   | "bpe.user_name"
+  | "bpe.bill_details"
+  | "bpe.sec_accounts"
+  | "bpe.select_account"
+  | "bpe.entry_dr"
+  | "bpe.entry_cr"
+  | "bpe.payment_c"
+  | "bpe.received_c"
+  | "bpe.check_title"
+  | "bpe.entry_accounts"
+  | "bpe.posting_side"
+  | "bpe.cash_received_from"
+  | "bpe.cash_paid_to"
+  | "bpe.company_name"
+  | "bpe.country_currency"
+  | "bpe.reg_tax"
+  | "bpe.contact_person"
+  | "bpe.phone_email"
+  | "bpe.reg_address"
+  | "bpe.gross_net"
+  | "bpe.kgs"
+  | "bpe.gw"
+  | "bpe.nw"
+  | "bpe.sales_amount"
+  | "bpe.purchase_amount"
+  | "bpe.new_entry_s"
+  | "bpe.more"
+  | "bpe.download_pdf"
+  | "bpe.send_whatsapp"
+  | "bpe.payments_received"
+  | "bpe.payments_made"
   | "bpe.view"
   | "bpe.a4_landscape"
   | "bpe.a4_portrait"
@@ -47178,6 +47225,16 @@ const en: Dict = {
   "rv.no_payment": "No payment on this bill yet",
   "rv.written_drcr": "Transferred: DR and CR",
   "rv.will_write": "What will be written: DR and CR",
+  "rv.chk_details": "Booking details completed",
+  "rv.chk_dr": "Purchase account (DR) matched",
+  "rv.chk_cr": "Seller account (CR) matched",
+  "rv.chk_goods": "Goods and amount checked",
+  "rv.chk_contract": "Original contract downloaded",
+  "rv.chk_posted": "Posted to Business Roznamcha",
+  "rv.chk_ready": "Ready to transfer",
+  "rv.chk_dr_customer": "Customer account (DR) matched",
+  "rv.chk_cr_sales": "Sales account (CR) matched",
+  "rv.total_value": "Total transfer amount",
   "rv.side_dr_cr": "Transfer writes:",
   "rv.side_dr_cr_done": "Written:",
   "rv.side": "Side",
@@ -50244,6 +50301,13 @@ const en: Dict = {
   "dintake.x_fx_confirm_short": "Confirm the exchange rate",
   "dintake.x_unsaved": "You have unsaved changes — use Save draft to keep them.",
   "dintake.x_role_supplier": "Supplier account",
+  "sdr.title": "Scanned documents waiting to be completed",
+  "sdr.contract": "Contract",
+  "sdr.open": "Open & complete",
+  "sdr.note": "Nothing is posted until you complete the form, save it and press Transfer.",
+  "dintake.x_goods_master_found": "Goods master match — the entry form uses it:",
+  "dintake.x_brand": "Brand",
+  "dintake.x_size": "Size",
   "dintake.x_role_sales_cr": "Sales account (CR) — seller / supplier",
   "dintake.x_role_purchase_dr": "Purchase account (DR)",
   "dintake.x_acct_search": "Search account by code or name…",
@@ -53080,6 +53144,36 @@ const en: Dict = {
   "bpe.total_sale": "Total sale",
   "bpe.user": "User",
   "bpe.user_name": "User name",
+  "bpe.bill_details": "Bill details",
+  "bpe.sec_accounts": "Accounts",
+  "bpe.select_account": "Select account",
+  "bpe.entry_dr": "This entry DR",
+  "bpe.entry_cr": "This entry CR",
+  "bpe.payment_c": "Payment",
+  "bpe.received_c": "Received",
+  "bpe.check_title": "Check before saving",
+  "bpe.entry_accounts": "Entry and accounts",
+  "bpe.posting_side": "Posting side",
+  "bpe.cash_received_from": "Cash received from",
+  "bpe.cash_paid_to": "Cash paid to",
+  "bpe.company_name": "Company name",
+  "bpe.country_currency": "Country / Currency",
+  "bpe.reg_tax": "Reg. / Tax no.",
+  "bpe.contact_person": "Contact person",
+  "bpe.phone_email": "Phone / Email",
+  "bpe.reg_address": "Registered address",
+  "bpe.gross_net": "Gross / Net weight",
+  "bpe.kgs": "KGs",
+  "bpe.gw": "G.W",
+  "bpe.nw": "N.W",
+  "bpe.sales_amount": "Sales amount",
+  "bpe.purchase_amount": "Purchase amount",
+  "bpe.new_entry_s": "New receipt entry",
+  "bpe.more": "PDF, print, WhatsApp",
+  "bpe.download_pdf": "Download PDF",
+  "bpe.send_whatsapp": "Send PDF on WhatsApp",
+  "bpe.payments_received": "Payments received",
+  "bpe.payments_made": "Payments made",
   "bpe.view": "View",
   "bpe.a4_landscape": "A4 landscape (full payment)",
   "bpe.a4_portrait": "A4 portrait",
@@ -84055,6 +84149,16 @@ const ur: Dict = {
   "rv.no_payment": "اس بل پر ابھی کوئی پیمنٹ نہیں",
   "rv.written_drcr": "ٹرانسفر ہو گیا: DR اور CR",
   "rv.will_write": "کیا لکھا جائے گا: DR اور CR",
+  "rv.chk_details": "بکنگ کی تفصیل مکمل",
+  "rv.chk_dr": "خریداری اکاؤنٹ (DR) مل گیا",
+  "rv.chk_cr": "فروخت کنندہ اکاؤنٹ (CR) مل گیا",
+  "rv.chk_goods": "سامان اور رقم چیک ہو گئی",
+  "rv.chk_contract": "اصل کانٹریکٹ ڈاؤن لوڈ ہو گیا",
+  "rv.chk_posted": "بزنس روزنامچہ میں پوسٹ ہو گیا",
+  "rv.chk_ready": "ٹرانسفر کے لیے تیار",
+  "rv.chk_dr_customer": "کسٹمر اکاؤنٹ (DR) مل گیا",
+  "rv.chk_cr_sales": "سیلز اکاؤنٹ (CR) مل گیا",
+  "rv.total_value": "ٹرانسفر کی کل رقم",
   "rv.side_dr_cr": "ٹرانسفر یہ لکھے گا:",
   "rv.side_dr_cr_done": "لکھا گیا:",
   "rv.side": "سائیڈ",
@@ -87083,6 +87187,13 @@ const ur: Dict = {
   "dintake.x_fx_confirm_short": "ایکسچینج ریٹ کی تصدیق کریں",
   "dintake.x_unsaved": "غیر محفوظ تبدیلیاں ہیں — محفوظ رکھنے کے لیے مسودہ محفوظ کریں۔",
   "dintake.x_role_supplier": "سپلائر اکاؤنٹ",
+  "sdr.title": "اسکین شدہ دستاویزات جو مکمل ہونی ہیں",
+  "sdr.contract": "کانٹریکٹ",
+  "sdr.open": "کھولیں اور مکمل کریں",
+  "sdr.note": "جب تک آپ فارم مکمل کر کے Save اور پھر Transfer نہ دبائیں، کچھ پوسٹ نہیں ہوگا۔",
+  "dintake.x_goods_master_found": "گڈز ماسٹر سے مل گیا — انٹری فارم یہی لے گا:",
+  "dintake.x_brand": "برانڈ",
+  "dintake.x_size": "سائز",
   "dintake.x_role_sales_cr": "سیلز اکاؤنٹ (CR) — فروخت کنندہ / سپلائر",
   "dintake.x_role_purchase_dr": "خریداری اکاؤنٹ (DR)",
   "dintake.x_acct_search": "کوڈ یا نام سے اکاؤنٹ تلاش کریں…",
@@ -89919,6 +90030,36 @@ const ur: Dict = {
   "bpe.total_sale": "کل فروخت",
   "bpe.user": "یوزر",
   "bpe.user_name": "یوزر کا نام",
+  "bpe.bill_details": "بل کی تفصیل",
+  "bpe.sec_accounts": "اکاؤنٹس",
+  "bpe.select_account": "اکاؤنٹ منتخب کریں",
+  "bpe.entry_dr": "اس اندراج کا ڈیبٹ",
+  "bpe.entry_cr": "اس اندراج کا کریڈٹ",
+  "bpe.payment_c": "ادائیگی",
+  "bpe.received_c": "وصول شدہ",
+  "bpe.check_title": "محفوظ کرنے سے پہلے دیکھیں",
+  "bpe.entry_accounts": "اندراج اور اکاؤنٹس",
+  "bpe.posting_side": "پوسٹنگ سائیڈ",
+  "bpe.cash_received_from": "نقد وصول کیا",
+  "bpe.cash_paid_to": "نقد ادا کیا",
+  "bpe.company_name": "کمپنی کا نام",
+  "bpe.country_currency": "ملک / کرنسی",
+  "bpe.reg_tax": "رجسٹریشن / ٹیکس نمبر",
+  "bpe.contact_person": "رابطہ شخص",
+  "bpe.phone_email": "فون / ای میل",
+  "bpe.reg_address": "رجسٹرڈ پتہ",
+  "bpe.gross_net": "مجموعی / خالص وزن",
+  "bpe.kgs": "کلو",
+  "bpe.gw": "مجموعی",
+  "bpe.nw": "خالص",
+  "bpe.sales_amount": "فروخت کی رقم",
+  "bpe.purchase_amount": "خریداری کی رقم",
+  "bpe.new_entry_s": "نئی وصولی",
+  "bpe.more": "پی ڈی ایف، پرنٹ، واٹس ایپ",
+  "bpe.download_pdf": "پی ڈی ایف ڈاؤن لوڈ کریں",
+  "bpe.send_whatsapp": "پی ڈی ایف واٹس ایپ پر بھیجیں",
+  "bpe.payments_received": "وصول شدہ ادائیگیاں",
+  "bpe.payments_made": "کی گئی ادائیگیاں",
   "bpe.view": "دیکھیں",
   "bpe.a4_landscape": "A4 افقی (مکمل ادائیگی)",
   "bpe.a4_portrait": "A4 عمودی",
@@ -121052,6 +121193,16 @@ const ar: Dict = {
   "rv.no_payment": "لا دفعات على هذه الفاتورة بعد",
   "rv.written_drcr": "تم التحويل: DR و CR",
   "rv.will_write": "ما سيُكتب: DR و CR",
+  "rv.chk_details": "اكتملت تفاصيل الحجز",
+  "rv.chk_dr": "تمت مطابقة حساب المشتريات (DR)",
+  "rv.chk_cr": "تمت مطابقة حساب البائع (CR)",
+  "rv.chk_goods": "تم التحقق من البضاعة والمبلغ",
+  "rv.chk_contract": "تم تنزيل العقد الأصلي",
+  "rv.chk_posted": "تم الترحيل إلى روزنامچة الأعمال",
+  "rv.chk_ready": "جاهز للتحويل",
+  "rv.chk_dr_customer": "تمت مطابقة حساب العميل (DR)",
+  "rv.chk_cr_sales": "تمت مطابقة حساب المبيعات (CR)",
+  "rv.total_value": "إجمالي مبلغ التحويل",
   "rv.side_dr_cr": "سيكتب التحويل:",
   "rv.side_dr_cr_done": "كُتب:",
   "rv.side": "الجانب",
@@ -124080,6 +124231,13 @@ const ar: Dict = {
   "dintake.x_fx_confirm_short": "أكّد سعر الصرف",
   "dintake.x_unsaved": "لديك تغييرات غير محفوظة — استخدم حفظ المسودة للاحتفاظ بها.",
   "dintake.x_role_supplier": "حساب المورّد",
+  "sdr.title": "مستندات ممسوحة بانتظار الإكمال",
+  "sdr.contract": "العقد",
+  "sdr.open": "افتح وأكمل",
+  "sdr.note": "لا يُرحَّل شيء حتى تكمل النموذج وتحفظه وتضغط تحويل.",
+  "dintake.x_goods_master_found": "مطابقة من سجل البضائع — سيستخدمها نموذج الإدخال:",
+  "dintake.x_brand": "العلامة",
+  "dintake.x_size": "المقاس",
   "dintake.x_role_sales_cr": "حساب المبيعات (CR) — البائع / المورد",
   "dintake.x_role_purchase_dr": "حساب المشتريات (DR)",
   "dintake.x_acct_search": "ابحث عن الحساب بالرمز أو الاسم…",
@@ -126916,6 +127074,36 @@ const ar: Dict = {
   "bpe.total_sale": "إجمالي البيع",
   "bpe.user": "المستخدم",
   "bpe.user_name": "اسم المستخدم",
+  "bpe.bill_details": "تفاصيل الفاتورة",
+  "bpe.sec_accounts": "الحسابات",
+  "bpe.select_account": "اختر الحساب",
+  "bpe.entry_dr": "مدين هذا القيد",
+  "bpe.entry_cr": "دائن هذا القيد",
+  "bpe.payment_c": "الدفع",
+  "bpe.received_c": "المستلم",
+  "bpe.check_title": "راجع قبل الحفظ",
+  "bpe.entry_accounts": "القيد والحسابات",
+  "bpe.posting_side": "جهة الترحيل",
+  "bpe.cash_received_from": "استلم النقد من",
+  "bpe.cash_paid_to": "دفع النقد إلى",
+  "bpe.company_name": "اسم الشركة",
+  "bpe.country_currency": "الدولة / العملة",
+  "bpe.reg_tax": "رقم التسجيل / الضريبة",
+  "bpe.contact_person": "جهة الاتصال",
+  "bpe.phone_email": "الهاتف / البريد",
+  "bpe.reg_address": "العنوان المسجل",
+  "bpe.gross_net": "الوزن الإجمالي / الصافي",
+  "bpe.kgs": "كغ",
+  "bpe.gw": "الإجمالي",
+  "bpe.nw": "الصافي",
+  "bpe.sales_amount": "مبلغ البيع",
+  "bpe.purchase_amount": "مبلغ الشراء",
+  "bpe.new_entry_s": "قيد قبض جديد",
+  "bpe.more": "ملف PDF وطباعة وواتساب",
+  "bpe.download_pdf": "تنزيل PDF",
+  "bpe.send_whatsapp": "إرسال PDF عبر واتساب",
+  "bpe.payments_received": "الدفعات المستلمة",
+  "bpe.payments_made": "الدفعات المدفوعة",
   "bpe.view": "عرض",
   "bpe.a4_landscape": "A4 أفقي (الدفع الكامل)",
   "bpe.a4_portrait": "A4 عمودي",
@@ -158048,6 +158236,16 @@ const fa: Dict = {
   "rv.no_payment": "هنوز پرداختی برای این بل نیست",
   "rv.written_drcr": "منتقل شد: DR و CR",
   "rv.will_write": "چه نوشته می‌شود: DR و CR",
+  "rv.chk_details": "جزئیات رزرو کامل شد",
+  "rv.chk_dr": "حساب خرید (DR) تطبیق شد",
+  "rv.chk_cr": "حساب فروشنده (CR) تطبیق شد",
+  "rv.chk_goods": "کالا و مبلغ بررسی شد",
+  "rv.chk_contract": "قرارداد اصلی دانلود شد",
+  "rv.chk_posted": "در روزنامچه تجاری ثبت شد",
+  "rv.chk_ready": "آماده انتقال",
+  "rv.chk_dr_customer": "حساب مشتری (DR) تطبیق شد",
+  "rv.chk_cr_sales": "حساب فروش (CR) تطبیق شد",
+  "rv.total_value": "مبلغ کل انتقال",
   "rv.side_dr_cr": "انتقال این را ثبت می‌کند:",
   "rv.side_dr_cr_done": "ثبت شد:",
   "rv.side": "طرف",
@@ -161076,6 +161274,13 @@ const fa: Dict = {
   "dintake.x_fx_confirm_short": "نرخ ارز را تأیید کنید",
   "dintake.x_unsaved": "تغییرات ذخیره‌نشده دارید — برای حفظ از ذخیره پیش‌نویس استفاده کنید.",
   "dintake.x_role_supplier": "حساب تأمین‌کننده",
+  "sdr.title": "اسناد اسکن‌شده در انتظار تکمیل",
+  "sdr.contract": "قرارداد",
+  "sdr.open": "باز کن و تکمیل کن",
+  "sdr.note": "تا فرم را کامل و ذخیره نکنید و انتقال را نزنید، چیزی ثبت نمی‌شود.",
+  "dintake.x_goods_master_found": "تطبیق با فهرست کالا — فرم ورود همین را می‌گیرد:",
+  "dintake.x_brand": "برند",
+  "dintake.x_size": "سایز",
   "dintake.x_role_sales_cr": "حساب فروش (CR) — فروشنده / تأمین‌کننده",
   "dintake.x_role_purchase_dr": "حساب خرید (DR)",
   "dintake.x_acct_search": "جستجوی حساب با کد یا نام…",
@@ -163912,6 +164117,36 @@ const fa: Dict = {
   "bpe.total_sale": "کل فروش",
   "bpe.user": "کاربر",
   "bpe.user_name": "نام کاربر",
+  "bpe.bill_details": "جزئیات بل",
+  "bpe.sec_accounts": "حساب‌ها",
+  "bpe.select_account": "انتخاب حساب",
+  "bpe.entry_dr": "بدهکار این ثبت",
+  "bpe.entry_cr": "بستانکار این ثبت",
+  "bpe.payment_c": "پرداخت",
+  "bpe.received_c": "دریافت‌شده",
+  "bpe.check_title": "پیش از ذخیره بررسی کنید",
+  "bpe.entry_accounts": "ثبت و حساب‌ها",
+  "bpe.posting_side": "طرف ثبت",
+  "bpe.cash_received_from": "نقد دریافت‌شده از",
+  "bpe.cash_paid_to": "نقد پرداخت‌شده به",
+  "bpe.company_name": "نام شرکت",
+  "bpe.country_currency": "کشور / ارز",
+  "bpe.reg_tax": "شماره ثبت / مالیات",
+  "bpe.contact_person": "شخص رابط",
+  "bpe.phone_email": "تلفن / ایمیل",
+  "bpe.reg_address": "نشانی ثبت‌شده",
+  "bpe.gross_net": "وزن ناخالص / خالص",
+  "bpe.kgs": "کیلو",
+  "bpe.gw": "ناخالص",
+  "bpe.nw": "خالص",
+  "bpe.sales_amount": "مبلغ فروش",
+  "bpe.purchase_amount": "مبلغ خرید",
+  "bpe.new_entry_s": "ثبت دریافت جدید",
+  "bpe.more": "پی‌دی‌اف، چاپ، واتساپ",
+  "bpe.download_pdf": "دانلود پی‌دی‌اف",
+  "bpe.send_whatsapp": "ارسال پی‌دی‌اف در واتساپ",
+  "bpe.payments_received": "پرداخت‌های دریافت‌شده",
+  "bpe.payments_made": "پرداخت‌های انجام‌شده",
   "bpe.view": "نمایش",
   "bpe.a4_landscape": "A4 افقی (پرداخت کامل)",
   "bpe.a4_portrait": "A4 عمودی",
@@ -195049,6 +195284,16 @@ const ps: Dict = {
   "rv.no_payment": "پر دې بل لا ورکړه نشته",
   "rv.written_drcr": "ولېږدول شو: DR او CR",
   "rv.will_write": "څه به ولیکل شي: DR او CR",
+  "rv.chk_details": "د بکینګ جزئیات بشپړ دي",
+  "rv.chk_dr": "د پېرود حساب (DR) سمون وخوړ",
+  "rv.chk_cr": "د پلورونکي حساب (CR) سمون وخوړ",
+  "rv.chk_goods": "توکي او مبلغ وکتل شول",
+  "rv.chk_contract": "اصلي قرارداد ښکته شو",
+  "rv.chk_posted": "سوداګریز روزنامچې ته پوسټ شو",
+  "rv.chk_ready": "لېږد ته چمتو",
+  "rv.chk_dr_customer": "د پېرودونکي حساب (DR) سمون وخوړ",
+  "rv.chk_cr_sales": "د پلور حساب (CR) سمون وخوړ",
+  "rv.total_value": "د لېږد ټول مبلغ",
   "rv.side_dr_cr": "لېږد به دا ولیکي:",
   "rv.side_dr_cr_done": "ولیکل شو:",
   "rv.side": "اړخ",
@@ -198077,6 +198322,13 @@ const ps: Dict = {
   "dintake.x_fx_confirm_short": "د تبادلې نرخ تایید کړئ",
   "dintake.x_unsaved": "ناخوندي بدلونونه لرئ — د ساتلو لپاره مسوده خوندي کړئ.",
   "dintake.x_role_supplier": "د عرضه کوونکي حساب",
+  "sdr.title": "سکن شوي اسناد چې بشپړېدو ته انتظار دي",
+  "sdr.contract": "قرارداد",
+  "sdr.open": "پرانیزئ او بشپړ یې کړئ",
+  "sdr.note": "تر هغه چې فورمه بشپړه، خوندي او لېږد ونه کړئ، هېڅ نه پوسټ کېږي.",
+  "dintake.x_goods_master_found": "د توکو له ماسټر سره سمون — د ثبت فورمه همدا اخلي:",
+  "dintake.x_brand": "برانډ",
+  "dintake.x_size": "اندازه",
   "dintake.x_role_sales_cr": "د پلور حساب (CR) — پلورونکی / عرضه کوونکی",
   "dintake.x_role_purchase_dr": "د پېرود حساب (DR)",
   "dintake.x_acct_search": "حساب د کوډ یا نوم له مخې ولټوئ…",
@@ -200913,6 +201165,36 @@ const ps: Dict = {
   "bpe.total_sale": "ټول پلور",
   "bpe.user": "کارن",
   "bpe.user_name": "د کارن نوم",
+  "bpe.bill_details": "د بل تفصیل",
+  "bpe.sec_accounts": "حسابونه",
+  "bpe.select_account": "حساب وټاکئ",
+  "bpe.entry_dr": "د دې ثبت ډیبټ",
+  "bpe.entry_cr": "د دې ثبت کریډټ",
+  "bpe.payment_c": "تادیه",
+  "bpe.received_c": "ترلاسه شوي",
+  "bpe.check_title": "له خوندي کولو مخکې وګورئ",
+  "bpe.entry_accounts": "ثبت او حسابونه",
+  "bpe.posting_side": "د پوسټ اړخ",
+  "bpe.cash_received_from": "نغدې ترلاسه شوې له",
+  "bpe.cash_paid_to": "نغدې ورکړل شوې",
+  "bpe.company_name": "د شرکت نوم",
+  "bpe.country_currency": "هېواد / اسعار",
+  "bpe.reg_tax": "د ثبت / مالیې شمېره",
+  "bpe.contact_person": "د اړیکې کس",
+  "bpe.phone_email": "ټلیفون / برېښنالیک",
+  "bpe.reg_address": "ثبت شوې پته",
+  "bpe.gross_net": "ناخالص / خالص وزن",
+  "bpe.kgs": "کیلو",
+  "bpe.gw": "ناخالص",
+  "bpe.nw": "خالص",
+  "bpe.sales_amount": "د پلور مبلغ",
+  "bpe.purchase_amount": "د پېر مبلغ",
+  "bpe.new_entry_s": "نوی رسید",
+  "bpe.more": "پي ډي اېف، چاپ، واټساپ",
+  "bpe.download_pdf": "پي ډي اېف ډاونلوډ کړئ",
+  "bpe.send_whatsapp": "پي ډي اېف په واټساپ ولېږئ",
+  "bpe.payments_received": "ترلاسه شوې تادیې",
+  "bpe.payments_made": "شوې تادیې",
   "bpe.view": "وګورئ",
   "bpe.a4_landscape": "A4 افقي (بشپړه تادیه)",
   "bpe.a4_portrait": "A4 عمودي",

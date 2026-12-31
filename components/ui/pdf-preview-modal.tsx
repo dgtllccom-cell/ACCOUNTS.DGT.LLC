@@ -43,7 +43,7 @@ const DOC_LANGS: Array<{ code: string; label: string }> = [
 ];
 
 export function PdfPreviewModal() {
-  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, message, closePrint, updateHtml } = usePrintStore();
+  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, message, start, closePrint, updateHtml } = usePrintStore();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -301,6 +301,16 @@ export function PdfPreviewModal() {
     };
   }, [isOpen]);
 
+  // "Download PDF" and "Send PDF on WhatsApp" of a ⋮ menu: the same two buttons as below, pressed once when the pages are drawn
+  const startNow = useRef<(what: "pdf" | "whatsapp") => Promise<void>>(async () => {});
+  const startedFor = useRef("");
+  useEffect(() => {
+    if (!isOpen) { startedFor.current = ""; return; }
+    if (!start || paginatedCount < 1 || startedFor.current === sourceHtml) return;
+    startedFor.current = sourceHtml;
+    void startNow.current(start);
+  }, [isOpen, start, paginatedCount, sourceHtml]);
+
   if (!isOpen) return null;
 
   const handlePrint = () => {
@@ -553,7 +563,15 @@ export function PdfPreviewModal() {
     }
     // 2. Open WhatsApp Web / app with clear professional handover message
     const msg = encodeURIComponent(message?.(previewLang || lang) ?? documentShareMessage(previewLang || lang, { title }));
-    window.open(`https://wa.me/?text=${msg}`, '_blank');
+    return Boolean(window.open(`https://wa.me/?text=${msg}`, '_blank'));
+  };
+  startNow.current = async (what) => {
+    setMaking("pdf");
+    try {
+      if (what === "pdf") { await handleDownloadPdf(); setEmailDoc(null); closePrint(); }
+      // a blocked WhatsApp window: the paper stays open with its own WhatsApp button
+      else if (await handleShareWhatsApp()) closePrint();
+    } finally { setMaking(null); }
   };
 
   const handleShareEmail = async () => {

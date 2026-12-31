@@ -41,6 +41,8 @@ import { Th } from "@/components/ui/translated-th";
 import { buildPurchaseBookingTransferUrl } from "@/lib/services/purchase-booking-transfer-routing";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translationPendingLabel } from "@/lib/i18n/purchase-order-translations";
+import { matchGoodsMaster } from "@/lib/document-intelligence/goods-master-match";
+import { ScannedDraftsStrip } from "@/features/document-intelligence/components/scanned-drafts-strip";
 import { readDraftPrefill, clearDraftPrefill } from "@/features/document-intelligence/components/entry-method-selector";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { findSelectedAccount, resolveAccountCompany, accountCompanyName } from "@/lib/purchases/booking-account-panel";
@@ -568,17 +570,27 @@ export function PurchaseOrderWizard({
         // line opens as "Per KG" with a zero amount (owner, 31-Dec-2026).
         const perTon = /^(mt|m\.?t\.?|tons?|tonnes?|metric\s*tons?)$/i.test(String(g.unit || "").trim());
         const qty = Number(g.quantity ?? 0);
+        // Cartons printed beside the tons (11,250 CTNS · 10 kg net each): the line is counted in cartons, priced per ton
+        // and divided per ton — the way the owner books it (owner, 31-Dec-2026).
+        const packages = Number(g.packages ?? 0);
+        const net = Number(g.netWeight || (perTon ? qty * 1000 : 0));
+        const cartons = perTon && packages > 0 && net > 0;
         return {
           allotName: g.allotName || `ALT-${i + 1}`,
           goodsName: g.description || "",
+          scannedGoodsText: g.description || "",
           brand: g.brand || "",
+          size: g.size || "",
           hsCode: g.hsCode || "",
-          qtyName: perTon ? "MT" : (g.unit || "BAGS"),
-          qtyNo: g.quantity ?? 0,
-          netWeight: g.netWeight || (perTon ? qty * 1000 : 0),
-          grossWeight: g.grossWeight || (perTon ? qty * 1000 : 0),
+          qualityReport: g.quality || "",
+          qtyName: cartons ? "CARTONS" : perTon ? "MT" : (g.unit || "BAGS"),
+          qtyNo: cartons ? packages : (g.quantity ?? 0),
+          netWeight: net,
+          grossWeight: g.grossWeight || net,
           coursePrice: g.unitPrice ?? 0,
-          ...(perTon ? { qtyKgs: 1000, priceType: "P/MT", divideType: "D/Ton", divideWeight: 1000,
+          ...(cartons ? { qtyKgs: +(net / packages).toFixed(3), emptyKgs: 0, priceType: "P/MT", divideType: "D/Ton", divideWeight: 1000,
+            totalAmount: Number(g.amount) || qty * Number(g.unitPrice || 0) }
+            : perTon ? { qtyKgs: 1000, priceType: "P/MT", divideType: "D/Ton", divideWeight: 1000,
             totalAmount: Number(g.amount) || qty * Number(g.unitPrice || 0) } : {}),
         };
       })));
@@ -736,6 +748,26 @@ export function PurchaseOrderWizard({
   const [allCountries, setAllCountries] = useState([]); // unscoped — for transit pickers
   const [allMainBranches, setAllMainBranches] = useState([]);
   const [dbGoods, setDbGoods] = useState([]); // goods from master DB
+  // A scanned goods line is matched to the Goods master as soon as the master is loaded: "YUNNAN WALNUT KENRELS EXTRA
+  // LIGHT HALVES" → Walnut Kernel, brand YUNNAN, size Extra Light Halves (owner, 31-Dec-2026). Lines that match nothing stay
+  // as scanned for the user to pick by hand.
+  useEffect(() => {
+    if (!Array.isArray(dbGoods) || !dbGoods.length) return;
+    const master = dbGoods.map((g) => ({ id: String(g.id), name: String(g.goods_name || g.goodsName || ""), hs: g.chs_code || g.hsCode || null, brands: g.master_brands || [], sizes: g.master_sizes || [] }));
+    setGoodsEntries((prev) => {
+      let changed = false;
+      const next = prev.map((g) => {
+        if (!g.scannedGoodsText) return g;
+        const m = matchGoodsMaster(g.scannedGoodsText, master);
+        changed = true;
+        const { scannedGoodsText, ...rest } = g;
+        if (!m) return rest;
+        return { ...rest, goodsName: m.name, goodsId: m.id, brand: rest.brand || m.brand, size: rest.size || m.size, hsCode: rest.hsCode || m.hs || "" };
+      });
+      return changed ? next : prev;
+    });
+  }, [dbGoods, goodsEntries.length]);
+
   const [dbLoadingPorts, setDbLoadingPorts] = useState([]);
   const [dbReceivedPorts, setDbReceivedPorts] = useState([]);
   const [mainBranches, setMainBranches] = useState([]);
@@ -4495,6 +4527,7 @@ export function PurchaseOrderWizard({
   if (!isFormOpen) {
     return (
       <div className="space-y-6 text-foreground bg-background">
+        <ScannedDraftsStrip targetModule="purchase_orders" lang={lang} />
         <PurchaseBookingJournalReportView
           refreshKey={registerRefreshKey}
           highlightPurchaseOrderNo={savedOrderNo}

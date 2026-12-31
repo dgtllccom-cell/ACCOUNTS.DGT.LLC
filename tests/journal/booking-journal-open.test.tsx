@@ -190,17 +190,22 @@ it("marks the missing boxes, then submits the typed bill amount, rate and detail
   await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByTestId("bpe-new"));
   const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
-  fireEvent.click(within(dialog).getByTestId("bpe-save"));
+  fireEvent.click(within(dialog).getByTestId("bpe-review"));
   expect(postedPayload).toBeNull();
+  expect(within(dialog).queryByTestId("bpe-save")).toBeNull(); // nothing can be saved before it was looked at
   expect(within(dialog).getByRole("alert").textContent).toContain("red boxes");
   fillBank(dialog);
   fireEvent.change(within(dialog).getByTestId("bpe-rate"), { target: { value: "4" } });
   fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "104288" } });
-  fireEvent.click(within(dialog).getByTestId("bpe-save"));
+  fireEvent.click(within(dialog).getByTestId("bpe-review"));
   expect(postedPayload).toBeNull(); // more than this loading still owes
   expect(within(dialog).getByRole("alert").textContent).toContain("104,287.50 USD");
   fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "123.4567" } });
   expect(within(dialog).getByTestId("bpe-final").textContent).toBe("493.83");
+  fireEvent.click(within(dialog).getByTestId("bpe-review"));
+  const check = within(dialog).getByTestId("bpe-check").textContent;
+  for (const shown of ["Fixture Bank", "CHQ-77", "493.83 AED", "× 4"]) expect(check).toContain(shown);
+  expect(postedPayload).toBeNull(); // looking posts nothing
   fireEvent.click(within(dialog).getByTestId("bpe-save"));
   await waitFor(() => expect(postedPayload).toMatchObject({
     purchaseAppliedAmount: 123.4567, amount: 493.8268, amountLocal: 493.8268, currencyCode: "AED", exchangeRate: 4, kind: "remaining",
@@ -226,6 +231,7 @@ it("edits a saved entry: the window opens filled and sends which payment it repl
   expect((within(dialog).getByTestId("bpe-amount") as HTMLInputElement).value).toBe("1000");
   expect((within(dialog).getByTestId("bpe-receiverName") as HTMLInputElement).value).toBe("Old Receiver");
   fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "900" } });
+  fireEvent.click(within(dialog).getByTestId("bpe-review"));
   fireEvent.click(within(dialog).getByTestId("bpe-save"));
   await waitFor(() => expect(postedPayload).toMatchObject({ replacePaymentId: savedPayments[0].id, purchaseAppliedAmount: 900, entryDate: "2026-11-20", entry: { category: "cash", receiverName: "Old Receiver" } }));
 });

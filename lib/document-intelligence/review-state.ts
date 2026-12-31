@@ -279,6 +279,8 @@ export function buildTargetPayload(mod: IntakeModule, s: ReviewState, scope: { c
     const it = s.items[0];
     if (it) {
       put("coursePrice", it.unitPrice);
+      // the specification printed under the goods (Halves >90% …) is the line's quality report (owner, 31-Dec-2026)
+      put("qualityReport", it.quality || f.quality);
       put("lotNo", f.lotNo || it.lotNo);
       put("allotName", f.lotNo || it.lotNo);
     }

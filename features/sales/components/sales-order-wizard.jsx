@@ -76,6 +76,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { VoiceFormFill } from "@/components/voice-form-fill";
 import { t } from "@/lib/i18n/ui";
+import { ScannedDraftsStrip } from "@/features/document-intelligence/components/scanned-drafts-strip";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
 import { cn } from "@/lib/utils";
 
@@ -3285,6 +3286,7 @@ Amount: ${row.totalAmount.toLocaleString()} ${row.currencyType}`);
   if (isMounted && !isFormOpen) {
     return (
       <div className="space-y-6 text-foreground bg-background">
+        <ScannedDraftsStrip targetModule="sales_orders" lang={lang} />
         <SalesBookingJournalReportView
           onNewBooking={() => {
             handleReset();

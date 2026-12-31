@@ -499,3 +499,87 @@ html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.
 .rv .in[type=date]::-webkit-date-and-time-value{text-align:start}
 /* these windows fill the screen: the page's general rule for small dialogs cut 1rem off the end side and the bottom on phones */
 .rv.fw[role=dialog]{max-width:none!important;max-height:none!important;overflow:hidden}
+/* Bill payment pages (owner 31-Dec-2026): smaller letters, the payment card over the whole width, one or two lines for each payment */
+.rv .prs>span{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.rv .prs i{font-style:normal;color:#54697f}
+.rv .cv.wide{grid-column:1/-1}
+.rv .wtp{display:flex;flex-wrap:wrap;align-items:center;background:#fcf1e4}
+.rv .wtp .mn1{flex:1 1 280px}
+.rv .wtp .br{flex:2 1 360px;margin:0;padding:9px 14px;display:flex;flex-wrap:wrap;justify-content:space-between}
+.rv .wtp .br>div{flex:0 0 100%;order:2;margin:5px 0 0}
+.rv .wrw{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));overflow:hidden}
+.rv .wrw>div{padding:7px 8px 7px 14px;border-top:1px solid #e2e8f0;border-inline-start:1px solid #e2e8f0;margin-inline-start:-1px}
+.rv .wrw span,.rv .wrw b{display:block}
+.rv .wrw span{color:#54697f}
+.rv.cmp{font-size:12.5px;line-height:1.45}
+.rv.cmp>header h1{font-size:14px}
+.rv.cmp>header .fk{min-height:36px;font-size:13px}
+.rv.cmp .hd{padding:10px 20px}
+.rv.cmp .hd h2{font-size:16px;line-height:1.4}
+.rv.cmp .hd p{font-size:12px}
+.rv.cmp .hd .st{font-size:12px;padding:3px 12px}
+.rv.cmp .c3v{gap:12px;padding:14px 20px}
+.rv.cmp .sc{padding:0 20px 14px;border-top:0}
+.rv.cmp .sc.nts{padding-block:10px}
+.rv.cmp .sc>h2,.rv.cmp .hrow h2{font-size:13px;margin-bottom:6px}
+.rv.cmp .cv>header{font-size:12px;padding:4px 10px}
+.rv.cmp .cv header i{font-size:11px}
+.rv.cmp .mn1{padding:4px 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;column-gap:6px}
+.rv.cmp .wide .mn1{display:block;padding-block:7px}
+.rv.cmp .mn1 b{font-size:12.5px;font-weight:650}
+.rv.cmp .mn1 small{font-size:11.5px}
+.rv.cmp .wide .mn1 b{font-size:15px}
+.rv.cmp .rws{padding:0}
+.rv.cmp .rws .kv2 span{white-space:nowrap}
+.rv.cmp .rws .kv2{font-size:12px;line-height:1.4;padding:3px 10px;border-bottom:0;border-top:1px solid #e2e8f0}
+.rv.cmp .wrw{font-size:12px}
+.rv.cmp .wrw>div{padding:6px 6px 6px 10px}
+.rv.cmp .br{font-size:12px}
+.rv.cmp .sc .tw{border-radius:8px}
+.rv.cmp .sc .tw th{background:#12325e;color:#fff;font-size:12px;font-weight:450;padding:5px 7px;border-inline-end:1px solid #3b557d}
+.rv.cmp .sc .tw td{font-size:12px;padding:5px 7px;border-inline-end:1px solid #d5dde8;vertical-align:top}
+.rv.cmp .sc .tw td b{font-weight:600}
+.rv.cmp .sc .tw td small{font-size:11.5px;line-height:1.35}
+.rv.cmp .sc .tw tr>:last-child{border-inline-end:0}
+.rv.cmp .sc .tw .r{text-align:end}
+.rv.cmp .sc .tw .acc{min-width:158px}
+.rv.cmp .sc .tw .rmk{width:100%;min-width:250px;overflow-wrap:break-word}
+.rv.cmp .fo{font-size:13px}
+.rv.cmp .fo h2{font-size:13px}
+html:lang(ur) .rv.cmp :is(.hd h2,.mn1 b){line-height:1.9}
+
+/* Verification panel (owner 31-Dec-2026): the panel sits at the start, wider, with the checks, the DR / CR the transfer writes,
+   the total and the transfer button; the bill sheet fills the rest of the screen. */
+@media(min-width:1280px){
+.rv .fb{grid-template-columns:360px minmax(0,1fr)}
+.rv .fb.no{grid-template-columns:minmax(0,1fr)}
+.rv .fo{order:-1;border-inline-start:0;border-inline-end:1px solid #2b3b55}
+.rv .sheet{max-width:1500px}
+}
+.rv .vstp{list-style:none;margin:6px 0 12px;padding:0;display:grid;gap:6px}
+.rv .vstp li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#16233a;border:1px solid #2b3b55;font-size:14px}
+.rv .vstp li i{flex:none;width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;background:#334155;color:#fff}
+.rv .vstp li.ok i{background:#22c55e}
+.rv .vstp li:not(.ok){border-color:#b45309;background:#2a2012}
+.rv .vent{display:grid;gap:8px;margin:4px 0 12px}
+.rv .vent>div{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px;padding:10px;border-radius:10px;background:#16233a;border:1px solid #2b3b55}
+.rv .vent i{font-style:normal;font-weight:900;text-align:center;border-radius:8px;padding:8px 0;background:#2563eb;color:#fff}
+.rv .vent .cr i{background:#0f766e}
+.rv .vent span{display:grid;min-width:0}.rv .vent span b{overflow-wrap:anywhere}.rv .vent small{color:#93a7c3;font-size:12px}
+.rv .vent em{grid-column:2;font-style:normal;font-weight:800;color:#4ade80;white-space:nowrap;font-size:16px}
+.rv .vent i{grid-row:span 2}
+.rv .vtot{display:grid;justify-items:center;gap:2px;margin:0 0 12px;padding:12px;border:1px solid #22c55e;border-radius:12px;background:#0b1f17}
+.rv .vtot span{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#a7f3d0}
+.rv .vtot b{font-size:24px;font-weight:900;color:#4ade80}
+.rv .vtot small{color:#93a7c3}
+.rv .vact{display:grid;gap:8px;margin:0 0 12px}
+.rv .vact .fk{width:100%;justify-content:center;min-height:44px}
+.rv .vact .fk.go{min-height:52px;font-size:16px}
+.rv .sdp.inl .vstp li{background:#fff;border-color:#cfdae6;color:#0b1f3a}.rv .sdp.inl .vstp li:not(.ok){background:#fff7ed;border-color:#f59e0b}
+.rv .sdp.inl .vent>div{background:#fff;border-color:#cfdae6}.rv .sdp.inl .vent em{color:#15803d}.rv .sdp.inl .vtot{background:#f0fdf4}.rv .sdp.inl .vtot b{color:#15803d}
+/* the payment pages have no verification panel: their show / hide list stays narrow and at the end, so the payments table keeps its width */
+@media(min-width:1280px){
+.rv.cmp .fb{grid-template-columns:minmax(0,1fr) 285px}
+.rv.cmp .fb.no{grid-template-columns:minmax(0,1fr)}
+.rv.cmp .fo{order:0;border-inline-end:0;border-inline-start:1px solid #2b3b55}
+}

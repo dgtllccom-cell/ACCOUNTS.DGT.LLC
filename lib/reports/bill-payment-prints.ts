@@ -1,10 +1,12 @@
 /**
- * Bill payment prints (Advance / Remaining / Credit, Purchase and Sales): the A4 landscape "Full payment print" and the A4 portrait
+ * Bill payment prints (Advance / Remaining / Credit, Purchase and Sales): the A4 "Full payment print" (portrait, or landscape by choice) and the A4 portrait
  * "Entry voucher" (party side above, money side below, with a cut line). Display only: every figure comes from the bill payment
  * screen's own bill and entry rows; nothing is computed here that the screen does not already show.
  */
 import { escapeReportHtml as e } from "@/lib/reports/report-shell";
 import { advanceOf, divideTotalOf, type BillPaymentBill } from "@/lib/payments/bill-payment-model";
+import { currencySignHtml } from "@/lib/payments/currency-sign";
+import type { RecordCard } from "@/lib/reports/record-print";
 
 export type Say = (key: string, fallback: string) => string;
 
@@ -21,15 +23,17 @@ export type BillPrintSettings = {
   hideColumns: EntryColumn[];
   grid: boolean;
 };
-export const DEFAULT_PRINT_SETTINGS: BillPrintSettings = { paper: "landscape", hideSections: [], hideColumns: [], grid: true };
+/** Columns that stay off until the user turns them on: the party account and the balance are already in the cards above the table. */
+export const hiddenAtFirst = (side: BillPaymentBill["side"]): EntryColumn[] => ["user", side === "sales" ? "cr" : "dr", "transfer", "balance"];
+export const DEFAULT_PRINT_SETTINGS: BillPrintSettings = { paper: "portrait", hideSections: [], hideColumns: hiddenAtFirst("purchase"), grid: true };
 
-export function cleanPrintSettings(value: unknown): BillPrintSettings {
+export function cleanPrintSettings(value: unknown, side: BillPaymentBill["side"] = "purchase"): BillPrintSettings {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const list = <T extends string>(x: unknown, allowed: readonly T[]) => (Array.isArray(x) ? allowed.filter((k) => x.includes(k)) : []);
   return {
-    paper: v.paper === "portrait" ? "portrait" : "landscape",
+    paper: v.paper === "landscape" ? "landscape" : "portrait",
     hideSections: list(v.hideSections, PRINT_SECTIONS),
-    hideColumns: list(v.hideColumns, ENTRY_COLUMNS),
+    hideColumns: Array.isArray(v.hideColumns) ? list(v.hideColumns, ENTRY_COLUMNS) : hiddenAtFirst(side),
     grid: v.grid !== false,
   };
 }
@@ -40,6 +44,8 @@ export type EntryView = {
   branch: string; branchTip: string;
   drNo: string; drName: string; crNo: string; crName: string;
   rozType: string; rozSub: string; transferNo: string; transferType: string; rozNo: string; details: string;
+  /** the number written by hand (reference), the Roznamcha number without its branch code, what the payment is for and to whom */
+  manualNo: string; rozShort: string; remarks: string[];
   amount: number; rate: string; final: number; balance: number;
 };
 
@@ -54,8 +60,8 @@ export type BillPrintInput = {
   showBranch: boolean;
   entries: EntryView[];
   printedAt: string; printedBy: string;
-  /** "Branch and user" card lines and the account cards, exactly as the screen shows them */
-  cards: { branch: Array<[string, string, string?]>; bill: Array<[string, string, string?]>; pay: Array<[string, string, string?]>; billTitle: string; payTitle: string; branchTitle: string };
+  /** the cards exactly as the screen shows them */
+  cards: { detail: RecordCard; accounts: readonly RecordCard[]; pay: RecordCard };
   settings: BillPrintSettings;
 };
 
@@ -118,6 +124,23 @@ table.t{width:100%;border-collapse:collapse;border:1.2px solid #334155}
 .cut span{position:absolute;inset-inline-start:0;top:-8px;background:#fff;color:#64748b;font-size:12px;padding-inline-end:4px}
 .sd{display:inline-block;padding:0 6px;border-radius:3px;color:#fff}
 .sd-DR{background:#b91c1c} .sd-CR{background:#1d4ed8}
+.band{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#12325e;color:#fff;padding:3mm 3.5mm}
+.band .co h1{color:#fff;font-size:17px;letter-spacing:0}.band .co p{color:#dbe6f5}
+.band .logo{width:12mm;height:12mm;background:#fff;color:#12325e;font-size:14px}
+.band .doc h2{color:#fff;text-transform:none;font-size:14px}.band .doc p{color:#dbe6f5}.band .doc p.st{color:#fde38a;font-weight:700}
+.crd{border:1px solid #8a9ab2;break-inside:avoid;min-width:0}
+.crd h3{margin:0;padding:1.1mm 2mm;color:#fff;background:#12325e;font-size:10.5px;font-weight:700}
+.crd.dr h3{background:#1d4ed8}.crd.cr h3{background:#14743a}.crd.am h3{background:#954708}
+.crd .m{padding:1.2mm 2mm}.crd .m b{display:block;font-size:11px}.crd .m span{color:#45536b;font-size:9.5px}
+.crd dl{margin:0}.crd dl div{display:flex;justify-content:space-between;gap:6px;padding:.9mm 2mm;border-top:1px solid #c3cedd;font-size:9.8px}
+.crd dt{color:#45536b;white-space:nowrap}.crd dd{margin:0;font-weight:650;text-align:end;overflow-wrap:anywhere;min-width:0}
+.crd .pm{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:1.4mm 2mm}.crd .pm b{font-size:12.5px}.crd .pm span{color:#45536b}
+.crd .pg{display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}
+.crd .pg div{border-top:1px solid #c3cedd;border-inline-start:1px solid #c3cedd;margin-inline-start:-1px;padding:1mm 2mm;color:#45536b}.crd .pg b{display:block;color:#0f172a}
+.hh{margin:0 0 1mm;font-size:11.5px;color:#12325e}
+.t th{background:#12325e;font-weight:500;font-size:9.2px}.t td{font-size:9.4px}
+.t .pr{display:flex;justify-content:space-between;gap:5px}.t .pr i{font-style:normal;color:#45536b}
+.en td{font-size:9.2px}.en th{font-size:9px}.en td small{font-size:8.6px;font-weight:400}.en td.wrap{min-width:34mm;max-width:none}
 @media print{.sheet{margin:0;width:auto!important;min-height:0!important;padding:0!important}}
 `;
 
@@ -129,6 +152,16 @@ function head(i: BillPrintInput, title: string, lines: string[], compact = false
     + `<div class="doc"><h2>${title}</h2>${lines.map((l) => `<p>${l}</p>`).join("")}</div></div>`;
 }
 
+function band(i: BillPrintInput, title: string) {
+  if (i.settings.hideSections.includes("header")) return "";
+  const c = i.company, s = i.say;
+  const initials = (c.name || "—").split(/\s+/).filter(Boolean).slice(0, 3).map((w) => w[0]).join("").toUpperCase();
+  return `<div class="band"><div class="co"><div class="logo">${c.logoUrl ? `<img src="${e(c.logoUrl)}" alt="">` : e(initials || "—")}</div><div><h1>${b(c.name)}</h1><p>${b(c.branchLine)}</p>${c.contact ? `<p>${b(c.contact)}</p>` : ""}</div></div>`
+    + `<div class="doc"><h2>${title}</h2><p><bdi dir="ltr">${e(i.bill.billNo)}</bdi> · ${b(i.bill.paymentType)}</p><p>${e(s("printed", "Printed"))} ${b(i.printedAt)} · ${b(i.printedBy)}</p></div></div>`;
+}
+const infoCard = (c: RecordCard) => `<div class="crd ${c.c ?? ""}"><h3>${c.tag ? `${c.tag} · ` : ""}${e(c.title)}</h3><div class="m"><b>${b(c.main)}</b><span>${b(c.under)}</span></div><dl>${c.rows.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${b(v)}</dd></div>`).join("")}</dl></div>`;
+const payBox = (c: RecordCard) => `<div class="crd am"><h3>${e(c.title)}</h3><div class="pm"><b>${b(c.main)}</b><span>${b(c.under)}</span></div><div class="pg">${c.rows.map(([k, v]) => `<div>${e(k)}<b>${b(v)}</b></div>`).join("")}</div></div>`;
+
 const dl = (rows: Array<[string, string, string?]>) => `<dl>${rows.map(([k, v, cls]) => `<div><dt>${e(k)}</dt><dd${cls ? ` class="${cls}"` : ""}>${b(v)}</dd></div>`).join("")}</dl>`;
 
 function goodsTable(i: BillPrintInput) {
@@ -136,34 +169,34 @@ function goodsTable(i: BillPrintInput) {
   const two = bill.billCurrency !== bill.finalCurrency;
   const divideHead = bill.goods.find((g) => g.divideType)?.divideType || s("divide", "Divide");
   const priceHead = bill.goods.find((g) => g.priceType)?.priceType || s("price", "Price");
-  const rows = bill.goods.map((g, n) => `<tr><td>${n + 1}</td><td><b>${b(g.name)}</b></td><td>${b(g.size)}</td><td>${b(g.brand)}</td><td>${b(g.hsCode)}</td><td>${b(g.origin)}</td>`
-    + `<td class="n"><b>${plain(g.quantity)}</b> ${e(g.qtyName || "")}</td><td class="n">${plain(g.gross)} kg<small>${plain(g.net)} kg</small></td>`
+  const kgs = s("kgs", "KGs");
+  const rows = bill.goods.map((g, n) => `<tr><td>${n + 1}</td><td style="white-space:normal"><b>${b(g.name)}</b>${[[g.brand, g.size].filter(Boolean).join(", "), g.hsCode ? `HS ${g.hsCode}` : ""].filter(Boolean).map((x) => `<small>${b(x)}</small>`).join("")}</td><td>${b(g.origin)}</td>`
+    + `<td class="n"><b>${plain(g.quantity)}</b><small>${e(g.qtyName || "")}</small></td><td><span class="pr"><i>${e(s("gw", "G.W"))}</i><b>${plain(g.gross)} ${e(kgs)}</b></span><span class="pr"><i>${e(s("nw", "N.W"))}</i><b>${plain(g.net)} ${e(kgs)}</b></span></td>`
     + `<td class="n"><b>${plain(divideTotalOf(g))}</b><small>${e((g.divideType || "").replace(/^D\//i, "") || "—")}</small></td>`
     + `<td class="n"><b>${g.price ? money(g.price) : "—"}</b><small>${e(g.priceType || g.per || "")}</small></td>`
-    + `<td class="n"><b>${money(g.amount)}</b>${two ? `<small class="gr">${money(g.final)} ${e(bill.finalCurrency)}</small>` : ""}</td></tr>`).join("");
-  return `<table class="t"><thead><tr><th>#</th><th>${e(s("goods_name", "Goods name"))}</th><th>${e(s("size", "Size"))}</th><th>${e(s("brand", "Brand"))}</th><th>${e(s("hs_code", "HS code"))}</th><th>${e(s("origin", "Origin"))}</th>`
-    + `<th class="n">${e(s("quantity", "Quantity"))}<small>${e(s("qty_sub", "No. · Packing"))}</small></th><th class="n">${e(s("gross", "Gross weight"))}<small>${e(s("net", "Net weight"))}</small></th>`
-    + `<th class="n">${e(divideHead)}<small>${e(s("divide_total", "Divide total"))}</small></th><th class="n">${e(priceHead)}<small>${e(s("price", "Price"))}</small></th>`
-    + `<th class="n">${e(s("amount", "Amount"))} (${e(bill.billCurrency)})${two ? `<small>${e(s("final", "Final"))} (${e(bill.finalCurrency)})</small>` : ""}</th></tr></thead>`
-    + `<tbody>${rows || `<tr><td colspan="11">${e(s("no_goods", "No goods are saved on this bill."))}</td></tr>`}</tbody></table>`;
+    + `<td class="n"><b>${money(g.amount)} ${e(bill.billCurrency)}</b></td>${two ? `<td class="n"><b>${money(g.final)} ${e(bill.finalCurrency)}</b></td>` : ""}</tr>`).join("");
+  return `<table class="t"><thead><tr><th>#</th><th>${e(s("goods_name", "Goods name"))}</th><th>${e(s("origin", "Origin"))}</th>`
+    + `<th class="n">${e(s("quantity", "Quantity"))}</th><th class="n">${e(`${s("gw", "G.W")} / ${s("nw", "N.W")} ${kgs}`)}</th><th class="n">${e(divideHead)}</th><th class="n">${e(priceHead)}</th>`
+    + `<th class="n">${e(bill.side === "sales" ? s("sales_amount", "Sales amount") : s("purchase_amount", "Purchase amount"))}</th>${two ? `<th class="n">${e(s("final_amount", "Final amount"))}</th>` : ""}</tr></thead>`
+    + `<tbody>${rows || `<tr><td colspan="9">${e(s("no_goods", "No goods are saved on this bill."))}</td></tr>`}</tbody></table>`;
 }
 
 /** Header text of each entry column. */
 export function entryColumnLabel(s: Say, bill: Pick<BillPaymentBill, "side" | "billCurrency" | "finalCurrency">, key: EntryColumn): { label: string; sub?: string; num?: boolean } {
   switch (key) {
-    case "date": return { label: s("date", "Date"), sub: s("serial", "Serial no.") };
+    case "date": return { label: s("transfer_no", "Transfer no.") };
     case "user": return { label: s("user", "User") };
     case "branch": return { label: s("branch", "Branch") };
     case "dr": return { label: s("dr_account", "DR account") };
     case "cr": return { label: s("cr_account", "CR account") };
     case "roz": return { label: s("roznamcha", "Roznamcha") };
-    case "transfer": return { label: s("transfer_no", "Transfer no.") };
+    case "transfer": return { label: s("n_bank", "Transfer number") };
     case "rozno": return { label: s("roznamcha_no", "Roznamcha no.") };
-    case "details": return { label: s("details", "Details") };
-    case "amount": return { label: `${bill.side === "sales" ? "CR" : "DR"} (${bill.billCurrency})`, num: true };
+    case "details": return { label: s("s_remarks", "Remarks") };
+    case "amount": return { label: s("amount", "Amount"), num: true };
     case "rate": return { label: s("rate_short", "Rate"), num: true };
-    case "final": return { label: `${s("final", "Final")} (${bill.finalCurrency})`, num: true };
-    case "balance": return { label: `${s("balance", "Balance")} (${bill.billCurrency})`, num: true };
+    case "final": return { label: bill.side === "sales" ? "CR" : "DR", num: true };
+    case "balance": return { label: s("balance", "Balance"), num: true };
   }
 }
 
@@ -173,61 +206,55 @@ export function visibleEntryColumns(bill: Pick<BillPaymentBill, "billCurrency" |
   return ENTRY_COLUMNS.filter((k) => !(k === "branch" && !showBranch) && !((k === "rate" || k === "final") && !two) && !hidden.includes(k));
 }
 
-function entryCell(v: EntryView, key: EntryColumn) {
+function entryCell(v: EntryView, key: EntryColumn, bill: BillPaymentBill) {
+  const bc = currencySignHtml(bill.billCurrency), fc = currencySignHtml(bill.finalCurrency);
   switch (key) {
-    case "date": return `<td><b>${b(v.date)}</b><small>${b(v.serial)}</small></td>`;
+    case "date": return `<td><b>${b(v.serial)}</b><small>${b(v.date)}</small></td>`;
     case "user": return `<td><b>${b(v.userCode)}</b><small>${b(v.userName)}</small></td>`;
     case "branch": return `<td><b>${b(v.branch)}</b></td>`;
     case "dr": return `<td><b>${b(v.drNo)}</b><small>${b(v.drName)}</small></td>`;
     case "cr": return `<td><b>${b(v.crNo)}</b><small>${b(v.crName)}</small></td>`;
-    case "roz": return `<td><b>${b(v.rozType)}</b>${v.rozSub ? `<small>${b(v.rozSub)}</small>` : ""}</td>`;
+    case "roz": return `<td><b>${b(v.rozType)}</b>${v.manualNo ? `<small>${b(v.manualNo)}</small>` : ""}</td>`;
     case "transfer": return `<td>${v.transferNo ? `<b>${b(v.transferNo)}</b>` : "—"}</td>`;
-    case "rozno": return `<td>${b(v.rozNo)}</td>`;
-    case "details": return `<td class="wrap">${b(v.details)}</td>`;
-    case "amount": return `<td class="n"><b>${money(v.amount)}</b></td>`;
+    case "rozno": return `<td>${b(v.rozShort)}</td>`;
+    case "details": return `<td class="wrap">${v.remarks.length ? `<b>${b(v.remarks[0])}</b>${v.remarks.length > 1 ? `<small>${b(v.remarks.slice(1).join(", "))}</small>` : ""}` : "—"}</td>`;
+    case "amount": return `<td class="n"><b><bdi dir="ltr">${bc} ${money(v.amount)}</bdi></b></td>`;
     case "rate": return `<td class="n">${b(v.rate)}</td>`;
-    case "final": return `<td class="n gr"><b>${money(v.final)}</b></td>`;
-    case "balance": return `<td class="n rd"><b>${money(v.balance)}</b></td>`;
+    case "final": return `<td class="n"><b><bdi dir="ltr">${fc} ${money(v.final)}</bdi></b></td>`;
+    case "balance": return `<td class="n rd"><b><bdi dir="ltr">${bc} ${money(v.balance)}</bdi></b></td>`;
   }
 }
 
 function entriesTable(i: BillPrintInput) {
   const cols = visibleEntryColumns(i.bill, i.showBranch, i.settings.hideColumns);
   const heads = cols.map((k) => { const h = entryColumnLabel(i.say, i.bill, k); return `<th${h.num ? ' class="n"' : ""}>${e(h.label)}${h.sub ? `<small>${e(h.sub)}</small>` : ""}</th>`; }).join("");
-  const body = i.entries.map((v) => `<tr><td>${v.no}</td>${cols.map((k) => entryCell(v, k)).join("")}</tr>`).join("");
-  const firstNum = cols.findIndex((k) => k === "amount" || k === "rate" || k === "final" || k === "balance");
-  const span = (firstNum < 0 ? cols.length : firstNum) + 1;
-  const total = i.entries.reduce((sum, v) => ({ a: sum.a + v.amount, f: sum.f + v.final }), { a: 0, f: 0 });
-  const tail = firstNum < 0 ? "" : cols.slice(firstNum).map((k) => k === "amount" ? `<td class="n">${money(total.a)}</td>` : k === "final" ? `<td class="n">${money(total.f)}</td>` : k === "balance" ? `<td class="n rd">${money(i.bill.balance)}</td>` : "<td></td>").join("");
-  return `<table class="t en"><thead><tr><th>#</th>${heads}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length + 1}">${e(i.say("empty", "No payment has been entered for this bill yet."))}</td></tr>`}</tbody>`
-    + (i.entries.length ? `<tfoot><tr><td colspan="${span}">${e(i.say("total_paid", "Total paid"))}</td>${tail}</tr></tfoot>` : "") + `</table>`;
+  const body = i.entries.map((v) => `<tr><td>${v.no}</td>${cols.map((k) => entryCell(v, k, i.bill)).join("")}</tr>`).join("");
+  return `<table class="t en"><thead><tr><th>#</th>${heads}</tr></thead><tbody>${body || `<tr><td colspan="${cols.length + 1}">${e(i.say("empty", "No payment has been entered for this bill yet."))}</td></tr>`}</tbody>` + `</table>`;
 }
 
-function documentHtml(i: BillPrintInput, title: string, paper: "landscape" | "portrait", body: string) {
-  return `<!doctype html><html lang="${e(i.lang)}" dir="${i.dir}" data-voucher-portrait="true"><head><meta charset="utf-8"><title>${e(title)}</title>`
+function documentHtml(i: BillPrintInput, title: string, paper: "landscape" | "portrait", body: string, paged = false) {
+  return `<!doctype html><html lang="${e(i.lang)}" dir="${i.dir}" ${paged ? 'data-erp-paginate="true"' : 'data-voucher-portrait="true"'}><head><meta charset="utf-8"><title>${e(title)}</title>`
     + `<style>@page{size:A4 ${paper}}${CSS}</style></head><body class="${i.settings.grid ? "" : "nogrid"}">${body}</body></html>`;
 }
 
-/** A4 landscape: company header, the 3 boxes, goods, payment entries, signatures, footer. */
+/** A4: company band, bill and account cards, payment, goods, payment entries, signatures, footer. */
 export function buildBillPaymentStatement(i: BillPrintInput): string {
   const s = i.say;
   const off = (x: PrintSection) => i.settings.hideSections.includes(x);
   const title = `${i.kindTitle}`;
-  const boxes = [
-    !off("branch") ? `<div class="box"><h3>${e(i.cards.branchTitle)}</h3>${dl(i.cards.branch)}</div>` : "",
-    !off("bill") ? `<div class="box"><h3>${e(i.cards.billTitle)}</h3>${dl(i.cards.bill)}</div>` : "",
-    !off("pay") ? `<div class="box"><h3>${e(i.cards.payTitle)}</h3>${dl(i.cards.pay)}</div>` : "",
-  ].filter(Boolean);
+  const info = [...(!off("branch") ? [i.cards.detail] : []), ...(!off("bill") ? i.cards.accounts : [])];
   const paper = i.settings.paper;
+  const part = (heading: string, table: string) => `<div><h3 class="hh">${e(heading)}</h3>${table}</div>`;
   const body = `<div class="sheet ${paper === "portrait" ? "port" : "land"}">`
-    + head(i, e(title), [`${e(s("bill_cap", "Bill"))} <b>${b(i.bill.billNo)}</b> · ${b(i.bill.paymentType)}`, `${e(s("printed", "Printed"))} <b>${b(i.printedAt)}</b> · <b>${b(i.printedBy)}</b>`])
-    + (boxes.length ? `<div class="k3" style="grid-template-columns:repeat(${boxes.length},1fr)">${boxes.join("")}</div>` : "")
-    + (!off("goods") ? goodsTable(i) : "")
-    + (!off("entries") ? entriesTable(i) : "")
+    + band(i, e(title))
+    + (info.length ? `<div class="k3" style="grid-template-columns:repeat(${info.length},minmax(0,1fr))">${info.map(infoCard).join("")}</div>` : "")
+    + (!off("pay") ? payBox(i.cards.pay) : "")
+    + (!off("goods") ? part(s("goods", "Goods"), goodsTable(i)) : "")
+    + (!off("entries") ? part(i.bill.side === "sales" ? s("payments_received", "Payments received") : s("payments_made", "Payments made"), entriesTable(i)) : "")
     + (!off("signatures") ? `<div class="sig"><div>${e(s("prepared_by", "Prepared by"))}</div><div>${e(s("checked_by", "Checked by"))}</div><div>${e(s("approved_by", "Approved by"))}</div></div>` : "")
-    + (!off("footer") ? `<div class="pf"><span>${b(i.company.name)} · ${e(title)} · ${b(i.bill.billNo)}</span><span>${e(s("p_page", "Page"))} 1 / 1</span></div>` : "")
+    + (!off("footer") ? `<div class="pf"><span>${b(i.company.name)} · ${e(title)} · ${b(i.bill.billNo)}</span></div>` : "")
     + `</div>`;
-  return documentHtml(i, `${title} · ${i.bill.billNo}`, paper, body);
+  return documentHtml(i, `${title} · ${i.bill.billNo}`, paper, body, true);
 }
 
 /** A4 portrait, two halves: the party side above, the side the money moved through below, a ✂ line between. */
