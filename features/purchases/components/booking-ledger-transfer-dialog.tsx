@@ -176,7 +176,7 @@ export function BookingLedgerTransferDialog(props: {
       [w("chk_dr", "Purchase account (DR) matched"), Boolean(preview.debit?.code || preview.debit?.name)],
       [w("chk_cr", "Seller account (CR) matched"), Boolean(preview.credit?.code || preview.credit?.name)],
       [w("chk_goods", "Goods and amount checked"), goods.length > 0 && preview.baseAmount > 0],
-      ...(contractGate.documents.length > 0 ? [[w("chk_contract", "Original contract downloaded"), !contractGate.required] as const] : []),
+      ...(contractGate.documents.length > 0 ? [[w("chk_contract", "Original contract downloaded"), posted || !contractGate.required] as const] : []),
       [posted ? w("chk_posted", "Posted to Business Roznamcha") : w("chk_ready", "Ready to transfer"), posted || (canGo && !contractGate.required)],
     ],
     entries: [{ tag: "DR", name: drName, code: preview.debit?.code, amount: drAmount }, { tag: "CR", name: crName, code: preview.credit?.code, amount: drAmount }],

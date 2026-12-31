@@ -43,6 +43,7 @@ import { isSavedLocalSale, LOCAL_SALES_PATH } from "@/lib/sales/local-sales-rout
 import { t } from "@/lib/i18n/ui";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { EntryMethodSelector } from "@/features/document-intelligence/components/entry-method-selector";
+import { ScannedDraftsStrip } from "@/features/document-intelligence/components/scanned-drafts-strip";
 import { SalesOrderWizard } from "@/features/sales/components/sales-order-wizard.jsx";
 
 import { AdvancedRegisterSearch } from "@/components/purchase-ui/advanced-register-search";
@@ -111,6 +112,8 @@ export function SalesBookingGlobalRegisterView({
     || ["sales:post", "sales:*", "*:*"].some(permission => session?.permissions?.includes(permission)));
 
   // Show Table/Register by default; enter Form/Gate mode only when clicking + New or editing an existing order / lot
+  // a scanned draft opened from the red strip goes straight to the filled form (no entry-method gate)
+  const [fromScanDraft, setFromScanDraft] = useState(false);
   const [isFormMode, setIsFormMode] = useState<boolean>(
     () => modeParam === "new" || Boolean(idParam) || Boolean(lotParam)
   );
@@ -741,11 +744,11 @@ export function SalesBookingGlobalRegisterView({
           <EntryMethodSelector
             // Re-mount when an existing order / lot is opened from the register, so editing never shows the
             // "Select Entry Method" gate (the gate reads skipGate only on mount).
-            key={idParam ? `order-${idParam}` : lotParam ? `lot-${lotParam}` : "new"}
+            key={idParam ? `order-${idParam}` : lotParam ? `lot-${lotParam}` : fromScanDraft ? "scan-draft" : "new"}
             targetModule="sales_orders"
             domain="business"
             lang={lang}
-            skipGate={Boolean(idParam) || Boolean(lotParam)}
+            skipGate={Boolean(idParam) || Boolean(lotParam) || fromScanDraft}
             onCancel={exitFormMode}
           >
             <SalesOrderWizard session={session} useSalesBookingTransferReport={!isLocalSalesPage} />
@@ -916,6 +919,8 @@ export function SalesBookingGlobalRegisterView({
             <span>{isLocalSalesPage ? tr("New Local Sale") : tr("New Booking")}</span>
           </button>
       </RegisterHero>
+      {/* Scanned documents waiting to be completed (owner 31-Dec-2026): Open & complete opens the booking form filled from the draft */}
+      {!isLocalSalesPage && <ScannedDraftsStrip targetModule="sales_orders" lang={lang} onOpen={() => { setFromScanDraft(true); setIsFormMode(true); }} />}
           {!isLocalSalesPage && (
             <AdvancedRegisterSearch open={advancedOpen} onClose={() => setAdvancedOpen(false)} onApply={setAdvancedFilters}
               value={advancedFilters} fields={searchFields} lang={lang} />
