@@ -12,6 +12,7 @@
  * the saved bill. A missing value prints "—"; a terms row or header line with no saved value is left out.
  * Labels go through the central dictionary (pbdoc.*) in the active language; html carries lang + dir.
  */
+import { formatReportText } from "@/lib/reports/invoice-templates/booking-reports-block";
 import { t } from "../i18n/ui";
 import type { BookingReportData } from "./booking-report";
 
@@ -142,6 +143,9 @@ table{border-collapse:collapse;width:100%}
 .p2 .narr p{min-height:96px;font-size:12.5px}.p2 .box{margin-bottom:6px}.p2 .g2{gap:8px}.p2 .strip{padding:3px 0;margin-bottom:8px}
 .p2 .sig td{padding:1px 8px}.p2 .stampbox{height:72px}.p2 .decl{padding:5px 14px;font-size:12px}.p2 .hdr{padding-bottom:4px}
 ${lang === "ur" ? ".p2{font-size:11.5px}.p2 .rem p{line-height:1.6}.p2 .kv td,.p2 .sig td{line-height:1.4;padding-top:1px;padding-bottom:1px}.p2 .rem h4{font-size:12px;padding:1px 10px;line-height:1.7}.p2 .rem p{min-height:30px;padding:3px 10px}.p2 .narr p{min-height:60px}.p2 .stampbox{height:64px}.p2 .decl{line-height:1.75;padding:4px 14px}.p2 .strip small{line-height:1.6}.p2 .title{padding:4px 20px}" : ""}
+.rx{padding:6px 14px 8px;font-size:12px;line-height:1.55}.rx h5{margin:0 0 4px;font-size:12.5px;color:#0d2c5a;border-bottom:1px solid #eee3c1;padding-bottom:3px}.rx p{margin:0 0 4px}.rx ol{list-style:none;margin:0;padding:0}.rx li{display:grid;grid-template-columns:22px 1fr;gap:6px;margin:0 0 4px;align-items:start}.rx li .n{width:19px;height:19px;border-radius:50%;background:#c9a227;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:700 10px Arial;margin-top:2px}
+.px .box{margin-bottom:7px}
+.g2.g3{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 @media print{html,body{background:#fff}.page{margin:0}}
 @media screen{html[data-erp-fixed-a4-pages]{overflow-y:auto}}
 ${responsive ? `@media screen and (max-width: 800px){
@@ -158,7 +162,7 @@ ${responsive ? `@media screen and (max-width: 800px){
   .title,.p2 .title{gap:8px;padding:7px 9px}
   .title h1,.p2 .title h1{font-size:19px;white-space:normal;overflow-wrap:anywhere;letter-spacing:0}
   .title .pg{padding-inline-start:8px;font-size:10px}
-  .grid2,.g2{grid-template-columns:minmax(0,1fr);gap:4px}
+  .grid2,.g2,.g2.g3{grid-template-columns:minmax(0,1fr);gap:4px}
   .strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
   .strip div{overflow-wrap:anywhere}
   .terms .row{display:grid;grid-template-columns:26px minmax(0,1fr);gap:3px 8px}
@@ -203,10 +207,33 @@ export function renderBookingContractHtml(
         </div>
       </div>`
     : "";
+  // Long reports (owner 31-Dec-2026: three long reports squeezed into narrow boxes and cut off page 2) move to their own
+  // full-width annex pages after page 2, written as numbered points. Short reports stay inside the steps as before.
+  const shownRemarks = data.remarksDisplay ?? data.remarks;
+  const reportItems = ([
+    ["loading", L("step1", "Step 1 — Loading & Shipping Report")],
+    ["quantity", L("step2", "Step 2 — Goods Summary Report")],
+    ["payment", L("step3", "Step 3 — Payment & Settlement Report")],
+    ["journal", L("step4", "Final Report / Journal Narration")],
+  ] as const).map(([k, title], i) => ({ n: i + 1, title, text: String(shownRemarks[k] ?? "").trim() })).filter((r) => r.text);
+  const reportChars = reportItems.reduce((sum, r) => sum + r.text.length, 0);
+  const annex = reportItems.some((r) => r.text.length > 420) || reportChars > 1000;
+  const pageBudget = isRtl ? 2700 : 4000;
+  const annexPages: typeof reportItems[] = [];
+  if (annex) {
+    let cur: typeof reportItems = [], used = 0;
+    for (const r of reportItems) {
+      const size = r.text.length + 220;
+      if (cur.length && used + size > pageBudget) { annexPages.push(cur); cur = []; used = 0; }
+      cur.push(r); used += size;
+    }
+    if (cur.length) annexPages.push(cur);
+  }
+  const totalPages = 2 + annexPages.length;
   const titleBar = (title: string, page: number) => `
     <div class="title z">
       <h1>${esc(title)}</h1>
-      <div class="pg">${esc(L("original_for_recipient", "Original for Recipient"))}<b>${esc(L("page_of", "Page {n} of {total}").replace("{n}", String(page)).replace("{total}", "2"))}</b></div>
+      <div class="pg">${esc(L("original_for_recipient", "Original for Recipient"))}<b>${esc(L("page_of", "Page {n} of {total}").replace("{n}", String(page)).replace("{total}", String(totalPages)))}</b></div>
     </div>`;
   const boxHead = (icon: string, text: string) => `<div class="bh"><span class="ic">${icon}</span><span class="tx">${esc(text)}</span></div>`;
   const kvRow = (k: string, v: string) => `<tr><td>${esc(k)}</td><td class="c">:</td><td>${v}</td></tr>`;
@@ -320,7 +347,7 @@ export function renderBookingContractHtml(
   const step = (n: number, title: string, rows: [string, string][], remarkLabel: string, remark: string) => `
     <div class="box">${boxHead(String(n), title)}
       <table class="kv">${rows.map(([k, v]) => kvRow(k, v)).join("")}</table>
-      <div class="rem"><h4>${esc(remarkLabel)}</h4><p>${remark ? esc(remark) : DASH}</p></div>
+      ${annex ? "" : `<div class="rem"><h4>${esc(remarkLabel)}</h4><p>${remark ? esc(remark) : DASH}</p></div>`}
     </div>`;
   const remarksLabel = L("report_remarks", "Report / Remarks");
   const m = (n: number | null, c: string, d = 2) => (n === null ? DASH : ltr(`${esc(c)} ${money(n, d)}`));
@@ -336,7 +363,7 @@ export function renderBookingContractHtml(
       <div><small>${esc(L("serial_no", "Serial No."))}</small><span>${ltr(val(data.serialNo))}</span></div>
       <div><small>${esc(L("date", "Date"))}</small><span>${ltr(dmy(data.bookingDate))}</span></div>
     </div>
-    <div class="g2 z">
+    <div class="g2 z${annex ? " g3" : ""}">
       ${step(1, L("step1", "Step 1 — Loading & Shipping Report"), [
         ...by("loading_by", "Loading by", data.loading.by),
         [L("loading_country", "Loading Country"), val(data.loading.fromCountry)],
@@ -372,9 +399,9 @@ export function renderBookingContractHtml(
         [L("settlement_currency", "Settlement Currency"), ltr(val(base))],
         [L("total_payment", "Total Payment"), `<b>${m(data.totals.finalAmount, base)}</b>`],
       ], remarksLabel, (data.remarksDisplay ?? data.remarks).payment)}
-      <div class="box">${boxHead("4", L("step4", "Final Report / Journal Narration"))}
+      ${annex ? "" : `<div class="box">${boxHead("4", L("step4", "Final Report / Journal Narration"))}
         <div class="rem narr"><p>${(data.remarksDisplay ?? data.remarks).journal ? esc((data.remarksDisplay ?? data.remarks).journal) : DASH}</p></div>
-      </div>
+      </div>`}
     </div>
     <div class="box z">${boxHead(ICON.doc, L("declaration", "Declaration & Acceptance"))}
       <div class="decl">${esc(L("declaration_text", "We, the undersigned, hereby confirm that both parties have reviewed and accepted the above contract reports and annexure details in accordance with the terms and conditions of this purchase contract."))}</div>
@@ -392,10 +419,16 @@ export function renderBookingContractHtml(
     </div>
   </section>`;
 
+  const annexHtml = annexPages.map((items, i) => `
+  <section class="page p2 px" data-erp-fixed-a4-page data-page="${3 + i}">${corners}${watermark}
+    ${header}
+    ${titleBar(L("title_annexure", "Contract Report & Annexure"), 3 + i)}
+    ${items.map((r) => `<div class="box z">${boxHead(String(r.n), r.title)}<div class="rx">${formatReportText(r.text)}</div></div>`).join("")}
+  </section>`).join("");
   const title = `${L("title_contract", "Purchase Contract")}${data.bookingNo ? ` — ${data.bookingNo}` : ""}`;
   return `<!doctype html>
-<html lang="${esc(lang)}" dir="${isRtl ? "rtl" : "ltr"}"${options.responsive ? "" : ' data-erp-fixed-a4-pages="2"'}>
+<html lang="${esc(lang)}" dir="${isRtl ? "rtl" : "ltr"}"${options.responsive ? "" : ` data-erp-fixed-a4-pages="${totalPages}"`}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${css(isRtl, lang, options.responsive === true)}</style></head>
-<body>${page1}${page2}</body>
+<body>${page1}${page2}${annexHtml}</body>
 </html>`;
 }
