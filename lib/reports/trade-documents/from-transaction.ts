@@ -249,11 +249,14 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     return t || value;
   };
   const saved = (key: string) => String(pick(form, key) || "").trim();
+  // a Local Sale keeps its four reports in form_data.reports (delivery / payment / goods / bill)
+  const localReports: AnyRec = fd.reports && typeof fd.reports === "object" && !Array.isArray(fd.reports) ? fd.reports : {};
+  const local = (key: string) => String(localReports[key] ?? "").trim();
   const bookingReports = String(pick(form, "showRemarksOnA4") ?? "") === "false" ? null : {
-    loading: inLang("loading_report", saved("loadingReport")),
-    quantity: inLang("quantity_report", saved("quantityReport")),
-    payment: inLang("payment_report", saved("paymentReport")),
-    final: [saved("orderReportRemarks"), inLang("remarks", saved("remarks"))].filter(Boolean).join("\n"),
+    loading: inLang("loading_report", saved("loadingReport") || local("delivery")),
+    quantity: inLang("quantity_report", saved("quantityReport") || local("goods")),
+    payment: inLang("payment_report", saved("paymentReport") || local("payment")),
+    final: (local("bill") ? [inLang("final_report", local("bill"))] : [saved("orderReportRemarks"), inLang("remarks", saved("remarks"))]).filter(Boolean).join("\n"),
   };
 
   const transport = scope === "international" ? {

@@ -153,8 +153,8 @@ export function NewAccountWithEntryMethods({
 
   return (
     <div className="space-y-3" dir={s.dir}>
-      {/* When in Form or Bulk view, render the scope bar with back-to-table navigation */}
-      {view !== "table" && (
+      {/* The scope bar belongs to the bulk import; the form has its own bar and pickers */}
+      {view !== "table" && view !== "form" && (
         <AccountsHeaderScopeBar
           lang={activeLang}
           scopeLevel={scopeLevel}
@@ -245,17 +245,6 @@ export function NewAccountWithEntryMethods({
       {/* ── View 3: Single Entry / Form Wizard ── */}
       {view === "form" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={() => setView("table")}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-indigo-600 transition-colors"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>{s.t("back_to_table", "Back to Accounts Table")}</span>
-            </button>
-          </div>
-
           <EntryMethodSelector
             targetModule="account_master"
             domain="business"
@@ -270,6 +259,8 @@ export function NewAccountWithEntryMethods({
               initialCountryId={countryId || erpScope.lockedCountryId || erpScope.countryIds[0] || undefined}
               initialBranchType={scopeLevel === "main_branch" ? "Main" : "City"}
               initialBranchId={branchId || undefined}
+              onBack={() => setView("table")}
+              onBulkImport={() => setView("bulk")}
             />
           </EntryMethodSelector>
         </div>
