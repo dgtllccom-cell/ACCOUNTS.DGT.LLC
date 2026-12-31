@@ -85,7 +85,7 @@ export function PrintDocuments({ check, load, onClose, reportHidden }: { check: 
         <button type="button" aria-expanded={side} onClick={() => setSide((v) => !v)} className={`${btn} ${side ? "!bg-white !text-[#1b2660]" : ""}`} data-testid="jbc-doc-settings"><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />{s.t("settings", "Settings")}</button>
         <button type="button" onClick={() => send("pdf")} className={btn}><FileDown className="h-3.5 w-3.5" aria-hidden />{s.t("pdf", "PDF")}</button>
         <button type="button" onClick={() => send("whatsapp")} className={btn}><MessageCircle className="h-3.5 w-3.5" aria-hidden />{s.t("whatsapp", "WhatsApp")}</button>
-        <button type="button" onClick={() => { const w = frame.current?.contentWindow; if (w) { w.focus(); w.print(); } }} className={`${btn} !border-green-700 !bg-green-700 hover:!bg-green-800`}><Printer className="h-3.5 w-3.5" aria-hidden />{s.t("print", "Print")}</button>
+        <button type="button" onClick={() => send()} className={`${btn} !border-green-700 !bg-green-700 hover:!bg-green-800`}><Printer className="h-3.5 w-3.5" aria-hidden />{s.t("print", "Print")}</button>
         <button type="button" onClick={onClose} aria-label={s.t("close", "Close")} className={`${btn} w-8 justify-center !px-0`}><X className="h-4 w-4" aria-hidden /></button>
       </div>
       <div className="relative flex min-h-0 flex-1 gap-3">
