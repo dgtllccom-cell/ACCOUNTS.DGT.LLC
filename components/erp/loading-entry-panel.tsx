@@ -15,6 +15,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fetchOptionMasters } from "@/lib/master-data/option-masters-client";
 import { Check, Globe, Plane, Repeat, Ship, Train, Truck, Warehouse, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useOptionMasters } from "@/lib/master-data/option-masters-client";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { fetchWarehouses, type WarehouseRecord } from "@/features/warehouses/warehouse-api";
@@ -187,6 +188,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
   const { onClose, header, booked, loaded, entries, billWeights, goodsOptions, defaults } = props;
   const closeOnSuccess = props.closeOnSuccess ?? true;
   const s = useErpScreen("lent", props.lang);
+  const { options: truckNames } = useOptionMasters("truck_name");
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
   const panelRef = useRef<HTMLElement>(null);
@@ -572,8 +574,9 @@ function PanelBody(props: LoadingEntryPanelProps) {
                     onChange={(e) => setValues((v) => ({ ...v, truckNo: e.target.value, truckId: undefined }))} />
                 </Field>
                 <Field htmlFor={id("truckName")} label={s.t("f_truck_name", "Truck name")}>
-                  <Input id={id("truckName")} data-testid="lent-truck-name" className={fieldCls} placeholder={s.t("ph_truck_name", "e.g. Truck D")}
+                  <Input id={id("truckName")} data-testid="lent-truck-name" list={id("truckNames")} className={fieldCls} placeholder={s.t("ph_truck_name", "e.g. Truck D")}
                     value={values.truckName} onChange={(e) => set("truckName", e.target.value)} />
+                  <datalist id={id("truckNames")}>{truckNames.map((x) => <option key={x.code} value={x.name || x.code} />)}</datalist>
                 </Field>
                 <Field htmlFor={id("driverName")} label={s.t("f_driver_name", "Driver name")}>
                   <Input id={id("driverName")} data-testid="lent-driver-name" className={fieldCls}
@@ -711,7 +714,7 @@ function PanelBody(props: LoadingEntryPanelProps) {
                       placeholder={s.t("ph_truck_no", "e.g. DXB 12345")} value={values.shiftToTruckNo} onChange={(e) => set("shiftToTruckNo", e.target.value)} />
                   </Field>
                   <Field htmlFor={id("shName")} label={s.t("sh_truck_name", "New truck name")}>
-                    <Input id={id("shName")} data-testid="lent-shift-truck-name" className={fieldCls} placeholder={s.t("ph_truck_name", "e.g. Truck D")}
+                    <Input id={id("shName")} data-testid="lent-shift-truck-name" list={id("truckNames")} className={fieldCls} placeholder={s.t("ph_truck_name", "e.g. Truck D")}
                       value={values.shiftToTruckName} onChange={(e) => set("shiftToTruckName", e.target.value)} />
                   </Field>
                   <Field htmlFor={id("shMobile")} label={s.t("sh_mobile", "New driver mobile")} required error={errorOf("shift.toDriverMobile")} errorId="lent-err-shift-toDriverMobile">
