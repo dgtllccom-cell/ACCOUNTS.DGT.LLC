@@ -31,6 +31,11 @@ export type IntakeModule = {
   financial: boolean;
   /** which counter-party the document names for OUR side of the deal */
   party: "supplier" | "customer" | null;
+  /**
+   * Owner 31-Dec-2026: the module books straight between two ERP accounts — Purchase Booking takes the Purchase account
+   * (DR) and the Sales account (CR) directly; no person/company party is picked and every account kind is offered.
+   */
+  accountsOnly?: boolean;
   /** what the existing ERP screen is called, for the "will be saved to" line */
   routeUrl: string;
   routeLabel: string;
@@ -38,7 +43,7 @@ export type IntakeModule = {
 
 const RAW_MODULES: Array<Omit<IntakeModule, "required">> = [
   // ── Trade ───────────────────────────────────────────────────────────────
-  { id: "purchase_booking", domain: "business", target: "purchase_orders", side: "purchase", group: "trade", label: "Purchase Booking", labelKey: "mod_purchase_booking", roles: ["supplier", "purchase"], financial: true, party: "supplier", routeUrl: "/dashboard/purchase/new-purchase-booking-order", routeLabel: "Purchase → New Purchase Booking Order" },
+  { id: "purchase_booking", domain: "business", target: "purchase_orders", side: "purchase", group: "trade", label: "Purchase Booking", labelKey: "mod_purchase_booking", roles: ["purchase", "supplier"], financial: true, party: "supplier", accountsOnly: true, routeUrl: "/dashboard/purchase/new-purchase-booking-order", routeLabel: "Purchase → New Purchase Booking Order" },
   { id: "local_purchase", domain: "business", target: "local_purchases", side: "purchase", group: "trade", label: "Local Purchase", labelKey: "mod_local_purchase", roles: ["supplier", "purchase"], financial: true, party: "supplier", routeUrl: "/dashboard/purchase/local-purchase", routeLabel: "Purchase → Local Purchase" },
   { id: "purchase_loading", domain: "business", target: "purchase_loading_records", side: "purchase", group: "trade", label: "Purchase Loading / Receiving", labelKey: "mod_purchase_loading", roles: ["supplier"], financial: false, party: "supplier", routeUrl: "/dashboard/purchase-loading-records", routeLabel: "Purchase → Loading Records" },
   { id: "sales_booking", domain: "business", target: "sales_orders", side: "sales", group: "trade", label: "Sales Booking", labelKey: "mod_sales_booking", roles: ["customer", "sales"], financial: true, party: "customer", routeUrl: "/dashboard/sales/new-sales-booking-order", routeLabel: "Sales → New Sales Booking Order" },
@@ -63,7 +68,7 @@ const RAW_MODULES: Array<Omit<IntakeModule, "required">> = [
 /** Roles that block saving when empty. The optional ones (purchase / sales posting accounts, bank) are matched or chosen but never forced. */
 const REQUIRED_ROLES: AccountRole[] = ["supplier", "customer", "debit", "credit"];
 
-export const INTAKE_MODULES: IntakeModule[] = RAW_MODULES.map((m) => ({ ...m, required: m.roles.filter((r) => REQUIRED_ROLES.includes(r)) }));
+export const INTAKE_MODULES: IntakeModule[] = RAW_MODULES.map((m) => ({ ...m, required: m.accountsOnly ? [...m.roles] : m.roles.filter((r) => REQUIRED_ROLES.includes(r)) }));
 
 export const INTAKE_MODULE_GROUPS: Array<{ id: IntakeModule["group"]; label: string; labelKey: string }> = [
   { id: "trade", label: "Purchase & Sales", labelKey: "grp_trade" },
