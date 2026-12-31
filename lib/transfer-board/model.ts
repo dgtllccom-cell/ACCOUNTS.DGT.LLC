@@ -36,6 +36,13 @@ export type BoardRow = {
   mainBranchName?: string;
   userCode?: string;
   final?: { currency: string; total: number; rate: number } | null;
+  /** How many goods lines the bill has; the row shows the first one. */
+  goodsLines?: number;
+  /** Sales: lot of the first line, the original sales amount, rate, payment type and the route (display only). */
+  lot?: string;
+  original?: { currency: string; total: number; rate: number; op: string } | null;
+  payType?: string;
+  route?: { fromCountry: string; fromPort: string; fromDate: string; toCountry: string; toPort: string; toDate: string } | null;
   unit: string;
   qty: number;
   grossKg: number;
