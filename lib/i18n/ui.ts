@@ -12009,6 +12009,9 @@ export type UiKey =
   | "rv.bill_total"
   | "rv.condition"
   | "rv.price"
+  | "rv.divide"
+  | "rv.unit_price"
+  | "rv.due"
   | "rv.no_goods"
   | "rv.payment_report"
   | "rv.method"
@@ -19374,6 +19377,7 @@ export type UiKey =
   | "pbk.goods_name"
   | "pbk.goods_table"
   | "pbk.item_added"
+  | "pbk.item_already_listed"
   | "pbk.loading_country"
   | "pbk.loading_date"
   | "pbk.loading_details"
@@ -39357,6 +39361,7 @@ const en: Dict = {
   "pbk.goods_name": "Goods Name",
   "pbk.goods_table": "Goods Table",
   "pbk.item_added": "Item added to the list.",
+  "pbk.item_already_listed": "This item is already in the list with the same quantity and price. Add it again?",
   "pbk.loading_country": "Loading Country",
   "pbk.loading_date": "Loading Date",
   "pbk.loading_details": "Loading Details",
@@ -47068,6 +47073,9 @@ const en: Dict = {
   "rv.bill_total": "Bill total",
   "rv.condition": "Condition",
   "rv.price": "Price",
+  "rv.divide": "Divide",
+  "rv.unit_price": "Unit price",
+  "rv.due": "Due",
   "rv.no_goods": "No goods are saved on this bill",
   "rv.payment_report": "Payment report",
   "rv.method": "Payment method",
@@ -76218,6 +76226,7 @@ const ur: Dict = {
   "pbk.goods_name": "مال کا نام",
   "pbk.goods_table": "مال کا جدول",
   "pbk.item_added": "آئٹم فہرست میں شامل ہو گیا۔",
+  "pbk.item_already_listed": "یہ آئٹم اسی مقدار اور قیمت کے ساتھ پہلے سے فہرست میں ہے۔ کیا دوبارہ شامل کریں؟",
   "pbk.loading_country": "لوڈنگ کا ملک",
   "pbk.loading_date": "لوڈنگ کی تاریخ",
   "pbk.loading_details": "لوڈنگ کی تفصیلات",
@@ -83895,6 +83904,9 @@ const ur: Dict = {
   "rv.bill_total": "بل کا کل",
   "rv.condition": "شرط",
   "rv.price": "ریٹ",
+  "rv.divide": "تقسیم",
+  "rv.unit_price": "فی یونٹ ریٹ",
+  "rv.due": "ادائیگی کی تاریخ",
   "rv.no_goods": "اس بل میں مال محفوظ نہیں",
   "rv.payment_report": "پیمنٹ رپورٹ",
   "rv.method": "پیمنٹ کا طریقہ",
@@ -113114,6 +113126,7 @@ const ar: Dict = {
   "pbk.goods_name": "اسم البضاعة",
   "pbk.goods_table": "جدول البضائع",
   "pbk.item_added": "تمت إضافة الصنف إلى القائمة.",
+  "pbk.item_already_listed": "هذا الصنف موجود في القائمة بنفس الكمية والسعر. هل تريد إضافته مرة أخرى؟",
   "pbk.loading_country": "بلد التحميل",
   "pbk.loading_date": "تاريخ التحميل",
   "pbk.loading_details": "تفاصيل التحميل",
@@ -120842,6 +120855,9 @@ const ar: Dict = {
   "rv.bill_total": "إجمالي الفاتورة",
   "rv.condition": "الشرط",
   "rv.price": "السعر",
+  "rv.divide": "القسمة",
+  "rv.unit_price": "سعر الوحدة",
+  "rv.due": "تاريخ الاستحقاق",
   "rv.no_goods": "لا بضاعة محفوظة في هذه الفاتورة",
   "rv.payment_report": "تقرير الدفعات",
   "rv.method": "طريقة الدفع",
@@ -150060,6 +150076,7 @@ const fa: Dict = {
   "pbk.goods_name": "نام کالا",
   "pbk.goods_table": "جدول کالا",
   "pbk.item_added": "قلم به فهرست اضافه شد.",
+  "pbk.item_already_listed": "این قلم با همین مقدار و قیمت در فهرست هست. دوباره اضافه شود؟",
   "pbk.loading_country": "کشور بارگیری",
   "pbk.loading_date": "تاریخ بارگیری",
   "pbk.loading_details": "جزئیات بارگیری",
@@ -157788,6 +157805,9 @@ const fa: Dict = {
   "rv.bill_total": "جمع بل",
   "rv.condition": "شرط",
   "rv.price": "نرخ",
+  "rv.divide": "تقسیم",
+  "rv.unit_price": "قیمت واحد",
+  "rv.due": "تاریخ سررسید",
   "rv.no_goods": "کالایی در این بل ذخیره نشده",
   "rv.payment_report": "گزارش پرداخت",
   "rv.method": "روش پرداخت",
@@ -187002,6 +187022,7 @@ const ps: Dict = {
   "pbk.goods_name": "د توکو نوم",
   "pbk.goods_table": "د توکو جدول",
   "pbk.item_added": "توکی لیست ته ورزیات شو.",
+  "pbk.item_already_listed": "دا توکی په همدې مقدار او بیه دمخه په لیست کې دي. بیا یې ورزیات کړم؟",
   "pbk.loading_country": "د بارولو هېواد",
   "pbk.loading_date": "د بارولو نېټه",
   "pbk.loading_details": "د بارولو جزئیات",
@@ -194739,6 +194760,9 @@ const ps: Dict = {
   "rv.bill_total": "د بل ټول",
   "rv.condition": "شرط",
   "rv.price": "نرخ",
+  "rv.divide": "وېش",
+  "rv.unit_price": "د واحد نرخ",
+  "rv.due": "د ورکړې نېټه",
   "rv.no_goods": "په دې بل کې مال نه دی خوندي شوی",
   "rv.payment_report": "د ورکړې راپور",
   "rv.method": "د ورکړې طریقه",
