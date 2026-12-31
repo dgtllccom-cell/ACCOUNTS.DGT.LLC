@@ -16,6 +16,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import type { TradeDocumentInput, TradeParty, TradeLineItem } from "@/lib/reports/trade-documents/types";
 import { docTitleKeyFor } from "@/lib/reports/trade-documents/build-trade-document";
 import type { InvoiceTemplateFlags } from "./types";
+import { fxConvert, fxRateText } from "@/lib/reports/trade-documents/line-money";
 import { qrCodeSvgMarkup } from "@/lib/qr/qr-core";
 import { isShippingDocType } from "@/lib/reports/trade-documents/loading-documents";
 
@@ -244,8 +245,9 @@ export function prepareInvoiceData(input: TradeDocumentInput, flags: InvoiceTemp
 
   const fxLine: Row[] = (isReal(input.exchangeRate) && Number(input.exchangeRate) !== 1 && isReal(input.functionalCurrency) && input.functionalCurrency !== input.currency)
     ? [
-        { label: tt("tdoc.exchange_rate", "Exchange Rate (frozen)"), value: `1 ${input.currency} = ${num(input.exchangeRate)} ${input.functionalCurrency}` },
-        { label: tt("tdoc.functional_total", "Total in Functional Currency"), value: `${money(grand * Number(input.exchangeRate))} ${input.functionalCurrency}` },
+        // a dividing rate (PKR bill on AED books: 1 AED = 79 PKR) is written and applied as it is saved, never multiplied
+        { label: tt("tdoc.exchange_rate", "Exchange Rate (frozen)"), value: fxRateText(input) },
+        { label: tt("tdoc.final_currency_total", "Total in final currency"), value: `${money(fxConvert(grand, input))} ${input.functionalCurrency}` },
       ]
     : [];
 
@@ -355,3 +357,4 @@ ${autoPrint ? `<script>window.addEventListener('load',function(){setTimeout(func
 </body>
 </html>`;
 }
+

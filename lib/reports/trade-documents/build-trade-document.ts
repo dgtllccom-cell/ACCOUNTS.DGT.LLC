@@ -17,6 +17,7 @@ import { t } from "@/lib/i18n/ui";
 import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { brandLinesFor } from "@/lib/reports/resolve-document-branding";
+import { fxConvert, fxRateText } from "./line-money";
 import type { TradeDocumentInput, TradeParty, TradeLineItem } from "./types";
 import { isShippingDocType } from "./loading-documents";
 
@@ -259,8 +260,8 @@ export function buildTradeDocumentHtml(input: TradeDocumentInput): string {
   let financialHtml = "";
   if (!isPacking) {
     const fxLine = (isReal(input.exchangeRate) && Number(input.exchangeRate) !== 1 && isReal(input.functionalCurrency) && input.functionalCurrency !== input.currency)
-      ? `<tr><td>${tt("tdoc.exchange_rate", "Exchange Rate (frozen)")}</td><td>1 ${esc(input.currency)} = ${num(input.exchangeRate)} ${esc(input.functionalCurrency)}</td></tr>
-         <tr><td>${tt("tdoc.functional_total", "Total in Functional Currency")}</td><td>${money(grand * Number(input.exchangeRate))} ${esc(input.functionalCurrency)}</td></tr>`
+      ? `<tr><td>${tt("tdoc.exchange_rate", "Exchange Rate (frozen)")}</td><td>${esc(fxRateText(input))}</td></tr>
+         <tr><td>${tt("tdoc.final_currency_total", "Total in final currency")}</td><td>${money(fxConvert(grand, input))} ${esc(input.functionalCurrency)}</td></tr>`
       : "";
     financialHtml = `<div class="section">
       <div class="section-h">${esc(tt("tdoc.sec_financial", "Financial Summary"))}</div>
