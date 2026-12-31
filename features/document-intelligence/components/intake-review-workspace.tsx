@@ -9,6 +9,7 @@
  * nothing here ever posts, pays or creates a bank / account / ledger.
  */
 
+import { matchGoodsMaster } from "@/lib/document-intelligence/goods-master-match";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -89,7 +90,7 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
   const [notice, setNotice] = useState<string | null>(null);
   const [acctSearch, setAcctSearch] = useState<Partial<Record<AccountRole, string>>>({});
   // Owner 31-Dec-2026: goods are chosen from the Goods master by hand (search, then pick) — the scan does not pick them.
-  const [goodsMaster, setGoodsMaster] = useState<Array<{ id: string; name: string; hs: string }> | null>(null);
+  const [goodsMaster, setGoodsMaster] = useState<Array<{ id: string; name: string; hs: string; brands: string[]; sizes: string[] }> | null>(null);
   const [goodsSearch, setGoodsSearch] = useState<Record<number, string>>({});
   const loadGoodsMaster = useCallback(async () => {
     if (goodsMaster) return;
@@ -97,9 +98,10 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
       const r = await fetch(`/api/erp/goods?limit=500&lang=${encodeURIComponent(s.lang)}`, { credentials: "same-origin" });
       const j = await r.json().catch(() => null);
       const rows = (j?.data?.goods ?? j?.goods ?? []) as Array<Record<string, unknown>>;
-      setGoodsMaster(rows.filter((g) => g.is_active !== false).map((g) => ({ id: String(g.id), name: String(g.goods_name ?? ""), hs: String(g.chs_code ?? "") })));
+      setGoodsMaster(rows.filter((g) => g.is_active !== false).map((g) => ({ id: String(g.id), name: String(g.goods_name ?? ""), hs: String(g.chs_code ?? ""), brands: Array.isArray(g.master_brands) ? (g.master_brands as string[]) : [], sizes: Array.isArray(g.master_sizes) ? (g.master_sizes as string[]) : [] })));
     } catch { setGoodsMaster([]); }
   }, [goodsMaster, s.lang]);
+  useEffect(() => { if (tab === "items" && goodsMaster === null) void loadGoodsMaster(); }, [tab, goodsMaster, loadGoodsMaster]);
   const [showAllAccounts, setShowAllAccounts] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [page, setPage] = useState<number>(1);
@@ -652,6 +654,13 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
                       <span className="text-[11px] font-black text-slate-500">#{i + 1}{it.sourcePage ? ` · ${T("page", "page")} ${it.sourcePage}` : ""}</span>
                       <button type="button" onClick={() => set((p) => ({ ...p, items: p.items.filter((_, x) => x !== i) }))} className="text-rose-500 hover:text-rose-700" aria-label={T("remove", "Remove")}><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
+                    {(() => {
+                      if (goodsMaster === null) return null;
+                      const m = it.description ? matchGoodsMaster(it.description, goodsMaster.map((g) => ({ id: g.id, name: g.name, hs: g.hs, brands: g.brands, sizes: g.sizes }))) : null;
+                      return m ? <p className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" data-testid={`item-${i}-master-match`}>
+                        {T("goods_master_found", "Goods master match — the entry form uses it:")} <b dir="auto">{m.name}</b>{m.brand ? <> · {T("brand", "Brand")}: <b dir="auto">{m.brand}</b></> : null}{m.size ? <> · {T("size", "Size")}: <b dir="auto">{m.size}</b></> : null}{m.hs ? <> · HS <b dir="ltr">{m.hs}</b></> : null}
+                      </p> : null;
+                    })()}
                     <div className="mb-2 rounded-lg border border-blue-200 bg-blue-50/60 p-2 dark:border-blue-900 dark:bg-blue-950/30" data-testid={`item-${i}-master`}>
                       <p className="mb-1 text-[11px] font-bold text-blue-800 dark:text-blue-200">{T("goods_master_pick", "Choose the goods from the Goods master")}</p>
                       <input type="search" value={goodsSearch[i] ?? ""} onFocus={() => void loadGoodsMaster()}
