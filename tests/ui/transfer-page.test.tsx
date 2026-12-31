@@ -55,3 +55,13 @@ it("every part of the papers can be switched off, and no goods table has a Total
   expect(renderDocument(c, "contract", say, { ...freshConfig("contract"), on: { [columnKey(false, "hs")]: false } }, {})).not.toContain("0802");
   for (const t of TEMPLATES) expect(renderDocument(c, "contract", say, { ...freshConfig("contract"), tpl: t.id }, {})).toContain(`t-${t.id} `);
 });
+it("the proforma of a bill is the owner's form, with a switch for each part; a chosen template draws it in that template", async () => {
+  now = bill(true); show();
+  fireEvent.click((await screen.findByTestId("transfer-sheet")).querySelector('[data-rc="CR"]')!);
+  fireEvent.change(await screen.findByTestId("jbc-doc-type"), { target: { value: "proforma" } });
+  for (const k of ["f_party", "f_refs", "f_route", "f_words", "f_bank", "f_taxbox", "f_terms", "f_sign", "f_hs", "f_total"]) expect(await screen.findByTestId(`jbc-sw-${k}`), k).toBeTruthy();
+  const c = bill(true), say = sayIn("en"), own = renderDocument(c, "proforma", say, freshConfig("proforma"), {});
+  expect(own).toContain("Proforma No."); expect(own).toContain("Supplier &lt;b&gt;"); expect(own).toContain("USD 1,000.00");
+  expect(renderDocument(c, "proforma", say, { ...freshConfig("proforma"), on: { f_hs: false } }, {})).not.toContain("0802");
+  expect(renderDocument(c, "proforma", say, { ...freshConfig("proforma"), tpl: TEMPLATES[0].id }, {})).toContain(`t-${TEMPLATES[0].id} `);
+});

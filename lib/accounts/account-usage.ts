@@ -24,7 +24,8 @@ export async function accountUsage(accountId: string): Promise<AccountUsage[]> {
     select coalesce(e.source_module, '') as module, coalesce(e.source_transaction_type, '') as type, count(distinct e.id)::int as n,
            bool_or(coalesce(l.debit, 0) > 0) as dr, bool_or(coalesce(l.credit, 0) > 0) as cr, max(e.entry_date)::text as last
     from public.roznamcha_lines l join public.roznamcha_entries e on e.id = l.roznamcha_entry_id
-    where l.enterprise_account_id = ${accountId}::uuid and e.deleted_at is null and e.posted_at is not null
+    left join public.ledgers g on g.id = l.ledger_id
+    where coalesce(l.enterprise_account_id, g.enterprise_account_id) = ${accountId}::uuid and e.deleted_at is null and e.posted_at is not null
     group by 1, 2`);
   return foldUsage([...(rows ?? [])]);
 }
