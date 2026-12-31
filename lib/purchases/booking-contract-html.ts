@@ -294,7 +294,15 @@ export function renderBookingContractHtml(
   if (shipTerms.length) termsRows.push([L("shipment_terms", "Shipment Terms"), shipTerms.map((x) => `<bdi>${esc(x)}</bdi>`).join(" — ")]);
   const first = data.lines[0];
   const packing = first ? [first.unit, first.packWeight ? `${qty(first.packWeight)} ${L("kg_each", "kg each")}` : ""].filter(Boolean).join(" · ") : "";
-  const quality = [data.qualityReport, packing].filter(Boolean);
+  // page 1 is a fixed A4 sheet: a long quality text is cut to its first sentence(s) here; the goods report carries it in full
+  const shortQuality = (() => {
+    const q = String(data.qualityReport ?? "").replace(/\s+/g, " ").trim();
+    if (q.length <= 170) return q;
+    const cut = q.slice(0, 170);
+    const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("; "), cut.lastIndexOf("۔ "));
+    return `${(stop > 60 ? cut.slice(0, stop + 1) : cut.replace(/\s+\S*$/, "")).trim()} …`;
+  })();
+  const quality = [shortQuality, packing].filter(Boolean);
   if (quality.length) termsRows.push([L("quality_packing", "Quality & Packing"), quality.map((x) => `<bdi>${esc(x)}</bdi>`).join(" — ")]);
 
   const page1 = `
