@@ -1,3 +1,4 @@
+import { withReportsAnnex } from "./booking-reports-block";
 /**
  * Server-safe invoice HTML renderer. Used by the in-app print opener AND by the
  * public invoice page (/public/invoice/[token]) so both show the same document.
@@ -48,9 +49,9 @@ export function renderInvoiceHtml(
   // a bilty is always printed on the owner's bilty, whatever invoice layout is chosen
   const bilty = renderBiltyDocument(input);
   if (bilty) return withPaperFonts(bilty);
-  if (templateId === OFFICE_TEMPLATE_ID) return withGroupSeal(withCustomerMessage(renderOfficeInvoice(input, flags), input));
+  if (templateId === OFFICE_TEMPLATE_ID) return withReportsAnnex(withGroupSeal(withCustomerMessage(renderOfficeInvoice(input, flags), input)), input);
   // DGT layout of a contract: the two-sheet Purchase / Sales Contract (owner 25-Dec-2026)
-  if (templateId === "tax_invoice" && input.docType === "contract") return withGroupSeal(renderDgtContract(input, flags));
+  if (templateId === "tax_invoice" && input.docType === "contract") return withReportsAnnex(withGroupSeal(renderDgtContract(input, flags)), input);
   const tpl = getInvoiceTemplate(templateId);
   // The Damaan layout is the one design for every purchase and sales invoice (local sales included). The older
   // UAE tax builder is used only when another template is chosen explicitly.
@@ -58,7 +59,7 @@ export function renderInvoiceHtml(
     input.layout === "uae_tax" && templateId !== "tax_invoice" && (input.docType === "sales_invoice" || input.docType === "tax_invoice")
       ? buildUaeTaxInvoiceHtml(input)
       : tpl.render(input, flags);
-  return withGroupWatermark(withCustomerMessage(stretchGoodsTable(themeInvoiceHtml(html, colorId), input.orientation === "landscape"), input));
+  return withReportsAnnex(withGroupWatermark(withCustomerMessage(stretchGoodsTable(themeInvoiceHtml(html, colorId), input.orientation === "landscape"), input)), input);
 }
 
 /**

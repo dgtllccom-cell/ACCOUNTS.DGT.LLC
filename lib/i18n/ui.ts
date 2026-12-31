@@ -12028,6 +12028,8 @@ export type UiKey =
   | "rv.no_payment"
   | "rv.written_drcr"
   | "rv.will_write"
+  | "rv.side_dr_cr"
+  | "rv.side_dr_cr_done"
   | "rv.side"
   | "rv.entry_no"
   | "rv.account"
@@ -17413,6 +17415,17 @@ export type UiKey =
   | "idv.acc_customer"
   | "idv.layout"
   | "idv.layout_office"
+  | "brx.title"
+  | "brx.loading"
+  | "brx.goods"
+  | "brx.payment"
+  | "brx.final"
+  | "brx.layout"
+  | "brx.layout_stacked"
+  | "brx.layout_columns"
+  | "brx.layout_grid"
+  | "brx.layout_timeline"
+  | "brx.layout_none"
   | "idv.doc_language"
   | "dgti.sales_tax_invoice"
   | "dgti.tax_invoice"
@@ -32573,6 +32586,17 @@ const en: Dict = {
   "idv.acc_customer": "Customer Account (Dr)",
   "idv.layout": "Paper layout",
   "idv.layout_office": "Office layout",
+  "brx.title": "Booking reports",
+  "brx.loading": "Loading report",
+  "brx.goods": "Goods report",
+  "brx.payment": "Payment report",
+  "brx.final": "Final contract report",
+  "brx.layout": "Report layout",
+  "brx.layout_stacked": "One under the other (portrait)",
+  "brx.layout_columns": "Three columns (landscape)",
+  "brx.layout_grid": "2 × 2 grid",
+  "brx.layout_timeline": "Timeline",
+  "brx.layout_none": "Don't print reports",
   "idv.doc_language": "Document language",
   "dgti.sales_tax_invoice": "Sales Tax Invoice",
   "dgti.tax_invoice": "Tax Invoice",
@@ -47063,6 +47087,8 @@ const en: Dict = {
   "rv.no_payment": "No payment on this bill yet",
   "rv.written_drcr": "Transferred: DR and CR",
   "rv.will_write": "What will be written: DR and CR",
+  "rv.side_dr_cr": "Transfer writes:",
+  "rv.side_dr_cr_done": "Written:",
   "rv.side": "Side",
   "rv.entry_no": "Entry no.",
   "rv.account": "Account",
@@ -62967,6 +62993,17 @@ const ur: Dict = {
   "idv.acc_customer": "کسٹمر اکاؤنٹ (Dr)",
   "idv.layout": "کاغذ کی شکل",
   "idv.layout_office": "آفس شکل",
+  "brx.title": "بکنگ رپورٹیں",
+  "brx.loading": "لوڈنگ رپورٹ",
+  "brx.goods": "سامان کی رپورٹ",
+  "brx.payment": "ادائیگی کی رپورٹ",
+  "brx.final": "حتمی معاہدہ رپورٹ",
+  "brx.layout": "رپورٹ کا ڈیزائن",
+  "brx.layout_stacked": "ایک کے نیچے ایک (لمبائی میں)",
+  "brx.layout_columns": "تین کالم (چوڑائی میں)",
+  "brx.layout_grid": "2 × 2 خانے",
+  "brx.layout_timeline": "ٹائم لائن (مرحلہ وار)",
+  "brx.layout_none": "رپورٹیں پرنٹ نہ کریں",
   "idv.doc_language": "زبانِ دستاویز",
   "dgti.sales_tax_invoice": "سیلز ٹیکس انوائس",
   "dgti.tax_invoice": "ٹیکس انوائس",
@@ -83877,6 +83914,8 @@ const ur: Dict = {
   "rv.no_payment": "اس بل پر ابھی کوئی پیمنٹ نہیں",
   "rv.written_drcr": "ٹرانسفر ہو گیا: DR اور CR",
   "rv.will_write": "کیا لکھا جائے گا: DR اور CR",
+  "rv.side_dr_cr": "ٹرانسفر یہ لکھے گا:",
+  "rv.side_dr_cr_done": "لکھا گیا:",
   "rv.side": "سائیڈ",
   "rv.entry_no": "اندراج نمبر",
   "rv.account": "اکاؤنٹ",
@@ -99849,6 +99888,17 @@ const ar: Dict = {
   "idv.acc_customer": "حساب العميل (مدين)",
   "idv.layout": "تخطيط الورقة",
   "idv.layout_office": "تخطيط المكتب",
+  "brx.title": "تقارير الحجز",
+  "brx.loading": "تقرير التحميل",
+  "brx.goods": "تقرير البضاعة",
+  "brx.payment": "تقرير الدفع",
+  "brx.final": "تقرير العقد النهائي",
+  "brx.layout": "تصميم التقرير",
+  "brx.layout_stacked": "واحد تحت الآخر (طولي)",
+  "brx.layout_columns": "ثلاثة أعمدة (عرضي)",
+  "brx.layout_grid": "شبكة 2 × 2",
+  "brx.layout_timeline": "خط زمني",
+  "brx.layout_none": "لا تطبع التقارير",
   "idv.doc_language": "لغة المستند",
   "dgti.sales_tax_invoice": "فاتورة ضريبة المبيعات",
   "dgti.tax_invoice": "فاتورة ضريبية",
@@ -120811,6 +120861,8 @@ const ar: Dict = {
   "rv.no_payment": "لا دفعات على هذه الفاتورة بعد",
   "rv.written_drcr": "تم التحويل: DR و CR",
   "rv.will_write": "ما سيُكتب: DR و CR",
+  "rv.side_dr_cr": "سيكتب التحويل:",
+  "rv.side_dr_cr_done": "كُتب:",
   "rv.side": "الجانب",
   "rv.entry_no": "رقم القيد",
   "rv.account": "الحساب",
@@ -136783,6 +136835,17 @@ const fa: Dict = {
   "idv.acc_customer": "حساب مشتری (بدهکار)",
   "idv.layout": "شکل کاغذ",
   "idv.layout_office": "شکل دفتری",
+  "brx.title": "گزارش‌های رزرو",
+  "brx.loading": "گزارش بارگیری",
+  "brx.goods": "گزارش کالا",
+  "brx.payment": "گزارش پرداخت",
+  "brx.final": "گزارش نهایی قرارداد",
+  "brx.layout": "طرح گزارش",
+  "brx.layout_stacked": "یکی زیر دیگری (عمودی)",
+  "brx.layout_columns": "سه ستون (افقی)",
+  "brx.layout_grid": "شبکه 2 × 2",
+  "brx.layout_timeline": "خط زمانی",
+  "brx.layout_none": "گزارش‌ها چاپ نشوند",
   "idv.doc_language": "زبان سند",
   "dgti.sales_tax_invoice": "فاکتور مالیات فروش",
   "dgti.tax_invoice": "فاکتور مالیاتی",
@@ -157744,6 +157807,8 @@ const fa: Dict = {
   "rv.no_payment": "هنوز پرداختی برای این بل نیست",
   "rv.written_drcr": "منتقل شد: DR و CR",
   "rv.will_write": "چه نوشته می‌شود: DR و CR",
+  "rv.side_dr_cr": "انتقال این را ثبت می‌کند:",
+  "rv.side_dr_cr_done": "ثبت شد:",
   "rv.side": "طرف",
   "rv.entry_no": "شماره ثبت",
   "rv.account": "حساب",
@@ -173716,6 +173781,17 @@ const ps: Dict = {
   "idv.acc_customer": "د پیرودونکي حساب (Dr)",
   "idv.layout": "د کاغذ بڼه",
   "idv.layout_office": "د دفتر بڼه",
+  "brx.title": "د بکینګ راپورونه",
+  "brx.loading": "د بارولو راپور",
+  "brx.goods": "د توکو راپور",
+  "brx.payment": "د تادیې راپور",
+  "brx.final": "د تړون وروستی راپور",
+  "brx.layout": "د راپور بڼه",
+  "brx.layout_stacked": "یو د بل لاندې (اوږد)",
+  "brx.layout_columns": "درې ستنې (پلن)",
+  "brx.layout_grid": "2 × 2 خانې",
+  "brx.layout_timeline": "مهال وېش",
+  "brx.layout_none": "راپورونه مه چاپوه",
   "idv.doc_language": "د سند ژبه",
   "dgti.sales_tax_invoice": "د پلور د مالیې انوایس",
   "dgti.tax_invoice": "د مالیې انوایس",
@@ -194682,6 +194758,8 @@ const ps: Dict = {
   "rv.no_payment": "پر دې بل لا ورکړه نشته",
   "rv.written_drcr": "ولېږدول شو: DR او CR",
   "rv.will_write": "څه به ولیکل شي: DR او CR",
+  "rv.side_dr_cr": "لېږد به دا ولیکي:",
+  "rv.side_dr_cr_done": "ولیکل شو:",
   "rv.side": "اړخ",
   "rv.entry_no": "د ثبت شمېره",
   "rv.account": "حساب",
