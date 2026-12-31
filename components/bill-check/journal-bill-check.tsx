@@ -24,7 +24,7 @@ import { CellView, CheckTable, RowMenu, TableSettings, useCheckTable } from "./c
 const storageOf = (c: BillCheck, id: string) => `${c.sales ? "wr" : "bill"}:${c.row.kind}:${id}`;
 
 /** Columns the user took out of a table on the screen stay out of the Bill report. */
-const hiddenOf = (c: BillCheck) => (id: string, col: { key: string; off?: boolean }) => {
+export const hiddenOf = (c: BillCheck) => (id: string, col: { key: string; off?: boolean }) => {
   try { const on = JSON.parse(window.localStorage.getItem(`erp_jbc:${storageOf(c, id)}`) || "{}")?.on?.[col.key]; return typeof on === "boolean" ? !on : Boolean(col.off); } catch { return Boolean(col.off); }
 };
 

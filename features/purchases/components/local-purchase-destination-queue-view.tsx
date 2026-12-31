@@ -45,6 +45,7 @@ import {
 import { destinationReference, parseDestination, shiftTargetOf } from "@/lib/loading/entry-model";
 import { localLoadingLines, localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import { LocalLoadingWindow, saveLocalLoading } from "@/components/erp/local-loading-window";
+import { LoadingPapers, type LoadingPapersRequest } from "@/components/bill-check/loading-papers";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, localPurchaseEntryOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { laneReportHref, sendLoadedToJournal } from "@/lib/purchases/lane-client";
@@ -260,6 +261,9 @@ export function LocalPurchaseDestinationQueueView({
 
   const [purchases, setPurchases] = useState<LocalPurchaseDestinationRecord[]>([]);
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
+  // Print opens the paper window; paperDoc is the document request behind it (other documents, or when the bill cannot be read)
+  const [papers, setPapers] = useState<LoadingPapersRequest | null>(null);
+  const [paperDoc, setPaperDoc] = useState<LoadingDocRequest | null>(null);
   const [journalBusy, setJournalBusy] = useState<string | null>(null);
   const [journalError, setJournalError] = useState("");
   // After loading: send the bill to the P/S General Transfer Journal, then route it onward from there.
@@ -1308,7 +1312,8 @@ export function LocalPurchaseDestinationQueueView({
                                         onClick={() => {
                                           setOpenRowMenuId(null);
                                           const billRow = row as any;
-                                          setDocReq({
+                                          setPapers({ kind: "local_purchase", billId: String(row.id) });
+                                          setPaperDoc({
                                             source: "local_purchase", docType: "commercial_invoice", record: billRow, billNo: String(billRow.journal_serial_no || billRow.manual_bill_no || ""),
                                             loading: stats.entries.length ? combineLoadingOverrides(stats.entries.map((e: any, i: number) => localPurchaseEntryOverride(e, i))) : null,
                                           });
@@ -1409,7 +1414,7 @@ export function LocalPurchaseDestinationQueueView({
                                                               <button type="button" data-testid="lp-entry-view" className={item} onClick={() => { setOpenEntryMenu(null); setViewingEntry({ row: anyRow, entry, index: eIdx }); }}>
                                                                 <Eye className="h-3.5 w-3.5 text-sky-600" /> {tt("lent.menu_view", "View entry")}
                                                               </button>
-                                                              <button type="button" data-testid="lp-entry-print" className={item} onClick={() => entryDoc("loading_slip")}>
+                                                              <button type="button" data-testid="lp-entry-print" className={item} onClick={() => { setOpenEntryMenu(null); setPaperDoc({ source: "local_purchase", docType: "loading_slip" as never, record: anyRow, billNo, loading: localPurchaseEntryOverride(entry, eIdx) }); setPapers({ kind: "local_purchase", billId: String(row.id), ids: entry.id ? [String(entry.id)] : [], index: eIdx }); }}>
                                                                 <Printer className="h-3.5 w-3.5 text-slate-500" /> {tt("lent.menu_print", "Print loading slip")}
                                                               </button>
                                                               <button type="button" data-testid="lp-entry-driver" className={item} onClick={() => entryDoc("truck_receipt")}>
@@ -2205,6 +2210,8 @@ export function LocalPurchaseDestinationQueueView({
         </A4DocumentViewer>
       )}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
+      {papers && paperDoc ? <LoadingPapers request={papers} onClose={() => setPapers(null)} fallback={<LoadingDocumentsDialog request={paperDoc} onClose={() => setPapers(null)} />}
+        more={paperDoc.loading ? <LoadingDocumentsMenuItems onPick={(docType) => { setPapers(null); setDocReq({ ...paperDoc, docType }); }} /> : undefined} /> : null}
 
       {viewingEntry && (() => {
         const { row: vr, entry: ve, index } = viewingEntry;

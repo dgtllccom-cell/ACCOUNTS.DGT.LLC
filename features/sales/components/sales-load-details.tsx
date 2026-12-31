@@ -24,14 +24,15 @@ import {
   type LoadContainerDraft, type LoadIssue, type LoadStep1, type SalesTransportMode,
 } from "@/lib/sales/load-details-model";
 import { openBillOfLoading } from "@/lib/reports/open-bill-of-loading";
-import { LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
-import { LOADING_DOCUMENTS, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
+import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { combineLoadingOverrides, LOADING_DOCUMENTS, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
 import { PS_JOURNAL_HANDOFF, PS_TRANSFER_DESTINATIONS, RESPONSIBILITIES, isModuleDestination, transferProblems, type TransferRequest, type TransferType } from "@/lib/purchases/lane-rules";
 import type { LoadingFinance } from "@/lib/sales/loading-finance";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { scopeLevel } from "@/components/layout/top-bar-tools";
 import { LsTopBar, lsBtn } from "@/features/purchases/components/loading-statement-chrome";
 import { PdAccountsCard, PdBillReport, PdBranchCard, PdCards, PdHistory, PdRoleChip, PdSummaryCard, type PdBillLine, type PdEntry, type PdGoods } from "@/features/purchases/components/purchase-loading-bill-detail";
+import { LoadingPapers, type LoadingPapersRequest } from "@/components/bill-check/loading-papers";
 import { LoadingAdvicePrintViewer, type LoadingPrintRequest } from "@/features/purchases/components/loading-advice-print-viewer";
 import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
 import { saleDetailMoney, saleEntryKey, saleShareAmounts } from "@/lib/sales/loading-bill-detail";
@@ -235,6 +236,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   const branchUser = !erpScope.loading && !erpScope.error && erpScope.mode !== "unknown" && scopeLevel(erpScope) === "branch";
   const saleMoney = useMemo(() => saleDetailMoney(fin, contract), [fin, contract]);
   const [pdPrint, setPdPrint] = useState<LoadingPrintRequest | null>(null);
+  const [papers, setPapers] = useState<{ request: LoadingPapersRequest; list: LoadingRecord[] } | null>(null);
   const lineOf = (n: number) => order.goods.find((g) => g.line === n);
   const billLines: PdBillLine[] = order.goods.map((g) => {
     const got = records.flatMap((r) => r.goods.filter((x) => x.line === g.line));
@@ -290,11 +292,13 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
       issue: [order.cityBranch || order.country, new Date().toLocaleDateString("en-GB")].filter(Boolean).join(" · "),
     };
   };
+  /** Print opens the paper window for these records; the loading slip and documents are inside it. */
+  const openPapers = (kind: "loading" | "container", list: LoadingRecord[]) => { setPdPrint(printRequest(kind, list)); setPapers({ request: { kind: "sales_booking", billId: order.id, ids: list.map((r) => r.id) }, list }); };
   /** The container's existing items (unchanged handlers), plus Print this container on top. */
   const containerItems = (r: LoadingRecord) => {
     const locked = branchUser && Boolean(r.lane);
     return [
-      { label: t(lang, "pd.print_container", "Print this container"), icon: <Printer className="h-3.5 w-3.5 text-blue-700" />, onSelect: () => setPdPrint(printRequest("container", [r])) },
+      { label: t(lang, "pd.print_container", "Print this container"), icon: <Printer className="h-3.5 w-3.5 text-blue-700" />, onSelect: () => openPapers("container", [r]) },
       { label: tt("view", "View"), icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => viewBill(r) },
       { label: r.lane?.transferDestination ? tt("change_transfer", "Change transfer") : tt("transfer", "Transfer"), icon: <ArrowRightLeft className="h-3.5 w-3.5 text-indigo-600" />,
         // A module routing (Expenses / Remaining / JC / PC) can be changed while nothing is recorded there; a hand-over to a branch / agent / user is changed in the journal.
@@ -350,7 +354,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
       location: <span className="break-words">{Array.from(new Set(rows.map((r) => str(r.details?.loadingPort)).filter(Boolean))).join(", ") || DASH}</span>,
       next: <span className="break-words">{lanes.length === rows.length ? DASH : tt("transfer", "Transfer")}</span>,
       actions: <RowMenu label={tt("actions", "Actions")} items={[
-        { label: `${t(lang, "pd.print_loading", "Print this loading")} (${rows.length} ${t(lang, "lsx.containers", "containers")})`, icon: <Printer className="h-3.5 w-3.5 text-blue-700" />, onSelect: () => setPdPrint(printRequest("loading", rows)) },
+        { label: `${t(lang, "pd.print_loading", "Print this loading")} (${rows.length} ${t(lang, "lsx.containers", "containers")})`, icon: <Printer className="h-3.5 w-3.5 text-blue-700" />, onSelect: () => openPapers("loading", rows) },
         ...(rows.length === 1 ? containerItems(r0).slice(1) : [{ label: t(lang, "pd.container_menu_hint", "Edit, delete and documents of each container: ⋮ on its row (press +)."), disabled: true, onSelect: () => {} }]),
       ]} />,
     };
@@ -605,7 +609,12 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
         </Modal>
       )}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
-      {pdPrint ? <LoadingAdvicePrintViewer lang={lang} dir={dir} say={(k, fb) => t(lang, `pdp.${k}` as never, fb)} request={pdPrint} onClose={() => setPdPrint(null)} /> : null}
+      {pdPrint ? (() => {
+        const advice = <LoadingAdvicePrintViewer lang={lang} dir={dir} say={(k, fb) => t(lang, `pdp.${k}` as never, fb)} request={pdPrint} onClose={() => setPdPrint(null)} />;
+        return papers ? <LoadingPapers request={papers.request} onClose={() => { setPapers(null); setPdPrint(null); }} fallback={advice}
+          more={<LoadingDocumentsMenuItems first={{ label: pdPrint.kind === "container" ? t(lang, "pdp.p_container_slip", "Container loading slip") : t(lang, "pdp.p_loading_advice", "Loading advice"), onPick: () => setPapers(null) }}
+            onPick={(docType) => { const r = papers.list; setPapers(null); setPdPrint(null); setDocReq({ source: "sales_order", docType, billId: order.id, billNo: order.bookingNo, loading: r.length === 1 ? salesLoadingOverride(r[0]) : combineLoadingOverrides(r.map(salesLoadingOverride)) }); }} />} /> : advice;
+      })() : null}
       {transferFor && <TransferDialog record={transferFor} order={order} unit={unit} tt={tt} lang={lang} dir={dir} onClose={() => setTransferFor(null)}
         onDone={async (dest, link) => { setTransferFor(null); setDestinationLink(link); setNotice(tt("transfer_done", "Loading {no} transferred to {dest}", { no: loadingNo(transferFor.entry_no), dest: destinationLabel(dest, lang) })); await onChanged(); }} />}
       {notifyOpen && <NotifyPartyModal orderId={order.id} tt={tt} dir={dir} existing={bill?.notify ?? []} onClose={() => setNotifyOpen(false)}

@@ -90,3 +90,19 @@ export function runningBalance(total: number, payments: Pick<CheckPayment, "appl
     return left;
   });
 }
+
+/**
+ * The part of a bill a loading page prints. No ids: the whole bill. Several ids (containers of one loading): added up into one loading.
+ * Null when the asked loading is not on the bill, so a wrong paper is never shown.
+ */
+export function oneLoading(c: BillCheck, ids: string[], index?: number): { check: BillCheck; load?: number } | null {
+  if (!ids.length && index === undefined) return { check: c };
+  let at = c.loads.flatMap((l, i) => (ids.includes(l.id) ? [i] : []));
+  if (!at.length && index !== undefined && c.loads[index]) at = [index];
+  if (!at.length || (ids.length > 1 && at.length !== ids.length)) return null;
+  if (at.length === 1) return { check: c, load: at[0] };
+  const parts = at.map((i) => c.loads[i]), join = (k: "no" | "bl" | "container" | "seal" | "truck" | "driver" | "goods") => [...new Set(parts.map((x) => x[k]).filter(Boolean))].join(", ");
+  const total = sumQty(parts.map((x) => x.q));
+  const merged: CheckLoad = { ...parts[0], no: join("no"), bl: join("bl"), container: join("container"), seal: join("seal"), truck: join("truck"), driver: join("driver"), goods: join("goods"), q: total.length === 1 ? total[0] : { qty: null, unit: "", gross: null, net: null } };
+  return { check: { ...c, loads: c.loads.flatMap((l, i) => (i === at[0] ? [merged] : at.includes(i) ? [] : [l])) }, load: at[0] };
+}

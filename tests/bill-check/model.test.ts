@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leftOf, runningBalance, shareOut, sumQty, type BillCheck, type CheckGoods } from "@/lib/bill-check/model";
+import { leftOf, oneLoading, runningBalance, shareOut, sumQty, type BillCheck, type CheckGoods } from "@/lib/bill-check/model";
 import { documentColumns, documentsOf, freshConfig, renderDocument } from "@/lib/bill-check/documents";
 import { renderBillCheckPrintHtml } from "@/lib/bill-check/print-html";
 import { sayIn } from "@/lib/bill-check/say";
@@ -60,5 +60,20 @@ describe("Journal Bill Checking", () => {
   it("leaves out of a posting text what the bill already shows", () => {
     expect(brief("Purchase Bill: A | Goods: Walnut | Qty: 1 | Gross WT: 1 KG | Bank: TT | No: TT-1 | Date: 2026-12-26")).toBe("Bank: TT | No: TT-1");
     expect(brief("CR: Payable - Local Vendor")).toBe("CR: Payable - Local Vendor");
+  });
+});
+
+describe("what a loading page prints", () => {
+  const load = (id: string, qty: number, container: string) => ({ id, no: "L-1", goods: "Rice", container, bl: "BL1", seal: "", truck: "", driver: "", q: { qty, unit: "BAGS", gross: qty * 2, net: qty } });
+  const bill = { loads: [load("a", 10, "C1"), load("b", 20, "C2"), load("c", 5, "C3")] } as never;
+  it("one loading, several containers as one, or the whole bill", () => {
+    expect(oneLoading(bill, ["b"])?.load).toBe(1);
+    const both = oneLoading(bill, ["a", "b"])!;
+    expect(both.load).toBe(0); expect(both.check.loads).toHaveLength(2); expect(both.check.loads[0]).toMatchObject({ container: "C1, C2", q: { qty: 30, gross: 60, net: 30 } });
+    expect(oneLoading(bill, [])).toMatchObject({ check: bill });
+    expect(oneLoading(bill, ["old"], 2)?.load).toBe(2);
+  });
+  it("never shows another loading instead of the asked one", () => {
+    expect(oneLoading(bill, ["x"])).toBeNull(); expect(oneLoading(bill, ["a", "x"])).toBeNull(); expect(oneLoading(bill, ["x"], 9)).toBeNull();
   });
 });

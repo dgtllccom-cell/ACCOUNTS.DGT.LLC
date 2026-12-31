@@ -31,13 +31,14 @@ export type LoadingDocRequest = {
 };
 
 /** The six menu entries, under a "Loading Documents" heading; drop into any 3-dot menu. */
-export function LoadingDocumentsMenuItems({ onPick, itemClassName }: { onPick: (docType: LoadingDocType) => void; itemClassName?: string }) {
+export function LoadingDocumentsMenuItems({ onPick, itemClassName, first }: { onPick: (docType: LoadingDocType) => void; itemClassName?: string; first?: { label: string; onPick: () => void } }) {
   const lang = useActiveLanguage() as SupportedLanguage;
   return (
     <div data-testid="loading-documents-menu" role="group" aria-label={t(lang, "ldoc.menu", "Loading Documents")}>
       <div className="px-2.5 pb-1 pt-2 text-[10px] font-black uppercase tracking-wider text-slate-500" title={t(lang, "ldoc.help", "Printed for this loading only, with the template chosen in Invoice Templates.")}>
         {t(lang, "ldoc.menu", "Loading Documents")}
       </div>
+      {first ? <button type="button" role="menuitem" data-testid="loading-doc-first" onClick={first.onPick} className={itemClassName ?? "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"}><FileText className="h-3.5 w-3.5 text-indigo-600" /><span>{first.label}</span></button> : null}
       {LOADING_DOCUMENTS.map((d, i) => (
         <React.Fragment key={d.docType}>
         {d.group !== LOADING_DOCUMENTS[i - 1]?.group && <div className="px-2.5 pb-0.5 pt-1.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300">{t(lang, `dname.g_${d.group}` as never)}</div>}

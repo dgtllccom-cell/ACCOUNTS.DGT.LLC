@@ -21,12 +21,12 @@ const LANGS = [["en", "English"], ["ur", "اردو"], ["ps", "پښتو"], ["fa",
 const read = <T,>(key: string, or: T): T => { try { const v = JSON.parse(window.localStorage.getItem(key) || "null"); return v && typeof v === "object" ? { ...or, ...v } : or; } catch { return or; } };
 const keep = (key: string, v: unknown) => { try { window.localStorage.setItem(key, JSON.stringify(v)); } catch { /* private window */ } };
 
-export function PrintDocuments({ check, load, onClose, reportHidden }: { check: BillCheck; load?: number; onClose: () => void; reportHidden: (sectionId: string, column: { key: string; off?: boolean }) => boolean }) {
+export function PrintDocuments({ check, load, onClose, reportHidden, more }: { check: BillCheck; load?: number; onClose: () => void; /** further documents of the page that opened the window */ more?: React.ReactNode; reportHidden: (sectionId: string, column: { key: string; off?: boolean }) => boolean }) {
   const s = useErpScreen("jbc");
   const docs = useMemo(() => documentsOf(check), [check]);
   const [doc, setDoc] = useState<DocId>(load === undefined ? docs[0] : "packing");
   const [lang, setLang] = useState<string>(s.lang);
-  const [side, setSide] = useState(false);
+  const [side, setSide] = useState(() => Boolean(more) && typeof window !== "undefined" && window.innerWidth >= 900);
   const cfgKey = `erp_jbc_doc:${check.row.kind}:${doc}`, billKey = `erp_jbc_text:${check.row.id}`, paperKey = `erp_jbc_text:${check.row.kind}:${doc}`;
   const [cfg, setCfg] = useState<DocConfig>(() => freshConfig(doc));
   const [billText, setBillText] = useState<DocTexts>({});
@@ -95,6 +95,7 @@ export function PrintDocuments({ check, load, onClose, reportHidden }: { check: 
             <div className="min-h-0 flex-1 overflow-y-auto">
               <h4 className={h4}>{s.t("document", "Document")}</h4>
               <div className="grid grid-cols-2 gap-1.5 px-3 py-2">{docs.map((x) => <button key={x} type="button" aria-pressed={x === doc} onClick={() => setDoc(x)} className={choice(x === doc)} data-testid={`jbc-doc-${x}`}>{documentName(x, shown)}</button>)}</div>
+              {more ? <div className="border-t border-[#d5ddec] px-1.5 py-1" data-testid="jbc-more-documents">{more}</div> : null}
               <h4 className={h4}>{s.t("page", "Page")}</h4>
               <div className="flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold"><span className="flex-1">{s.t("paper", "Paper")}</span><button type="button" aria-pressed={!cfg.landscape} className={choice(!cfg.landscape)} onClick={() => change({ ...cfg, landscape: false })}>{s.t("portrait", "Portrait")}</button><button type="button" aria-pressed={cfg.landscape} className={choice(cfg.landscape)} onClick={() => change({ ...cfg, landscape: true })}>{s.t("landscape", "Landscape")}</button></div>
               {doc === "report" ? null : <div className="flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] font-semibold"><span className="flex-1">{s.t("text_size", "Text size")}</span><button type="button" className={small} disabled={cfg.z <= 0.7} aria-label={s.t("smaller", "Smaller text")} onClick={() => change({ ...cfg, z: Math.round((cfg.z - 0.1) * 10) / 10 })}>A−</button><b dir="ltr">{Math.round(cfg.z * 100)}%</b><button type="button" className={small} disabled={cfg.z >= 1.4} aria-label={s.t("bigger", "Bigger text")} onClick={() => change({ ...cfg, z: Math.round((cfg.z + 0.1) * 10) / 10 })}>A+</button></div>}
