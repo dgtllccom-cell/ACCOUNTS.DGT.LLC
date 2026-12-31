@@ -55,6 +55,7 @@ import { billFxOperator, toBaseAmount } from "@/lib/purchases/fx-operator";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
+import { ScannedDraftsStrip } from "@/features/document-intelligence/components/scanned-drafts-strip";
 import { PurchaseOrderWizard } from "@/features/purchases/components/purchase-order-wizard.jsx";
 import { BookingLedgerTransferDialog } from "@/features/purchases/components/booking-ledger-transfer-dialog";
 import {
@@ -902,6 +903,8 @@ export function PurchaseBookingGlobalRegisterView({
             )}
           </div>
       </RegisterHero>
+      {/* Scanned documents waiting to be completed (owner 31-Dec-2026): Open & complete opens the booking form filled from the draft */}
+      <ScannedDraftsStrip targetModule="purchase_orders" lang={lang} onOpen={() => setIsFormMode(true)} />
 
       {/* ── 2. Summary · Booking status (bills) · Country / Branch / Payment-type wise ── */}
       <RegisterCards>
