@@ -18,6 +18,14 @@ export function salesOrderTranslationFields(input: { formData?: unknown; custome
     { fieldName: "product_name", value: goods.map((item) => text(item.goodsName, item.productName)).filter(Boolean).join(", ") || text(input.productSummary), mode: "transliterate" },
     { fieldName: "goods_description", value: goods.map((item) => text(item.description, item.goodsDescription)).filter(Boolean).join("; "), mode: "translate" }
   ];
+  // the four Local Sale reports (form_data.reports): each reads A-to-Z in the chosen language (owner 31-Dec-2026)
+  const reports = wrapper.reports && typeof wrapper.reports === "object" && !Array.isArray(wrapper.reports) ? wrapper.reports as Record<string, unknown> : {};
+  fields.push(
+    { fieldName: "loading_report", value: text(reports.delivery), mode: "translate" },
+    { fieldName: "payment_report", value: text(reports.payment), mode: "translate" },
+    { fieldName: "quantity_report", value: text(reports.goods), mode: "translate" },
+    { fieldName: "final_report", value: text(reports.bill), mode: "translate" }
+  );
   goods.forEach((item, index) => fields.push(
     { fieldName: `items.${index}.goods_name`, value: text(item.goodsName, item.productName), mode: "transliterate" },
     { fieldName: `items.${index}.description`, value: text(item.description, item.goodsDescription), mode: "translate" },
