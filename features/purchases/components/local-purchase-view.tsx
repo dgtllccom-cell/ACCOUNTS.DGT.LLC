@@ -1,5 +1,6 @@
 "use client";
 
+import { ScannedDraftsStrip } from "@/features/document-intelligence/components/scanned-drafts-strip";
 import { DemoTopBar } from "@/components/design/demo-kit";
 import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
@@ -4060,6 +4061,8 @@ export function LocalPurchaseView({
       </form>
 
     ) : (
+      <>
+      <ScannedDraftsStrip targetModule="local_purchases" lang={lang} />
       <LocalPurchaseGlobalRegisterView
         purchases={purchases}
         loading={loadingHistory}
@@ -4089,6 +4092,7 @@ export function LocalPurchaseView({
           }
         }}
       />
+      </>
     )}
       {/* Modal: Select Working Location Scope */}
       {isScopeModalOpen && (

@@ -14937,6 +14937,13 @@ export type UiKey =
   | "dintake.x_fx_confirm_short"
   | "dintake.x_unsaved"
   | "dintake.x_role_supplier"
+  | "sdr.title"
+  | "sdr.contract"
+  | "sdr.open"
+  | "sdr.note"
+  | "dintake.x_goods_master_found"
+  | "dintake.x_brand"
+  | "dintake.x_size"
   | "dintake.x_role_sales_cr"
   | "dintake.x_role_purchase_dr"
   | "dintake.x_acct_search"
@@ -50264,6 +50271,13 @@ const en: Dict = {
   "dintake.x_fx_confirm_short": "Confirm the exchange rate",
   "dintake.x_unsaved": "You have unsaved changes — use Save draft to keep them.",
   "dintake.x_role_supplier": "Supplier account",
+  "sdr.title": "Scanned documents waiting to be completed",
+  "sdr.contract": "Contract",
+  "sdr.open": "Open & complete",
+  "sdr.note": "Nothing is posted until you complete the form, save it and press Transfer.",
+  "dintake.x_goods_master_found": "Goods master match — the entry form uses it:",
+  "dintake.x_brand": "Brand",
+  "dintake.x_size": "Size",
   "dintake.x_role_sales_cr": "Sales account (CR) — seller / supplier",
   "dintake.x_role_purchase_dr": "Purchase account (DR)",
   "dintake.x_acct_search": "Search account by code or name…",
@@ -87113,6 +87127,13 @@ const ur: Dict = {
   "dintake.x_fx_confirm_short": "ایکسچینج ریٹ کی تصدیق کریں",
   "dintake.x_unsaved": "غیر محفوظ تبدیلیاں ہیں — محفوظ رکھنے کے لیے مسودہ محفوظ کریں۔",
   "dintake.x_role_supplier": "سپلائر اکاؤنٹ",
+  "sdr.title": "اسکین شدہ دستاویزات جو مکمل ہونی ہیں",
+  "sdr.contract": "کانٹریکٹ",
+  "sdr.open": "کھولیں اور مکمل کریں",
+  "sdr.note": "جب تک آپ فارم مکمل کر کے Save اور پھر Transfer نہ دبائیں، کچھ پوسٹ نہیں ہوگا۔",
+  "dintake.x_goods_master_found": "گڈز ماسٹر سے مل گیا — انٹری فارم یہی لے گا:",
+  "dintake.x_brand": "برانڈ",
+  "dintake.x_size": "سائز",
   "dintake.x_role_sales_cr": "سیلز اکاؤنٹ (CR) — فروخت کنندہ / سپلائر",
   "dintake.x_role_purchase_dr": "خریداری اکاؤنٹ (DR)",
   "dintake.x_acct_search": "کوڈ یا نام سے اکاؤنٹ تلاش کریں…",
@@ -124120,6 +124141,13 @@ const ar: Dict = {
   "dintake.x_fx_confirm_short": "أكّد سعر الصرف",
   "dintake.x_unsaved": "لديك تغييرات غير محفوظة — استخدم حفظ المسودة للاحتفاظ بها.",
   "dintake.x_role_supplier": "حساب المورّد",
+  "sdr.title": "مستندات ممسوحة بانتظار الإكمال",
+  "sdr.contract": "العقد",
+  "sdr.open": "افتح وأكمل",
+  "sdr.note": "لا يُرحَّل شيء حتى تكمل النموذج وتحفظه وتضغط تحويل.",
+  "dintake.x_goods_master_found": "مطابقة من سجل البضائع — سيستخدمها نموذج الإدخال:",
+  "dintake.x_brand": "العلامة",
+  "dintake.x_size": "المقاس",
   "dintake.x_role_sales_cr": "حساب المبيعات (CR) — البائع / المورد",
   "dintake.x_role_purchase_dr": "حساب المشتريات (DR)",
   "dintake.x_acct_search": "ابحث عن الحساب بالرمز أو الاسم…",
@@ -161126,6 +161154,13 @@ const fa: Dict = {
   "dintake.x_fx_confirm_short": "نرخ ارز را تأیید کنید",
   "dintake.x_unsaved": "تغییرات ذخیره‌نشده دارید — برای حفظ از ذخیره پیش‌نویس استفاده کنید.",
   "dintake.x_role_supplier": "حساب تأمین‌کننده",
+  "sdr.title": "اسناد اسکن‌شده در انتظار تکمیل",
+  "sdr.contract": "قرارداد",
+  "sdr.open": "باز کن و تکمیل کن",
+  "sdr.note": "تا فرم را کامل و ذخیره نکنید و انتقال را نزنید، چیزی ثبت نمی‌شود.",
+  "dintake.x_goods_master_found": "تطبیق با فهرست کالا — فرم ورود همین را می‌گیرد:",
+  "dintake.x_brand": "برند",
+  "dintake.x_size": "سایز",
   "dintake.x_role_sales_cr": "حساب فروش (CR) — فروشنده / تأمین‌کننده",
   "dintake.x_role_purchase_dr": "حساب خرید (DR)",
   "dintake.x_acct_search": "جستجوی حساب با کد یا نام…",
@@ -198137,6 +198172,13 @@ const ps: Dict = {
   "dintake.x_fx_confirm_short": "د تبادلې نرخ تایید کړئ",
   "dintake.x_unsaved": "ناخوندي بدلونونه لرئ — د ساتلو لپاره مسوده خوندي کړئ.",
   "dintake.x_role_supplier": "د عرضه کوونکي حساب",
+  "sdr.title": "سکن شوي اسناد چې بشپړېدو ته انتظار دي",
+  "sdr.contract": "قرارداد",
+  "sdr.open": "پرانیزئ او بشپړ یې کړئ",
+  "sdr.note": "تر هغه چې فورمه بشپړه، خوندي او لېږد ونه کړئ، هېڅ نه پوسټ کېږي.",
+  "dintake.x_goods_master_found": "د توکو له ماسټر سره سمون — د ثبت فورمه همدا اخلي:",
+  "dintake.x_brand": "برانډ",
+  "dintake.x_size": "اندازه",
   "dintake.x_role_sales_cr": "د پلور حساب (CR) — پلورونکی / عرضه کوونکی",
   "dintake.x_role_purchase_dr": "د پېرود حساب (DR)",
   "dintake.x_acct_search": "حساب د کوډ یا نوم له مخې ولټوئ…",
