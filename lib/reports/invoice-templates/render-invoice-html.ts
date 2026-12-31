@@ -9,7 +9,10 @@ import { cleanFormDesign } from "@/lib/print-templates/form-design";
 import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { buildUaeTaxInvoiceHtml } from "@/lib/reports/trade-documents/uae-tax-invoice";
 import { renderBiltyDocument } from "@/lib/reports/trade-documents/bilty-document";
-import { getInvoiceTemplate } from "./registry";
+import { DEFAULT_INVOICE_TEMPLATE_ID, getInvoiceTemplate } from "./registry";
+import { inLocalCurrency } from "./tax-invoice";
+import { invoiceQrSvg, prepareInvoiceData } from "./shared";
+import { proformaFromTrade, renderProforma } from "@/lib/reports/proforma-paper";
 import { OFFICE_TEMPLATE_ID, renderOfficeInvoice } from "./office";
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { withCustomerMessage } from "@/lib/reports/customer-message";
@@ -61,6 +64,13 @@ function renderInvoicePage(input: TradeDocumentInput, templateId: string, flags:
   if (templateId === OFFICE_TEMPLATE_ID) return withReportsAnnex(withGroupSeal(withCustomerMessage(renderOfficeInvoice(input, flags), input)), input);
   // DGT layout of a contract: the two-sheet Purchase / Sales Contract (owner 25-Dec-2026)
   if (templateId === "tax_invoice" && input.docType === "contract") return withReportsAnnex(withGroupSeal(renderDgtContract(input, flags)), input);
+  // the owner's own proforma form (31 Dec 2026), for a purchase, a sale or any other bill
+  if (input.docType === "proforma_invoice" && templateId === DEFAULT_INVOICE_TEMPLATE_ID) {
+    const bill = inLocalCurrency(input), off: Record<string, boolean> = { logo: !flags.showLogo, bank: !flags.showBankDetails, terms: !flags.showTerms, sign: !flags.showSignature, f_vatp: !flags.showTax, f_vat: !flags.showTax };
+    const title = prepareInvoiceData(bill, flags).docTitle;
+    const html = renderProforma(proformaFromTrade(bill, title, flags.showQr && bill.publicUrl ? invoiceQrSvg(String(bill.publicUrl), 72) : ""), bill.lang, { landscape: bill.orientation === "landscape", z: 1, shows: (k) => !off[k] });
+    return withReportsAnnex(withCustomerMessage(withPaperFonts(html), input), input);
+  }
   const tpl = getInvoiceTemplate(templateId);
   // The Damaan layout is the one design for every purchase and sales invoice (local sales included). The older
   // UAE tax builder is used only when another template is chosen explicitly.

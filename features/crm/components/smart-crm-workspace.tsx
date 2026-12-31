@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useSearchParams } from "next/navigation";
+import { CrmBoard } from "./crm-board";
 import { Customer360View } from "./customer-360-view";
 import { SmartCrmControlCenter } from "./smart-crm-control-center";
 import { CrmSpecializedReportView } from "./crm-specialized-reports";
@@ -44,6 +45,8 @@ export function SmartCrmWorkspace({ session }: SmartCrmWorkspaceProps) {
     return <CrmSpecializedReportView reportType={report as any} />;
   }
 
-  // Default view is the approved Customer 360 Screen!
-  return <Customer360View />;
+  if (report === "customer-360" || searchParams.get("customerId")) return <Customer360View />;
+
+  // First page: the CRM board (owner, 31 Dec 2026); every earlier report opens from it.
+  return <CrmBoard />;
 }

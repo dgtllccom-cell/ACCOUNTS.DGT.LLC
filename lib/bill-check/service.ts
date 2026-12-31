@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import type { ErpSession } from "@/lib/auth/session";
+import { resolveBrandingServer } from "@/lib/branding/server";
 import { sessionSqlScope, type SqlScope } from "@/lib/api/scope-middleware";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { listBoardRows } from "@/lib/transfer-board/board-service";
@@ -237,7 +238,9 @@ async function build(sql: Sql, row: BoardRow, bill: Any, loads: CheckLoad[]): Pr
     transfers.push({ key: "warehouse", done: w.length > 0 || row.goods.entered > 0, no: str(w[0]?.transfer_no), date: day(w[0]?.transfer_date) });
   }
   const notify = [form.notifyPartyName ?? form.notifyParty, form.notifyPartyAddress, form.notifyPartyPhone, form.notifyPartyEmail].map(str).filter((v) => v && !/^(no|yes|true|false)$/i.test(v)).join("\n");
-  return { row, notify, company: p.company, dr: p.dr, cr: p.cr, goods, loads, entries: m.entries, payments: m.payments, transfers, sales: null, soldTotal: null };
+  const look = await sql`select b.country_id::text, b.country_branch_id::text from public.city_branches b where b.id::text = ${row.branchId} limit 1`.then(([x]) => resolveBrandingServer({ countryId: (x as Any)?.country_id || row.countryId || null, countryBranchId: (x as Any)?.country_branch_id ?? null, cityBranchId: x ? row.branchId : null })).catch(() => null);
+  const brand = look ? { logo: str(look.logoUrl), address: str(look.address), phone: str(look.phone), email: str(look.email) } : undefined;
+  return { row, notify, brand, company: p.company, dr: p.dr, cr: p.cr, goods, loads, entries: m.entries, payments: m.payments, transfers, sales: null, soldTotal: null };
 }
 
 /** One bill of a transfer page. Null when it does not exist or is outside the viewer's scope. */

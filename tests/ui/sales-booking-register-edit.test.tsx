@@ -57,7 +57,7 @@ it("a draft Local Sale shows its Transfer disabled with the reason and an Open /
   fireEvent.click(await screen.findByRole("button", { name: "Actions SO-00000002" }));
   fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
   expect((await screen.findByTestId("sbtr-post-blocked")).textContent).toMatch(/draft/i);
-  fireEvent.click(screen.getByTestId("sbtr-edit"));
+  fireEvent.click(await screen.findByTestId("sbtr-edit"));
   expect(push).toHaveBeenCalledWith(expect.stringContaining(`salesOrderId=${openId}`));
 });
 
