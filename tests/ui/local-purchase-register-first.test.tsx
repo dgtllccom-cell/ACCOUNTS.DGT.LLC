@@ -86,6 +86,7 @@ describe("Local Purchase register entry", () => {
     expect(screen.getByTestId("lp-price").textContent).toBe("17.00AED / kg");
     expect(screen.getByTestId("lp-terms").textContent).toBe("Credit 30 daysDue: 30-Jan-2027");
     expect(document.querySelector("[data-lp-bill-table]")!.textContent).toContain("14-Nov-2026");
+    expect(document.querySelector("[data-lp-bill-table] tfoot")).toBeNull();
     fireEvent.click(screen.getByTestId("lp-chip-completed"));
     expect(screen.queryByText(bill.journal_serial_no)).toBeNull();
     expect(screen.getByTestId("lp-reg-status-total").textContent).toContain("1");
