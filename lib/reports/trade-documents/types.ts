@@ -176,6 +176,8 @@ export type TradeDocumentInput = {
   missingFields?: string[];
 
   orientation?: "portrait" | "landscape";
+  /** How the booking reports are laid out on their extra sheet (print window choice). "none" leaves them out. */
+  reportsLayout?: "stacked" | "columns" | "grid" | "timeline" | "none";
   /**
    * Presentation only. "uae_tax" is the local-sales tax layout (proforma / tax invoice with VAT columns and a
    * tax summary). It is set from the source record (a local sale), never guessed from the amounts.
