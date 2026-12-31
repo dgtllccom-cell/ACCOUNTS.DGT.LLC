@@ -197,7 +197,7 @@ it.each([
     expect(bill.textContent).toContain("0.01 AED");
     await waitFor(() => expect((within(bill).getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(bill).getByTestId("bpe-new"));
-    const form = within(await screen.findByRole("dialog", { name: "New Roznamcha entry" }));
+    const form = within(await screen.findByRole("dialog", { name: "New receipt entry" }));
     const category = form.getByTestId("bpe-category") as HTMLSelectElement;
     // a Cash / Account Transfer bill can only be received that way; the others may choose
     expect([...category.options].map((option) => option.value)).toEqual(lane === "cash" ? ["cash"] : lane === "account-transfer" ? ["bank"] : ["bank", "cash", "business"]);
@@ -318,7 +318,7 @@ it.each(["SB", "LS"] as const)("opens the matching fields for each category and 
   fireEvent.click(await screen.findByRole("button", { name: `Payment Entry ${source}-AD` }));
   await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByTestId("bpe-new"));
-  const form = within(await screen.findByRole("dialog", { name: "New Roznamcha entry" }));
+  const form = within(await screen.findByRole("dialog", { name: "New receipt entry" }));
   fireEvent.change(form.getByTestId("bpe-category"), { target: { value: "cash" } });
   expect(form.queryByTestId("bpe-transferType")).toBeNull();
   fireEvent.change(form.getByTestId("bpe-receiverName"), { target: { value: "QA Payer" } });
@@ -328,6 +328,8 @@ it.each(["SB", "LS"] as const)("opens the matching fields for each category and 
   fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "31" } });
   fireEvent.click(form.getByTestId("bpe-review"));
   expect(form.getByRole("alert").textContent).toContain("30.00 USD"); // only the agreed 30% advance
+  expect((form.getByTestId("bpe-save") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(form.getByTestId("bpe-edit"));
   expect(posted).toHaveLength(0);
   fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "30" } });
   expect(form.getByTestId("bpe-final").textContent).toBe("110.10");
@@ -345,40 +347,39 @@ it.each([
   ["SB", "stock"],
   ["SB", "endorse"],
   ["LS", "local"],
-] as const)("shows channel controls in the actual classic Advance row action for %s / %s", async (source, saleSource) => {
+] as const)("a bill without a booking settlement opens the same window and posts as those bills always did: %s / %s", async (source, saleSource) => {
   const payType = saleSource === "endorse" ? "Endorsement" : "Advance";
   const { transferTrace: _unused, ...legacyData } = order(source, "LEGACY", payType, 30, 0).form_data;
-  const record = { ...order(source, "LEGACY", payType, 30, 0), form_data: {
-    ...legacyData, form: { ...legacyData.form, saleSource, saleType: saleSource }
-  } };
-  fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
-    ? body({ salesOrders: [record], nextCursor: null }) : body({ payments: [] }));
+  const record = { ...order(source, "LEGACY", payType, 30, 0), form_data: { ...legacyData, form: { ...legacyData.form, saleSource, saleType: saleSource } } };
+  const posted: Array<{ url: string; payload: any }> = [];
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    if (init?.method === "POST") { posted.push({ url, payload: JSON.parse(String(init.body)) }); return Promise.resolve({ ok: false, json: async () => ({ ok: false, error: { message: "Fixture captured without posting." } }) } as Response); }
+    return url.startsWith("/api/erp/sales/orders?") ? body({ salesOrders: [record], nextCursor: null }) : body({ payments: [] });
+  });
   render(await AdvancePage({ searchParams: Promise.resolve({}) }));
   const bill = await screen.findByRole("button", { name: `S#${source}-LEGACY` });
   fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
   fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
-  // the bill opens in the one payment window; New receipt entry opens its form in a window over it
   await screen.findByTestId("bill-payment-screen");
+  await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByTestId("bpe-new"));
-  await screen.findByTestId("payment-entry-window");
-  const form = within(screen.getByLabelText("Roznamcha Type").closest("form")!);
-  const condition = form.getByLabelText("Payment Condition") as HTMLInputElement;
-  const type = form.getByLabelText("Roznamcha Type") as HTMLSelectElement;
-  const channel = form.getByLabelText("Payment Type / Channel") as HTMLSelectElement;
-  expect(condition.readOnly).toBe(true);
-  expect(condition.value).toBe(saleSource === "endorse" ? "Endorsement" : "Advance Payment");
-  expect(form.getByLabelText("Party Name")).toBeTruthy();
-  expect(form.getByLabelText("Mobile No.")).toBeTruthy();
-  expect(form.getByLabelText("Download ID")).toBeTruthy();
-  fireEvent.change(type, { target: { value: "bank_transfer" } });
-  expect(channel.value).toBe("bank_transfer");
-  expect(form.getByText(/Bank Transfer Details/)).toBeTruthy();
-  expect(form.queryByLabelText("Party Name")).toBeNull();
-  expect(condition.value).toBe(saleSource === "endorse" ? "Endorsement" : "Advance Payment");
-  fireEvent.change(channel, { target: { value: "cash" } });
-  expect(type.value).toBe("cash");
-  expect(form.getByLabelText("Party Name")).toBeTruthy();
-  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  const form = within(await screen.findByRole("dialog", { name: "New receipt entry" }));
+  const currency = form.getByTestId("bpe-currency").textContent!;
+  fireEvent.change(form.getByTestId("bpe-category"), { target: { value: "cash" } });
+  fireEvent.change(form.getByTestId("bpe-receiverName"), { target: { value: "QA Payer" } });
+  fireEvent.change(form.getByTestId("bpe-receiverMobile"), { target: { value: "0500000000" } });
+  fireEvent.click(form.getByTestId("bpe-account"));
+  fireEvent.keyDown(form.getByTestId("bpe-account-search"), { key: "Enter" });
+  fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "10" } });
+  if (form.queryByTestId("bpe-rate")) fireEvent.change(form.getByTestId("bpe-rate"), { target: { value: "3.67" } });
+  fireEvent.click(form.getByTestId("bpe-review"));
+  expect(posted).toHaveLength(0);
+  fireEvent.click(form.getByTestId("bpe-save"));
+  await waitFor(() => expect(posted).toHaveLength(1));
+  expect(posted[0].url).toBe("/api/erp/daily-payments/post");
+  expect(posted[0].payload).toMatchObject({ targetType: source === "LS" ? "local_sales" : "sales_booking", direction: "sales_payment", condition: "advance", method: "cash", amount: 10, currencyCode: currency,
+    creditLedgerId: ledgerRows[1].ledgerId, methodDetails: { cashPartyName: "QA Payer", cashMobile: "0500000000" }, entry: { category: "cash", receiverName: "QA Payer" } });
+  expect(await form.findByText("Fixture captured without posting.")).toBeTruthy(); // the reason stays in the window, nothing is lost
 });
 
 describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
@@ -406,7 +407,11 @@ describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
     else {
       await screen.findByTestId("bill-payment-screen");
       expect(screen.queryByRole("button", { name: "Open Existing Payment Form" })).toBeNull();
+      await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
       fireEvent.click(screen.getByTestId("bpe-new"));
+      expect((await screen.findByRole("dialog", { name: "New receipt entry" })).textContent).toContain(`Local Sales ${stage.replace(" Payment", "")}`);
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+      return;
     }
     if (stage === "Remaining Payment") fireEvent.click(await screen.findByRole("button", { name: /Container #QA-01/ }));
     const channel = await screen.findByLabelText("Payment Type / Channel") as HTMLSelectElement;

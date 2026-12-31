@@ -522,14 +522,16 @@ export async function downloadPaginatedSheetsPdf(
   doc: Document,
   orientation: PaperOrientation,
   filename: string,
-  options: { fixedA4Pages?: boolean; sheet?: SheetSizeMm | null; sink?: (blob: Blob, filename: string) => void } = {},
+  options: { fixedA4Pages?: boolean; sheet?: SheetSizeMm | null; /** the ready sheets of a document that is not cut into pages */ pages?: HTMLElement[]; sink?: (blob: Blob, filename: string) => void } = {},
 ): Promise<void> {
-  const pages = options.fixedA4Pages
+  const pages = options.pages ?? (options.fixedA4Pages
     ? fixedA4PageElements(doc)
-    : Array.from(doc.querySelectorAll<HTMLElement>(".erp-pages > .erp-page"));
+    : Array.from(doc.querySelectorAll<HTMLElement>(".erp-pages > .erp-page")));
   if (!pages.length) throw new Error("no paginated sheets");
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const mm = paperSizeMm(orientation, options.sheet);
+  // jsPDF turns a size round when it does not agree with the direction: a wide A5 came out upright and cut
+  if (options.sheet) orientation = options.sheet.w > options.sheet.h ? "landscape" : "portrait";
   const format: string | [number, number] = options.sheet ? [options.sheet.w, options.sheet.h] : "a4";
   const pdf = new jsPDF({ orientation, unit: "mm", format, compress: true });
   const win = doc.defaultView;

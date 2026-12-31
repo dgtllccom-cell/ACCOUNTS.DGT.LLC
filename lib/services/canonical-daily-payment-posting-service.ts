@@ -1,4 +1,6 @@
 import { assertPayableBankId } from "@/lib/services/payment-bank-guard";
+import { assertEntryFiles, savePaymentEntry } from "@/lib/payments/entry-store";
+import type { PaymentEntryDetails } from "@/lib/payments/entry-details";
 import { withLocalPg } from "../db/local-postgres";
 import { allocateFormSerials } from "./form-serials";
 import { assertDistinctBookingLedgers, assertBalancedPostedLines, assertPostedRoznamchaTrace } from "./posting-verification";
@@ -43,6 +45,7 @@ export interface CanonicalDailyPaymentInput {
     [key: string]: any;
   } | null;
   receiptAttachmentUrl?: string | null;
+  entry?: PaymentEntryDetails;
 }
 
 export interface CanonicalDailyPaymentResult {
@@ -52,6 +55,8 @@ export interface CanonicalDailyPaymentResult {
   serialNumber?: string | null;
   remainingDue?: number;
   message?: string;
+  /** false: the money was posted, but what was typed with it (names, file) could not be kept */
+  detailsSaved?: boolean;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -83,7 +88,8 @@ export async function postCanonicalDailyPayment(
     creditLedgerId,
     referenceNo,
     narration,
-    methodDetails
+    methodDetails,
+    entry
   } = input;
 
   // 1. Basic validation
@@ -288,6 +294,8 @@ export async function postCanonicalDailyPayment(
       narration ? `Remarks: ${narration.trim()}` : null,
       `Paid: ${amount.toFixed(2)} ${currencyCode} (Base: ${baseCurrencyAmount.toFixed(2)} ${baseCurrency} @ ${effectiveExchangeRate})`
     ].filter(Boolean).join(" | ");
+
+    if (entry) await assertEntryFiles(sql as never, entry, actor.userId, null); // before anything is posted
 
     // 6. Execute posting based on targetType
     let resultPaymentId = "";
@@ -520,10 +528,20 @@ export async function postCanonicalDailyPayment(
       resultPaymentId = resultRoznamchaId || targetId; // Local purchase uses roznamcha record as voucher reference
     }
 
+    // The posting above is already committed, so a problem here may not turn it into an error: the user would post it a second time.
+    let detailsSaved: boolean | undefined;
+    if (entry && resultPaymentId && resultRoznamchaId && targetType !== "local_purchase") {
+      try {
+        await savePaymentEntry(sql as never, { source: direction === "sales_payment" ? "sales" : "purchase", paymentId: resultPaymentId, journalId: resultRoznamchaId, entry, userId: actor.userId, replaces: null });
+        detailsSaved = true;
+      } catch (error) { console.error("Payment details could not be saved:", error); detailsSaved = false; }
+    }
+
     // Calculate new remaining balance
     const updatedRemaining = Math.max(0, currentRemaining - amount);
 
     return {
+      ...(detailsSaved === undefined ? {} : { detailsSaved }),
       success: true,
       paymentId: resultPaymentId,
       roznamchaEntryId: resultRoznamchaId,

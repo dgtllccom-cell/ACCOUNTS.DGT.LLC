@@ -542,8 +542,8 @@ html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.
 .rv.cmp .sc .tw td small{font-size:11.5px;line-height:1.35}
 .rv.cmp .sc .tw tr>:last-child{border-inline-end:0}
 .rv.cmp .sc .tw .r{text-align:end}
-.rv.cmp .sc .tw .acc{min-width:158px}
-.rv.cmp .sc .tw .rmk{width:100%;min-width:250px;overflow-wrap:break-word}
+.rv.cmp .sc .tw .acc{min-width:128px}
+.rv.cmp .sc .tw .rmk{width:100%;min-width:215px;overflow-wrap:break-word}
 .rv.cmp .fo{font-size:13px}
 .rv.cmp .fo h2{font-size:13px}
 html:lang(ur) .rv.cmp :is(.hd h2,.mn1 b){line-height:1.9}
@@ -583,3 +583,6 @@ html:lang(ur) .rv.cmp :is(.hd h2,.mn1 b){line-height:1.9}
 .rv.cmp .fb.no{grid-template-columns:minmax(0,1fr)}
 .rv.cmp .fo{order:0;border-inline-end:0;border-inline-start:1px solid #2b3b55}
 }
+/* figures take only the room they need; the names get the rest */
+.rv.cmp [data-testid=record-goods] .r{width:1%;white-space:nowrap}
+.rv.cmp [data-testid=record-goods] .prs>span{gap:14px}

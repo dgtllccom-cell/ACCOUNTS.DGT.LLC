@@ -16,7 +16,9 @@ type PrintState = {
   /** the text that goes with this paper on WhatsApp or by e-mail (lib/reports/customer-message.ts) */
   message?: (lang: string) => string;
   /** do this as soon as the paper is drawn (the ⋮ menu of a bill): save the PDF, or save it and open WhatsApp */
-  start?: "pdf" | "whatsapp";
+  start?: "print" | "pdf" | "whatsapp";
+  /** a paper other than A4 for a paged document, already turned the way it is printed; scale = size of the text on it */
+  sheet?: { w: number; h: number; scale: number };
   lang?: string;
   documentKind?: "invoice";
   templateKey?: string;
@@ -53,7 +55,7 @@ class PrintStore {
   openPrint = (
     htmlContent: string,
     title: string = "Print Document",
-    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign" | "message" | "start">,
+    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign" | "message" | "start" | "sheet">,
   ) => {
     this.setState({
       isOpen: true,
@@ -68,6 +70,7 @@ class PrintStore {
       drawsDesign: extra?.drawsDesign,
       message: extra?.message,
       start: extra?.start,
+      sheet: extra?.sheet,
     });
   };
 
@@ -77,7 +80,7 @@ class PrintStore {
   };
 
   closePrint = () => {
-    this.setState({ isOpen: false, htmlContent: "", title: "Print Document", rebuild: null, message: undefined, start: undefined });
+    this.setState({ isOpen: false, htmlContent: "", title: "Print Document", rebuild: null, message: undefined, start: undefined, sheet: undefined });
   };
 }
 

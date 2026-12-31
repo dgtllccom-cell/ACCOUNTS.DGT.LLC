@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { billPlaces, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-payable";
+import { billGoodsLine, billPlaces, loadedGoodsLines, withBalances, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { currencySignHtml } from "@/lib/payments/currency-sign";
 import { cleanPrintSettings, hiddenAtFirst } from "@/lib/reports/bill-payment-prints";
 import { remarkParts, shortBranch, shortRoz } from "@/features/journal/components/bill-payment/bill-payment-screen";
@@ -32,4 +33,20 @@ it("leaves out the party's own account first, on each side", () => {
   expect(hiddenAtFirst("purchase")).toContain("dr");
   expect(hiddenAtFirst("sales")).toContain("cr");
   expect(cleanPrintSettings({}, "sales").hideColumns).toEqual(hiddenAtFirst("sales"));
+});
+
+it("keeps what was loaded payable after the goods are sold (loaded_quantity is then the stock left)", () => {
+  expect(originalLoadedQuantity({ loaded_quantity: "0.0000", report_payload: { loadedQuantity: "2500" } })).toBe(2500);
+  expect(originalLoadedQuantity({ loaded_quantity: "1000.0000", report_payload: JSON.stringify({ loadedQuantity: 2500 }) })).toBe(2500);
+  expect(originalLoadedQuantity({ loaded_quantity: "0.0000", report_payload: {} })).toBe(0);
+});
+
+it("counts the balance of two payments of one day in the order of their serials", () => {
+  const rows = withBalances([{ amount: 75000, date: "2026-12-31", serial: "PAYM/DXB/00000002" }, { amount: 23250, date: "2026-12-31", serial: "PAYM/DXB/00000001" }], 116250);
+  expect(rows.map((x) => [x.serial.slice(-1), x.balance])).toEqual([["1", 93000], ["2", 18000]]);
+});
+
+it("shows the goods of a loading with the brand, size, packing and price of the bill", () => {
+  const line = billGoodsLine({ goodsName: "Walnut Kernel", brand: "YUNNAN", size: "Extra Light Halves", origin: "China", qtyNo: 5000, qtyName: "CARTONS", netWeight: 50000, grossWeight: 51250, coursePrice: 4650, priceType: "P/MT", divideType: "D/Ton", divideWeight: 1000, totalAmount: 232500 }, 3.675);
+  expect(loadedGoodsLines([line], { quantity: 2500, gross: 25625, net: 25000, value: 116250 }, 3.675)[0]).toMatchObject({ brand: "YUNNAN", size: "Extra Light Halves", origin: "China", qtyName: "CARTONS", price: 4650, divideType: "D/Ton", quantity: 2500, net: 25000, amount: 116250 });
 });

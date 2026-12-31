@@ -7,7 +7,7 @@ import { z } from "zod";
 import { apiCreated, apiOk, apiError, handleApiError, ApiClientError } from "@/lib/api/response";
 import { parseJsonish } from "@/lib/stock-journal/model";
 import { resolvePaymentCondition, resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
-import { advanceClearance, loadedPayable, paymentInPurchaseCurrency } from "@/lib/purchases/loaded-payable";
+import { advanceClearance, loadedPayable, originalLoadedQuantity, paymentInPurchaseCurrency } from "@/lib/purchases/loaded-payable";
 import { exactBookingPaymentQuote, purchaseBaseUnits } from "@/lib/purchases/booking-payment-allocation";
 import { comparePurchasePaymentToLimit, isPurchaseBalanceCleared } from "@/lib/purchases/payment-precision";
 import { contractLines, loadingGoodsValue } from "@/lib/purchases/loading-value";
@@ -761,11 +761,11 @@ async function postPaymentHandler(request: NextRequest, context: { params: Promi
         const toPur = (r: any) => paymentInPurchaseCurrency(r, orderCcy, rateToBase);
         const goodsLines = contractLines(parseJsonish(orderRow.form_data)?.goodsEntries);
         // only loadings that really carry a quantity count (the pending record opened after the advance holds the whole order form, not a truck)
-        const loadings = loadingRows.filter((r: any) => Number(r.loaded_quantity || parseJsonish(r.report_payload)?.loadedQuantity || 0) > 0).map((r: any) => {
+        const loadings = loadingRows.map((r: any) => ({ ...r, loaded_quantity: originalLoadedQuantity(r) })).filter((r: any) => r.loaded_quantity > 0).map((r: any) => {
           const payload = parseJsonish(r.report_payload) || {};
           // the loading's own value: priced from the goods, quantity and weight it really carries at the contract price (not an equal share)
           const reported = Number(payload.totalPurchase || payload.purchaseAmount || 0) || (loadingGoodsValue(goodsLines, r) ?? 0);
-          return { id: r.id as string, quantity: Number(r.loaded_quantity || payload.loadedQuantity || 0), reportedValueFC: Number.isFinite(reported) ? reported : 0 };
+          return { id: r.id as string, quantity: r.loaded_quantity as number, reportedValueFC: Number.isFinite(reported) ? reported : 0 };
         });
         if (requestedLoadingId && !loadings.some((l: any) => l.id === requestedLoadingId)) {
           const pendingOnly = loadingRows.some((r: any) => r.id === requestedLoadingId);

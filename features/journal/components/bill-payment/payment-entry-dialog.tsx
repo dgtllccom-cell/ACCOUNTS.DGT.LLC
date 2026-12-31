@@ -2,19 +2,19 @@
 
 import { VoiceDictateButton } from "@/components/voice-dictate-button";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Download, Eye, Loader2, Paperclip, Pencil, Plus, RotateCcw, Save, Search } from "lucide-react";
+import { ChevronDown, Download, Eye, Loader2, Paperclip, Pencil, Plus, Save, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { entryProblems, factorOf, parseAmount, typedRate, type BillAccount, type BillPaymentBill } from "@/lib/payments/bill-payment-model";
+import { entryProblems, factorOf, parseAmount, typedRate, type BillAccount, type BillPaymentBill, type FxOperator } from "@/lib/payments/bill-payment-model";
 import { ID_TYPES, missingEntryFields, PAYMENT_CATEGORIES, TRANSFER_TYPES, type PaymentCategory, type PaymentEntryDetails, type PaymentEntryFile } from "@/lib/payments/entry-details";
-import { bookText, idText, kindText, money2, shownRate, transferText } from "./bill-payment-screen";
+import { bookText, idText, moduleText, money2, shownRate, stageText, transferText } from "./bill-payment-screen";
 import { PaymentWindow } from "./payment-window";
 import { listTransferModes, createTransferMode, type TransferMode } from "@/features/settings/transfer-mode-api";
 
 export type PickAccount = BillAccount & { id: string };
 type Draft = Partial<Omit<PaymentEntryDetails, "files">> & { files: PaymentEntryFile[] };
-export type PaymentEntryValues = { entry: PaymentEntryDetails; accountId: string; amount: number; rate: number };
-export type EditedPayment = { id: string; entry: Draft; accountId: string; amount: number; factor: number };
+export type PaymentEntryValues = { entry: PaymentEntryDetails; accountId: string; amount: number; rate: number; /** × or ÷ as chosen beside the rate */ operator: FxOperator; /** the day the entry is posted on */ date: string };
+export type EditedPayment = { id: string; date?: string; entry: Draft; accountId: string; amount: number; factor: number };
 type Bank = { id: string; bank_name: string; account_number?: string | null; iban?: string | null };
 
 const INPUT = "h-11 w-full min-w-0 rounded-md border border-slate-400 bg-white px-2.5 text-base text-slate-900 outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-200 sm:h-9 sm:text-[13px] dark:border-slate-600 dark:bg-slate-950 dark:text-white";
@@ -111,8 +111,12 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   });
   const [accountId, setAccountId] = useState(editing?.accountId ?? "");
   const [amount, setAmount] = useState(editing ? String(Math.round(editing.amount * 10000) / 10000) : startAmount ? String(Math.round(startAmount * 100) / 100) : "");
-  const startRate = String(typedRate(editing?.factor ?? bill.factor, bill.operator));
+  // no known rate: the box starts empty and has to be written, never 1
+  const startRate = (editing?.factor ?? bill.factor) > 0 ? String(typedRate(editing?.factor ?? bill.factor, bill.operator)) : "";
   const [rate, setRate] = useState(startRate);
+  const [operator, setOperator] = useState<FxOperator>(bill.operator);
+  const today = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; };
+  const [date, setDate] = useState(() => editing?.date?.slice(0, 10) || today());
   const [tried, setTried] = useState(false);
   /** the entry is read once more before it is saved (owner, 31-Dec-2026) */
   const [review, setReview] = useState(false);
@@ -179,7 +183,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   // While editing, the old amount is free again: the limit is the balance as it was before this entry.
   const limit = Math.round((bill.balance + (editing?.amount ?? 0)) * 10000) / 10000;
   const typed = parseAmount(amount);
-  const factor = twoCurrencies ? factorOf(parseAmount(rate), bill.operator) : 1;
+  const factor = twoCurrencies ? factorOf(parseAmount(rate), operator) : 1;
   const value = typed > 0 ? typed : 0;
   const final = Math.round(value * factor * 100) / 100;
   const before = { paid: bill.paid - (editing?.amount ?? 0) };
@@ -187,20 +191,20 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
   const left = Math.max(0, limit - value);
   const problems = entryProblems({ amount, rate, needsRate: twoCurrencies, accountId: picked ? accountId : "", balance: most });
   const missing = new Set<string>(missingEntryFields({ ...draft, category }));
-  if (mobileRequired && category === "cash" && String(draft.receiverMobile ?? "").replace(/\D/g, "").length < 5) missing.add("receiverMobile");
+  if ((mobileRequired || !editing) && category === "cash" && String(draft.receiverMobile ?? "").replace(/\D/g, "").length < 5) missing.add("receiverMobile");
   if (masterBankOnly && category === "bank" && !draft.bankId) missing.add("bankName");
   if (category === "bank" && !String(draft.paymentDate ?? "").trim()) missing.add("paymentDate");
+  if (!editing && category === "business" && !String(draft.number ?? "").trim()) missing.add("number");
+  const badDate = !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today();
   const red = (key: string) => (tried && missing.has(key) ? RED : "");
   const purchase = bill.side === "purchase";
   const closed = busy || uploading !== null;
 
-  const clear = () => { setDraft(blank(category)); setAccountId(""); setAmount(""); setRate(String(typedRate(bill.factor, bill.operator))); setTried(false); setOtherBank(false); setFileError(""); setReview(false); };
-  const look = () => { setTried(true); if (!problems.length && !missing.size) setReview(true); };
-  async function save(another: boolean) {
+  const look = () => { setTried(true); setReview(true); };
+  async function save() {
     setTried(true);
-    if (problems.length || missing.size) return;
-    const done = await onSave({ entry: { ...draft, category, bankId: undefined } as PaymentEntryDetails, accountId, amount: typed, rate: twoCurrencies ? parseAmount(rate) : 1 }, another);
-    if (done && another) clear();
+    if (problems.length || missing.size || badDate) return;
+    await onSave({ entry: { ...draft, category, bankId: undefined } as PaymentEntryDetails, accountId, amount: typed, rate: twoCurrencies ? parseAmount(rate) : 1, operator, date }, false);
   }
   async function attach(slot: "slip" | "id", file: File | undefined) {
     if (!file) return;
@@ -264,48 +268,61 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
           : [[s.t("f_invoice_name", "Invoice name"), draft.customerName], [s.t("f_invoice_no", "Invoice number"), draft.number]]),
     [s.t("slip", "Slip"), slip("slip")],
   ] as InfoRow[]).filter(([, value]) => value);
-  const alert = error || (tried && (problems.length > 0 || missing.size > 0)
-    ? problems.includes("over") ? `${s.t("over", "The amount is more than the balance")}: ${money2(most)} ${bill.billCurrency}` : s.t("fill_red", "Fill in the red boxes, then save.") : "");
+  const names: Record<string, string> = {
+    bankName: s.t("f_bank", "Bank name"), transferType: s.t("f_transfer", "Transfer type"), number: numberLabel, paymentDate: s.t("f_pay_date", "Payment date"),
+    receiverName: purchase ? s.t("f_receiver", "Receiver name") : s.t("f_giver", "Name of the person who paid"), receiverMobile: s.t("f_mobile", "Mobile number"),
+    senderName: s.t("f_sender", "Sender name"), customerName: s.t("f_invoice_name", "Invoice name"),
+  };
+  const empty = [
+    ...(badDate ? [s.t("daily_date", "Daily Payment Date")] : []), ...(problems.includes("account") ? [purchase ? s.t("cr_account", "CR account") : s.t("dr_account", "DR account")] : []),
+    ...[...missing].map((key) => names[key] ?? key), ...(problems.includes("amount") ? [s.t("amount", "Amount")] : []), ...(problems.includes("rate") ? [s.t("rate_short", "Rate")] : []),
+  ];
+  const over = problems.includes("over");
+  const stop = over || empty.length > 0;
+  const alert = error || (over ? `${s.t("over", "The amount is more than the balance")}: ${money2(most)} ${bill.billCurrency}` : review && empty.length ? `${s.t("please_fill", "Please fill")}: ${empty.join(", ")}` : "");
+  // × chosen where the bill divides (or a slipped digit) turns 36,750 into 2,721: said before it is saved, never blocked
+  const farRate = twoCurrencies && factor > 0 && bill.factor > 0 && Math.abs(factor / bill.factor - 1) > 0.25;
 
   return (
     <PaymentWindow dir={s.dir} busy={closed} onClose={onClose} closeLabel={s.t("close", "Close")}
-      title={editing ? s.t("title_edit", "Edit Roznamcha entry") : s.t("title_new", "New Roznamcha entry")} subtitle={`${kindText(s.t, bill.side, bill.kind)} · ${bill.billNo}`}
-      footer={review ? <>
-        <button type="button" data-testid="bpe-edit" className={OUTLINE} disabled={closed} onClick={() => setReview(false)}><Pencil className="h-4 w-4" />{s.t("edit", "Edit")}</button>
-        <span className="flex-1" />
-        {!editing && <button type="button" data-testid="bpe-save-new" className={cn(OUTLINE, "border-emerald-700 text-emerald-800")} disabled={closed} onClick={() => void save(true)}><Plus className="h-4 w-4" />{s.t("save_new", "Save and new")}</button>}
-        <button type="button" data-testid="bpe-save" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#14743a] px-5 text-[13px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50 sm:min-h-9" disabled={closed} onClick={() => void save(false)}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{editing ? s.t("save_change", "Save change") : s.t("save", "Save entry")}</button>
-      </> : <>
-        <button type="button" className={OUTLINE} disabled={closed} onClick={clear}><RotateCcw className="h-4 w-4" />{s.t("clear", "Clear")}</button>
-        <span className="flex-1" />
-        <button type="button" className={OUTLINE} disabled={closed} onClick={onClose}>{s.t("cancel", "Cancel")}</button>
-        <button type="button" data-testid="bpe-review" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-blue-700 px-6 text-[13px] font-bold text-white hover:bg-blue-800 disabled:opacity-50 sm:min-h-9" disabled={closed} onClick={look}><Eye className="h-4 w-4" />{s.t("view", "View")}</button>
+      title={review ? (purchase ? s.t("view_entry", "View payment entry") : s.t("view_entry_s", "View receipt entry")) : editing ? (purchase ? s.t("edit_entry", "Edit payment entry") : s.t("edit_entry_s", "Edit receipt entry")) : purchase ? s.t("new_entry", "New payment entry") : s.t("new_entry_s", "New receipt entry")}
+      subtitle={`${moduleText(s.t, bill)} ${stageText(s.t, bill)} · ${bill.billNo}`}
+      footer={<>
+        <p role={alert ? "alert" : undefined} className="min-w-0 flex-1 basis-60 text-[13px] font-semibold text-red-700 dark:text-red-300">{alert}</p>
+        {review ? <>
+          <button type="button" data-testid="bpe-edit" className={OUTLINE} disabled={closed} onClick={() => setReview(false)}>{s.t("edit", "Edit")}</button>
+          <button type="button" data-testid="bpe-save" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[#14743a] px-5 text-[13px] font-bold text-white hover:bg-emerald-800 disabled:bg-slate-500 sm:min-h-9" disabled={closed || stop} onClick={() => void save()}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{editing ? s.t("save_change", "Save change") : s.t("save", "Save entry")}</button>
+        </> : <>
+          <button type="button" className={OUTLINE} disabled={closed} onClick={onClose}>{s.t("cancel", "Cancel")}</button>
+          <button type="button" data-testid="bpe-review" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-blue-700 px-6 text-[13px] font-bold text-white hover:bg-blue-800 disabled:opacity-50 sm:min-h-9" disabled={closed} onClick={look}>{s.t("view", "View")}</button>
+        </>}
       </>}>
       <div className="min-w-0 space-y-3" data-testid="bpe-dialog">
-        {alert && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">{alert}</p>}
         {saved && !error && <p role="status" className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-[13px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{saved}</p>}
         <div className="grid gap-2 sm:grid-cols-3">
           <Info tone="pay" title={s.t("payment_c", "Payment")} last rows={[[purchase ? s.t("total_purchase", "Total purchase") : s.t("total_sale", "Total sale"), cur(bill.total)], [purchase ? s.t("paid", "Paid") : s.t("received_c", "Received"), cur(before.paid)], [s.t("this_entry", "This entry"), cur(value)], [s.t("balance_left", "Balance left"), cur(left)]]} />
           {accountCard("DR", drAccount)}{accountCard("CR", crAccount)}
         </div>
         {review ? <div data-testid="bpe-check" className="space-y-2">
-          <h3 className="-mx-3 bg-[#eef2f9] px-3 py-1 text-[13px] font-semibold text-[#12325e] dark:bg-slate-800 dark:text-blue-200">{s.t("check_title", "Check before saving")}</h3>
+          <h3 className="-mx-3 bg-[#eef2f9] px-3 py-1 text-[13px] font-semibold text-[#12325e] dark:bg-slate-800 dark:text-blue-200">{s.t("view_before", "View before saving")}</h3>
+          {farRate && <p data-testid="bpe-far-rate" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-900">{s.t("far_rate", "This rate is far from the rate of the bill")}: {shownRate(factor, operator)} / {shownRate(bill.factor, bill.operator)}</p>}
           <div className="grid items-start gap-2 sm:grid-cols-3">
-            <Info tone="plain" title={s.t("entry_accounts", "Entry and accounts")} rows={[[s.t("category", "Category"), bookText(s.t, category)], [s.t("f_reference", "Reference no."), draft.reference], [s.t("dr_account", "DR account"), named(drAccount)], [s.t("cr_account", "CR account"), named(crAccount)]]} />
+            <Info tone="plain" title={s.t("entry_accounts", "Entry and accounts")} rows={[[s.t("category", "Category"), bookText(s.t, category)], [s.t("daily_date", "Daily Payment Date"), date.split("-").reverse().join("/")], [s.t("ref_voucher", "Reference / Voucher No."), draft.reference], [s.t("dr_account", "DR account"), named(drAccount)], [s.t("cr_account", "CR account"), named(crAccount)]]} />
             <Info tone="plain" title={partTitle} rows={filled} />
-            <Info tone="plain" title={s.t("s_amount", "Amount and posting")} rows={[[s.t("amount", "Amount"), cur(value)], ...(twoCurrencies ? [[s.t("rate", "Exchange rate"), shownRate(factor, bill.operator)], [s.t("final_amount", "Final amount"), posted]] as InfoRow[] : []), [s.t("s_remarks", "Remarks"), draft.remarks]]} />
+            <Info tone="plain" title={s.t("s_amount", "Amount and posting")} rows={[[s.t("amount", "Amount"), cur(value)], ...(twoCurrencies ? [[s.t("rate", "Exchange rate"), factor > 0 ? shownRate(factor, operator) : ""], [s.t("final_amount", "Final amount"), posted]] as InfoRow[] : []), [s.t("s_remarks", "Remarks"), draft.remarks]]} />
           </div>
         </div> : <>
           {editing && <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900 dark:bg-amber-950 dark:text-amber-100">{s.t("edit_note", "When you save, the old entry is reversed and the corrected entry is posted. Both stay in the record.")}</p>}
           <Part number={1} title={s.t("s_category", "Category and entry setup")}>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+            <div className={grid}>
               <Field label={s.t("category", "Category")} required>
                 <select data-testid="bpe-category" value={category} className={INPUT} onChange={(event) => { const next = event.target.value as PaymentCategory; setDraft((now) => ({ ...blank(next), reference: now.reference, remarks: now.remarks, files: now.files.filter((file) => file.slot === "slip") })); if (!accounts(next).some((account) => account.id === accountId)) setAccountId(""); }}>
                   {categories.map((item) => <option key={item} value={item}>{bookText(s.t, item)}</option>)}
                 </select>
               </Field>
-              {text("reference", s.t("f_reference", "Reference no."))}
+              <Field label={s.t("daily_date", "Daily Payment Date")} required><input data-testid="bpe-date" type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} className={cn(INPUT, tried && badDate && RED)} /></Field>
+              {text("reference", s.t("ref_voucher", "Reference / Voucher No."))}
               <Field label={s.t("bill_currency", "Bill currency")}><span className={cn(INPUT, LOCKED, "flex items-center")} data-testid="bpe-currency">{bill.billCurrency}</span></Field>
             </div>
           </Part>
@@ -313,7 +330,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
           <Part number={2} title={s.t("s_account", "Account selection")}>
             <div className="grid gap-2 sm:grid-cols-2">
               <Field label={purchase ? s.t("dr_account", "DR account") : s.t("cr_account", "CR account")}><span className={cn(INPUT, LOCKED, "flex h-auto min-h-11 items-center py-1 sm:h-auto sm:min-h-9")}><bdi>{named(fixedAccount) || "—"}</bdi></span></Field>
-              <AccountPicker label={purchase ? s.t("cr_search", "CR account: search number or name") : s.t("dr_search", "DR account: search number or name")} accounts={list} value={accountId} bad={tried && problems.includes("account")} onPick={setAccountId} placeholder={s.t("search", "Search number or name")} none={s.t("no_account", "No account found.")} />
+              <AccountPicker label={purchase ? s.t("cr_account", "CR account") : s.t("dr_account", "DR account")} accounts={list} value={accountId} bad={tried && problems.includes("account")} onPick={setAccountId} placeholder={s.t("search", "Search number or name")} none={s.t("no_account", "No account found.")} />
             </div>
           </Part>
 
@@ -366,7 +383,7 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
             {category === "cash" && <>
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
                 {text("receiverName", purchase ? s.t("f_receiver", "Receiver name") : s.t("f_giver", "Name of the person who paid"), { required: true })}
-                {text("receiverMobile", s.t("f_mobile", "Mobile number"), { type: "tel", required: mobileRequired })}
+                {text("receiverMobile", s.t("f_mobile", "Mobile number"), { type: "tel", required: mobileRequired || !editing })}
                 <Field label={s.t("f_id_type", "ID type")}>
                   <select data-testid="bpe-idType" value={draft.idType ?? ""} className={INPUT} onChange={(event) => set({ idType: (event.target.value || undefined) as Draft["idType"] })}><option value="">{s.t("choose", "Choose")}</option>{ID_TYPES.map((type) => <option key={type} value={type}>{idText(s.t, type)}</option>)}</select>
                 </Field>
@@ -382,17 +399,18 @@ export function PaymentEntryDialog({ lang, bill, accounts, fixedAccount, country
               {text("packageDetails", s.t("f_package", "Package details"))}{fileRow("slip", s.t("slip_exchange", "Exchange slip"))}
             </>}
             {category === "business" && <>
-              <div className={grid}>{text("customerName", s.t("f_invoice_name", "Invoice name"), { required: true })}{text("number", s.t("f_invoice_no", "Invoice number"))}{fileRow("slip", s.t("slip_business", "Document"))}</div>
+              <div className={grid}>{text("customerName", s.t("f_invoice_name", "Invoice name"), { required: true })}{text("number", s.t("f_invoice_no", "Invoice number"), { required: !editing })}{fileRow("slip", s.t("slip_business", "Document"))}</div>
             </>}
             {fileError && <p role="alert" className="text-[13px] font-semibold text-red-700 dark:text-red-300">{fileError}</p>}
           </Part>
 
           <Part number={4} title={s.t("s_amount", "Amount and posting")}>
-            <div className={cn("grid grid-cols-2 gap-2", twoCurrencies ? "sm:grid-cols-[minmax(0,2fr)_116px_minmax(0,2fr)_minmax(0,1fr)]" : "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
-              <Field label={s.t("amount", "Amount")} required><span className="relative block"><input data-testid="bpe-amount" inputMode="decimal" dir="ltr" value={amount} onChange={(event) => setAmount(event.target.value)} className={cn(INPUT, "text-end font-semibold tabular-nums", tried && (problems.includes("amount") || problems.includes("over")) && RED)} style={{ paddingRight: 52, paddingLeft: 10 }} /><span aria-hidden className="absolute inset-y-0 right-2.5 grid place-items-center text-xs text-slate-600">{bill.billCurrency}</span></span></Field>
-              {twoCurrencies && <Field label={s.t("rate", "Exchange rate")} required><span className="relative block"><span aria-hidden className="absolute inset-y-0 left-2.5 grid place-items-center font-semibold">{bill.operator === "div" ? "÷" : "×"}</span><input data-testid="bpe-rate" inputMode="decimal" dir="ltr" readOnly={rateLocked} value={rate} onChange={(event) => setRate(event.target.value)} style={{ paddingLeft: 26, paddingRight: 8 }} className={cn(INPUT, "text-end tabular-nums", rateLocked && LOCKED, tried && problems.includes("rate") && RED)} /></span></Field>}
-              {twoCurrencies && <div className="min-w-0"><span className={LABEL}>{s.t("final_amount", "Final amount")}</span><div dir="ltr" className={cn(INPUT, LOCKED, "flex items-center justify-end gap-2.5 font-semibold tabular-nums")}><output data-testid="bpe-final">{money2(final)}</output><span className="text-xs font-normal text-slate-600">{bill.finalCurrency}</span></div></div>}
-              <div className="min-w-0"><span className={LABEL}>{s.t("posting_side", "Posting side")}</span><span className={cn(INPUT, LOCKED, "flex items-center")}>{purchase ? s.t("debit_dr", "Debit (DR)") : s.t("credit_cr", "Credit (CR)")}</span></div>
+            <div className={cn("grid grid-cols-2 gap-2", twoCurrencies ? "sm:grid-cols-[minmax(0,2fr)_84px_52px_minmax(0,2fr)_minmax(0,1fr)]" : "sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+              <Field label={s.t("amount", "Amount")} required><span className="relative block"><input data-testid="bpe-amount" inputMode="decimal" dir="ltr" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} className={cn(INPUT, "font-semibold tabular-nums", tried && (problems.includes("amount") || problems.includes("over")) && RED)} style={{ paddingRight: 52, paddingLeft: 10 }} /><span aria-hidden className="absolute inset-y-0 right-2.5 grid place-items-center text-xs text-slate-600">{bill.billCurrency}</span></span></Field>
+              {twoCurrencies && <Field label={s.t("rate_short", "Rate")} required><input data-testid="bpe-rate" inputMode="decimal" dir="ltr" readOnly={rateLocked} value={rate} onChange={(event) => setRate(event.target.value)} className={cn(INPUT, "tabular-nums", rateLocked && LOCKED, tried && problems.includes("rate") && RED)} /></Field>}
+              {twoCurrencies && <Field label="× / ÷"><select data-testid="bpe-operator" dir="ltr" disabled={rateLocked} value={operator} onChange={(event) => setOperator(event.target.value as FxOperator)} className={cn(INPUT, "px-1.5 font-semibold", rateLocked && LOCKED)}><option value="mul">×</option><option value="div">÷</option></select></Field>}
+              {twoCurrencies && <div className="min-w-0"><span className={LABEL}>{s.t("final_amount", "Final amount")}</span><div dir="ltr" className={cn(INPUT, LOCKED, "flex items-center justify-between gap-2.5 font-semibold tabular-nums")}><output data-testid="bpe-final">{money2(final)}</output><span className="text-xs font-normal text-slate-600">{bill.finalCurrency}</span></div></div>}
+              <div className="min-w-0"><span className={LABEL}>{s.t("posting_side", "Posting side")}</span><span className={cn(INPUT, LOCKED, "flex items-center")}>{purchase ? `DR · ${s.t("debit", "Debit")}` : `CR · ${s.t("credit", "Credit")}`}</span></div>
             </div>
           </Part>
 
