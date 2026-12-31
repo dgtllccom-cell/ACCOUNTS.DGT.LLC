@@ -14,6 +14,7 @@ import { documentName } from "@/lib/reports/trade-documents/document-names";
 import type { TradeDocumentInput, TradeLineItem, TradeParty } from "@/lib/reports/trade-documents/types";
 import { invoiceQrSvg, isReal, money, num, prepareInvoiceData } from "./shared";
 import type { InvoiceTemplateFlags } from "./types";
+import { reportLineTitles } from "./booking-reports-block";
 
 export const OFFICE_TEMPLATE_ID = "dgt_office" as const;
 
@@ -70,6 +71,13 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
   const withPrice = !d.isPacking;
   const showTax = withPrice && flags.showTax && has(goods, "taxAmount");
   const basis = goods.map((g) => priceBasisLabel(g).replace(/^Per /, ""));
+  // a bill made in one currency and settled in another (PKR bill, AED books): its frozen rate and each line in the final
+  // currency print as two columns (owner 31-Dec-2026); either can be left out under Settings → Table columns
+  const rate = Number(input.exchangeRate);
+  const local = input.functionalCurrency;
+  const foreign = rate > 0 && rate !== 1 && isReal(local) && local !== cur;
+  const fxSign = input.exchangeRateDivides ? "÷" : "×";
+  const localOf = (g: TradeLineItem) => (isReal(g.amount) ? localLineAmount(g, rate, !!input.exchangeRateDivides) : null);
   const pair = (gross: unknown, net: unknown) => (isReal(gross) || isReal(net) ? [gross, net].map((v) => (isReal(v) ? num(v) : "—")).join("\n") : "");
   const COLUMNS: Array<[key: string, label: string, align: PrintColumn["align"], width: number, shown: boolean, cell: (g: TradeLineItem, i: number) => string, total?: string]> = [
     ["sn", tt("col_sr"), "center", 5, true, (_g, i) => String(i + 1)],
@@ -89,15 +97,14 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
     ["rate", `${taxWord} %`, "end", 7, showTax, taxRate],
     ["tax", taxWord, "end", 10, showTax, (g) => (isReal(g.taxAmount) ? money(g.taxAmount) : ""), isReal(totals.taxAmount) ? money(totals.taxAmount) : ""],
     ["final", tt("col_final_amount"), "end", 12, showTax, (g) => (isReal(g.amount) ? money(Number(g.amount) + (Number(g.taxAmount) || 0)) : "")],
+    ["fx", tt("exchange_rate"), "end", 9, withPrice && foreign, (g) => (isReal(g.amount) ? `\u2066${fxSign} ${exactRate(rate)}\u2069` : "")],
+    ["local", `${tt("col_final_amount")}\n${local ?? ""}`, "end", 13, withPrice && foreign, (g) => { const v = localOf(g); return v === null ? "" : money(v); }, foreign ? money(goods.reduce((s2, g) => s2 + (localOf(g) ?? 0), 0)) : ""],
   ];
   const used = COLUMNS.filter((c) => c[4]);
 
   // ── totals ──
   const taxTotal = isReal(totals.taxAmount) ? Number(totals.taxAmount) : sum(goods, "taxAmount");
   const grand = Number(totals.grandTotal ?? totals.subTotal ?? goods.reduce((s, g) => s + (Number(g.amount) || 0), 0));
-  const rate = Number(input.exchangeRate);
-  const local = input.functionalCurrency;
-  const foreign = rate > 0 && rate !== 1 && isReal(local) && local !== cur;
   const line = (key: string, value: unknown): PrintField[] => (isReal(value) ? [{ label: tt(key), value: `${money(value)} ${cur}` }] : []);
   const localTotal = foreign ? localLineAmount({ amount: grand }, rate, !!input.exchangeRateDivides) : null;
   const sums: NonNullable<PrintDocument["totals"]> = withPrice ? [
@@ -106,7 +113,7 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
     { label: tt("grand_total"), value: `${money(grand)} ${cur}`, strong: true },
     ...line("advance", totals.advanceAmount), ...line("balance", totals.balanceAmount),
     ...(foreign ? [{ label: tt("exchange_rate"), value: input.exchangeRateDivides ? `1 ${local} = ${exactRate(rate)} ${cur}` : `1 ${cur} = ${exactRate(rate)} ${local}` }] : []),
-    ...(localTotal !== null ? [{ label: tt("functional_total"), value: `${money(localTotal)} ${local}` }] : []),
+    ...(localTotal !== null ? [{ label: tt("final_currency_total"), value: `${money(localTotal)} ${local}` }] : []),
   ] : [];
 
   // ── references, delivery, transport ──
@@ -127,7 +134,8 @@ export function officeInvoiceDocument(input: TradeDocumentInput, flags: InvoiceT
   const route = new Set(d.isContract ? [...d.deliveryRows, ...d.transportRows].map((r) => r.label) : []);
   const terms = d.isContract ? fields.filter((f) => route.has(f.label)).map((f) => `${f.label}: ${f.value}`) : [];
   const sections: NonNullable<PrintDocument["sections"]> = d.isContract && input.bookingReports
-    ? ([["sec_transport", input.bookingReports.loading], ["col_qty", input.bookingReports.quantity], ["payment_terms", input.bookingReports.payment], ["notes", input.bookingReports.final]] as const).filter(([, v]) => isReal(v)).map(([k, v]) => ({ title: tt(k), columns: [], rows: [], empty: String(v) }))
+    // the same headings as the reports sheet and Settings → Lines (one tick per report)
+    ? reportLineTitles(lang as never).map(([k, title]) => [title, input.bookingReports?.[k]] as const).filter(([, v]) => isReal(v)).map(([title, v]) => ({ title, columns: [], rows: [], empty: String(v) }))
     : [];
   if (input.docType === "tax_invoice" && showTax) {
     // the tax of the lines added up by HS code, as the bill saved them

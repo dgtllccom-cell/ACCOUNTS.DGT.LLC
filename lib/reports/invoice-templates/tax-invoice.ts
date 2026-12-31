@@ -10,6 +10,9 @@ import type { InvoiceTemplateFlags } from "./types";
 import { localLineAmount } from "@/lib/reports/trade-documents/line-money";
 import { t as tUi } from "@/lib/i18n/ui";
 import { esc, prepareInvoiceData, documentShell, money, num, isReal, invoiceQrSvg } from "./shared";
+import { cleanFormDesign } from "@/lib/print-templates/form-design";
+import { sameHeading } from "@/lib/i18n/print-documents";
+import { withSettingLines } from "./booking-reports-block";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const dash = (v: unknown) => (isReal(v) ? esc(String(v)) : "—");
@@ -126,6 +129,25 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
   // "GST" / "GSTIN" in India (lib/tax/country-tax-terms.ts). Without them the UAE words are used, as before.
   const TAX = esc(String(input.taxTerms?.taxLabel || "VAT").toUpperCase());
   const TAXID = esc(String(input.taxTerms?.taxIdLabel || "TRN").toUpperCase());
+  // owner 31-Dec-2026: a bill made in one currency and settled in another (a PKR bill on AED books) shows its frozen rate and
+  // each line in the final currency, in the table and in the totals; each can be ticked off under Settings (the same
+  // headings as the Office layout, so one tick serves both layouts). Local bills are already printed in local currency.
+  const fxRate = Number(input.exchangeRate);
+  const fxLocal = String(input.functionalCurrency || "").trim().toUpperCase();
+  const fxForeign = input.tradeScope !== "local" && fxRate > 0 && fxRate !== 1 && !!fxLocal && fxLocal !== String(cur).toUpperCase();
+  const fxDiv = !!input.exchangeRateDivides;
+  const design = cleanFormDesign(flags.design);
+  const colOff = (h: string) => !!design?.hideColumns?.some((x) => sameHeading(x, h));
+  const lineOff = (h: string) => !!design?.hideLines?.some((x) => sameHeading(x, h));
+  const fxHead = tUi(lang, "tdoc.exchange_rate" as never, "Exchange rate");
+  const localHead = `${tUi(lang, "tdoc.col_final_amount" as never, "Final amount")} / ${fxLocal}`;
+  const fxTotalLabel = tUi(lang, "tdoc.final_currency_total" as never, "Total in final currency");
+  const showFxCol = fxForeign && !colOff(fxHead);
+  const showLocalCol = fxForeign && !colOff(localHead);
+  const lineLocal = (li: TradeLineItem) => (li.amount == null ? null : localLineAmount(li, fxRate, fxDiv));
+  const localSum = goods.reduce((sum, li) => sum + (lineLocal(li) ?? 0), 0);
+  const localGrand = totals.grandTotal != null ? localLineAmount({ amount: Number(totals.grandTotal) }, fxRate, fxDiv) : localSum;
+  const fxText = fxDiv ? `1 ${fxLocal} = ${fxRate.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${cur}` : `1 ${cur} = ${fxRate.toLocaleString("en-US", { maximumFractionDigits: 8 })} ${fxLocal}`;
   const vatTotalLabel = (zeroVatSingle ? W("total_tax_zero", "Total {tax} (0% on this item)") : W("total_tax", "Total {tax}")).replace("{tax}", TAX).toUpperCase();
 
   const goodsRows = goods.length
@@ -148,9 +170,11 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
           <td class="c">${vatPctText(li)}<div class="sm">${Number.isFinite(vat) ? `${esc(cur)} ${esc(money(vat))}` : "—"}</div></td>
           <td class="r">${Number.isFinite(vat) ? esc(money(vat)) : "—"}</td>
           <td class="r b">${li.amount != null ? esc(money(finalAmt)) : "—"}</td>
+          ${showFxCol ? `<td class="c" dir="ltr">${li.amount != null ? `${fxDiv ? "÷" : "×"} ${esc(fxRate.toLocaleString("en-US", { maximumFractionDigits: 8 }))}` : "—"}</td>` : ""}
+          ${showLocalCol ? `<td class="r b">${lineLocal(li) != null ? esc(money(lineLocal(li))) : "—"}</td>` : ""}
         </tr>`;
       }).join("")
-    : `<tr><td colspan="12" class="c">${WE("no_goods", "No goods lines on this transaction.")}</td></tr>`;
+    : `<tr><td colspan="${12 + (showFxCol ? 1 : 0) + (showLocalCol ? 1 : 0)}" class="c">${WE("no_goods", "No goods lines on this transaction.")}</td></tr>`;
 
   const pricing = [
     totalPacks && netPerCarton !== null ? `${num(totalPacks)} ${unitWord} × ${w3(netPerCarton)} ${kgW} ${WU("net", "Net")}` : null,
@@ -323,8 +347,10 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
             <th style="width:6%">${TAX} %</th>
             <th style="width:6%">${TAX}<br/>${esc(cur)}</th>
             <th style="width:8%">${WE("final_col", "Final")}<br/>${esc(cur)}</th>
+            ${showFxCol ? `<th style="width:6%">${esc(fxHead)}</th>` : ""}
+            ${showLocalCol ? `<th style="width:9%">${esc(tUi(lang, "tdoc.col_final_amount" as never, "Final amount"))}<br/>${esc(fxLocal)}</th>` : ""}
           </tr></thead>
-          <tbody>${goodsRows}<tr class="fill"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+          <tbody>${goodsRows}<tr class="fill">${"<td></td>".repeat(12 + (showFxCol ? 1 : 0) + (showLocalCol ? 1 : 0))}</tr></tbody>
           <tfoot><tr>
             <td colspan="4" class="b">${esc(tUi(lang, "dgtc.total" as never, "TOTAL"))}</td>
             <td class="c b">${isReal(totalPacks) ? `${esc(num(totalPacks))} ${esc(unitWord)}` : "—"}</td>
@@ -335,6 +361,8 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
             <td></td>
             <td class="r b">${totals.taxAmount != null ? esc(money(totals.taxAmount)) : "—"}</td>
             <td class="r b">${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td>
+            ${showFxCol ? "<td></td>" : ""}
+            ${showLocalCol ? `<td class="r b">${localGrand != null ? esc(money(localGrand)) : "—"}</td>` : ""}
           </tr></tfoot>
         </table>
       </div>
@@ -345,7 +373,7 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
             <td style="width:55%;padding:0">
               <div style="padding:4px 6px;border-bottom:1px solid #000">
                 <div class="sec">${WE("bill_details", "Bill details")}:</div>
-                ${billDetails.length ? billDetails.map((p) => `<div class="v">${esc(p)}</div>`).join("") : `<div class="v">—</div>`}
+                ${billDetails.length ? billDetails.flatMap((p) => String(p).split(/\n+/)).filter((l) => l.trim()).map((l) => `<div class="v" dir="auto" style="unicode-bidi:plaintext">${esc(l)}</div>`).join("") : `<div class="v">—</div>`}
               </div>
               <div class="bank" style="padding:4px 6px">
                 <div class="sec">${WE("bank_details", "Bank details")}:</div>
@@ -365,6 +393,8 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
                 <tr><td class="n">${esc(W("total_amount_before", "Total amount (before {tax})").replace("{tax}", String(input.taxTerms?.taxLabel || "VAT")).toUpperCase())}</td><td class="v">${esc(cur)} ${totals.subTotal != null ? esc(money(totals.subTotal)) : "—"}</td></tr>
                 <tr><td class="n">${esc(vatTotalLabel)}</td><td class="v">${esc(cur)} ${totals.taxAmount != null ? esc(money(totals.taxAmount)) : "—"}</td></tr>
                 <tr class="grand"><td class="n">${esc(W("final_amount", "Final amount").toUpperCase())}</td><td class="v">${esc(cur)} ${totals.grandTotal != null ? esc(money(totals.grandTotal)) : "—"}</td></tr>
+                ${fxForeign && !lineOff(fxHead) ? `<tr><td class="n">${esc(fxHead.toUpperCase())}</td><td class="v" dir="ltr">${esc(fxText)}</td></tr>` : ""}
+                ${fxForeign && !lineOff(fxTotalLabel) && localGrand != null ? `<tr class="grand"><td class="n">${esc(fxTotalLabel.toUpperCase())}</td><td class="v">${esc(fxLocal)} ${esc(money(localGrand))}</td></tr>` : ""}
                 ${dEn.amountInWords ? `<tr><td colspan="2" class="words">${esc(String(dEn.amountInWords))}</td></tr>` : ""}
               </table>
               <div style="border-top:1px solid #000;padding:3px 6px">
@@ -387,9 +417,9 @@ export function renderTaxInvoice(booked: TradeDocumentInput, flags: InvoiceTempl
     </div>
   `;
 
-  return documentShell({
+  return withSettingLines(documentShell({
     lang, dir: isRtl ? "rtl" : "ltr", title: headline, docNo: input.docNo, docTitle: headline,
     brandName: dEn.brandName, stamp: dEn.stamp, orientation: landscape ? "landscape" : "portrait", style, body,
     autoPrint: input.autoPrint, pageLabel: dEn.pageLabel, ofLabel: dEn.ofLabel,
-  });
+  }), fxForeign ? [fxHead, fxTotalLabel] : []);
 }

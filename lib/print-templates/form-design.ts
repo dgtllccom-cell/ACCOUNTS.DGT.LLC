@@ -58,7 +58,8 @@ export function partsOf(doc: PrintDocument): DocumentParts {
   const role = (p: PrintPart) => (p.startsWith("party_") ? doc.parties?.[Number(p.slice(6)) - 1]?.role : undefined);
   return {
     parts: PRINT_PARTS.filter((p) => has[p]).map((id) => ({ id, ...(role(id) ? { label: role(id) } : {}) })),
-    lines: [...new Set([...(doc.fields ?? []).map((f) => f.label), ...(doc.sections ?? []).map((x) => x.title)])],
+    // every line of the totals box too (exchange rate, total in the final currency ...), so each can be ticked off
+    lines: [...new Set([...(doc.fields ?? []).map((f) => f.label), ...(doc.sections ?? []).map((x) => x.title), ...(doc.totals ?? []).map((x) => x.label)])],
   };
 }
 
@@ -72,7 +73,7 @@ export function leaveOutParts(doc: PrintDocument, design: Pick<FormDesign, "hide
     ...(off("number") ? { number: null } : {}), ...(off("date") ? { date: null } : {}),
     parties: doc.parties?.filter((_p, i) => !off(`party_${i + 1}` as PrintPart)),
     fields: off("details") ? [] : doc.fields?.filter((f) => line(f.label)), sections: doc.sections?.filter((x) => line(x.title)),
-    ...(off("goods") ? { columns: [], rows: [], foot: undefined } : {}), ...(off("totals") ? { totals: [] } : {}),
+    ...(off("goods") ? { columns: [], rows: [], foot: undefined } : {}), ...(off("totals") ? { totals: [] } : { totals: doc.totals?.filter((x) => line(x.label)) }),
     ...(off("words") ? { amountWords: null } : {}), ...(off("qr") ? { qrSvg: null } : {}), ...(off("bank") ? { bank: [] } : {}),
     ...(off("terms") ? { terms: [] } : {}), ...(off("notes") ? { notes: null } : {}), ...(off("signatures") ? { signatures: [] } : {}),
   };

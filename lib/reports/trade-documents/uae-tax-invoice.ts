@@ -10,6 +10,7 @@ import { t } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import { brandLinesFor } from "@/lib/reports/resolve-document-branding";
+import { fxConvert, fxRateText } from "./line-money";
 import type { TradeDocumentInput, TradeLineItem } from "./types";
 
 function esc(v: unknown): string {
@@ -71,8 +72,8 @@ export function buildUaeTaxInvoiceHtml(input: TradeDocumentInput): string {
   // Exchange rate and functional-currency total, as on the standard layout: shown only when the sale is in a foreign currency.
   const fxRate = carried(input.exchangeRate);
   const fxLines = fxRate !== null && fxRate !== 1 && isReal(input.functionalCurrency) && input.functionalCurrency !== input.currency
-    ? `<tr><td>${esc(tt("tdoc.exchange_rate", "Exchange Rate (frozen)"))}</td><td>1 ${esc(input.currency)} = ${num(fxRate)} ${esc(input.functionalCurrency)}</td></tr>
-        <tr><td>${esc(tt("tdoc.functional_total", "Total in Functional Currency"))}</td><td>${grand !== null ? money(grand * fxRate) : "—"} ${esc(input.functionalCurrency)}</td></tr>`
+    ? `<tr><td>${esc(tt("tdoc.exchange_rate", "Exchange Rate (frozen)"))}</td><td>${esc(fxRateText(input))}</td></tr>
+        <tr><td>${esc(tt("tdoc.final_currency_total", "Total in final currency"))}</td><td>${grand !== null ? money(fxConvert(grand, input)) : "—"} ${esc(input.functionalCurrency)}</td></tr>`
     : "";
   const brandLines = brandLinesFor(b);
   const trnSeller = isReal(b.taxNumber) ? b.taxNumber! : null;

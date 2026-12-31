@@ -8162,6 +8162,8 @@ export type UiKey =
   | "acct.apv_loading_profile" | "acct.apv_back_to_account_register" | "acct.apv_profile_not_found" | "acct.apv_account_profile" | "acct.apv_statements" | "acct.apv_account_statement" | "acct.apv_download_share" | "acct.apv_download_report" | "acct.apv_email_report" | "acct.apv_whatsapp_report" | "acct.apv_share_report" | "acct.apv_system_audit" | "acct.apv_city_serial" | "acct.apv_branch_currency" | "acct.apv_erp_branch_profile_section" | "acct.apv_structural_mapping" | "acct.apv_customer_profile" | "acct.apv_linked_bank_profile" | "acct.apv_account_technical_specs" | "acct.apv_master_file" | "acct.apv_scope_registry" | "acct.apv_account_audit_history_trail" | "acct.apv_action_colon" | "acct.apv_realtime_journal_msg" | "acct.apv_entry_date" | "acct.apv_voucher_ref_no" | "acct.apv_usd_rate" | "acct.apv_usd_amount" | "acct.apv_no_journal_entries_found" | "acct.apv_no_active_transactions_filter" | "acct.apv_back_to_setup_report" | "acct.apv_search_journal_ph" | "acct.apv_actions_menu"
   | "acct.apv_customer_owner" | "acct.apv_manual_ref_no" | "acct.apv_journal_code" | "acct.apv_account_category" | "acct.apv_account_profile_colon" | "acct.apv_account_number_colon" | "acct.apv_journal_colon" | "acct.apv_type_colon" | "acct.apv_link_colon" | "acct.apv_account_no_colon" | "acct.apv_profile_link_copied" | "acct.apv_source_journal" | "acct.apv_voucher_ref_no_slash" | "acct.apv_net_amount"
   | "acct.apv_failed_load_account_details"
+  | "acct.apv_doc_trn"
+  | "acct.apv_no_documents"
   | "acct.agrv_no_chart_data" | "acct.agrv_filter_by_date" | "acct.agrv_apply_date" | "acct.agrv_country_financial_breakdown" | "acct.agrv_clear_selection_all_countries" | "acct.agrv_general_report" | "acct.agrv_debit_receivables" | "acct.agrv_credit_payables" | "acct.agrv_user_branch" | "acct.agrv_dr_colon" | "acct.agrv_cr_colon" | "acct.agrv_bal_colon" | "acct.agrv_count_word" | "acct.agrv_aggregated" | "acct.agrv_archived" | "acct.agrv_loading_accounts_registry" | "acct.agrv_account_verification" | "acct.agrv_review_account_details_sub" | "acct.agrv_account_info" | "acct.agrv_workspace" | "acct.agrv_print_info" | "acct.agrv_no_account_selected" | "acct.agrv_click_account_registry_msg"
   | "acct.agrv_failed_load_account_report" | "acct.agrv_unknown_country" | "acct.agrv_account_register_report" | "acct.agrv_hide_branches" | "acct.agrv_view_branches"
   | "acct.agrv_account_master_registry_search"
@@ -30451,6 +30453,8 @@ const en: Dict = {
   "acct.apv_voucher_ref_no_slash": "Voucher/Ref No",
   "acct.apv_net_amount": "Net Amount",
   "acct.apv_failed_load_account_details": "Failed to load account details",
+  "acct.apv_doc_trn": "Tax Registration (TRN)",
+  "acct.apv_no_documents": "No documents recorded for this account yet.",
   "acct.agrv_no_chart_data": "No chart data available.",
   "acct.agrv_filter_by_date": "Filter by Date",
   "acct.agrv_apply_date": "Apply Date",
@@ -38353,6 +38357,7 @@ const en: Dict = {
   "tdoc.sec_goods": "Description & Value of Goods",
   "tdoc.exchange_rate": "Exchange Rate (frozen)",
   "tdoc.functional_total": "Total in Functional Currency",
+  "tdoc.final_currency_total": "Total in final currency",
   "tdoc.sec_financial": "Financial Summary",
   "tdoc.subtotal": "Subtotal",
   "tdoc.freight": "Freight",
@@ -70119,6 +70124,8 @@ const ur: Dict = {
   "acct.apv_voucher_ref_no_slash": "واؤچر/حوالہ نمبر",
   "acct.apv_net_amount": "خالص رقم",
   "acct.apv_failed_load_account_details": "اکاؤنٹ کی تفصیلات لوڈ کرنے میں ناکامی",
+  "acct.apv_doc_trn": "ٹیکس رجسٹریشن (TRN)",
+  "acct.apv_no_documents": "اس اکاؤنٹ کے لیے ابھی کوئی دستاویز درج نہیں۔",
   "acct.agrv_no_chart_data": "کوئی چارٹ ڈیٹا دستیاب نہیں۔",
   "acct.agrv_filter_by_date": "تاریخ کے ذریعے فلٹر کریں",
   "acct.agrv_apply_date": "تاریخ لاگو کریں",
@@ -75577,6 +75584,7 @@ const ur: Dict = {
   "tdoc.sec_goods": "اشیاء کی تفصیل اور قیمت",
   "tdoc.exchange_rate": "شرحِ تبادلہ (منجمد)",
   "tdoc.functional_total": "فنکشنل کرنسی میں مجموعہ",
+  "tdoc.final_currency_total": "فائنل کرنسی میں کل رقم",
   "tdoc.sec_financial": "مالی خلاصہ",
   "tdoc.subtotal": "ذیلی مجموعہ",
   "tdoc.freight": "مال برداری",
@@ -107361,6 +107369,8 @@ const ar: Dict = {
   "acct.apv_voucher_ref_no_slash": "رقم السند/المرجع",
   "acct.apv_net_amount": "صافي المبلغ",
   "acct.apv_failed_load_account_details": "فشل تحميل تفاصيل الحساب",
+  "acct.apv_doc_trn": "التسجيل الضريبي (TRN)",
+  "acct.apv_no_documents": "لا توجد مستندات مسجلة لهذا الحساب بعد.",
   "acct.agrv_no_chart_data": "لا توجد بيانات رسم بياني متاحة.",
   "acct.agrv_filter_by_date": "تصفية حسب التاريخ",
   "acct.agrv_apply_date": "تطبيق التاريخ",
@@ -112815,6 +112825,7 @@ const ar: Dict = {
   "tdoc.sec_goods": "وصف وقيمة البضائع",
   "tdoc.exchange_rate": "سعر الصرف (مُثبَّت)",
   "tdoc.functional_total": "الإجمالي بالعملة الوظيفية",
+  "tdoc.final_currency_total": "الإجمالي بالعملة النهائية",
   "tdoc.sec_financial": "الملخص المالي",
   "tdoc.subtotal": "الإجمالي الفرعي",
   "tdoc.freight": "الشحن",
@@ -144629,6 +144640,8 @@ const fa: Dict = {
   "acct.apv_voucher_ref_no_slash": "شماره سند/مرجع",
   "acct.apv_net_amount": "مبلغ خالص",
   "acct.apv_failed_load_account_details": "بارگیری جزئیات حساب ناموفق بود",
+  "acct.apv_doc_trn": "ثبت مالیاتی (TRN)",
+  "acct.apv_no_documents": "هنوز هیچ سندی برای این حساب ثبت نشده است.",
   "acct.agrv_no_chart_data": "هیچ داده نموداری موجود نیست.",
   "acct.agrv_filter_by_date": "فیلتر بر اساس تاریخ",
   "acct.agrv_apply_date": "اعمال تاریخ",
@@ -150103,6 +150116,7 @@ const fa: Dict = {
   "tdoc.sec_goods": "شرح و ارزش کالا",
   "tdoc.exchange_rate": "نرخ ارز (ثابت‌شده)",
   "tdoc.functional_total": "جمع به ارز عملیاتی",
+  "tdoc.final_currency_total": "جمع به ارز نهایی",
   "tdoc.sec_financial": "خلاصه مالی",
   "tdoc.subtotal": "جمع فرعی",
   "tdoc.freight": "کرایه حمل",
@@ -181924,6 +181938,8 @@ const ps: Dict = {
   "acct.apv_voucher_ref_no_slash": "رسید/حواله شمیره",
   "acct.apv_net_amount": "خالص اندازه",
   "acct.apv_failed_load_account_details": "د حساب توضیحاتو پورته کول ناکام شول",
+  "acct.apv_doc_trn": "مالیاتي ثبت (TRN)",
+  "acct.apv_no_documents": "د دې حساب لپاره تر اوسه کوم سند نه دی ثبت شوی.",
   "acct.agrv_no_chart_data": "هیڅ چارټ ډېټا شتون نلري.",
   "acct.agrv_filter_by_date": "د نیټې له مخې فلټر کول",
   "acct.agrv_apply_date": "نیټه پلي کړئ",
@@ -187389,6 +187405,7 @@ const ps: Dict = {
   "tdoc.sec_goods": "د توکو تفصیل او ارزښت",
   "tdoc.exchange_rate": "د تبادلې نرخ (منجمد)",
   "tdoc.functional_total": "په فعالي اسعارو کې ټول",
+  "tdoc.final_currency_total": "په وروستي اسعارو کې ټوله",
   "tdoc.sec_financial": "مالي لنډیز",
   "tdoc.subtotal": "فرعي مجموعه",
   "tdoc.freight": "د بار وړلو کرایه",
