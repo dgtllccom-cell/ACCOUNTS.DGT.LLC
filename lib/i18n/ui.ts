@@ -19411,6 +19411,7 @@ export type UiKey =
   | "s5v.total_items"
   | "s5v.total_value"
   | "s5v.voucher_title"
+  | "pbk.item_already_listed"
   | "pbk.loading_country"
   | "pbk.loading_date"
   | "pbk.loading_details"
@@ -39431,6 +39432,7 @@ const en: Dict = {
   "s5v.total_items": "Total items",
   "s5v.total_value": "Total transaction value",
   "s5v.voucher_title": "Purchase Booking Order",
+  "pbk.item_already_listed": "This item is already in the list with the same quantity and price. Add it again?",
   "pbk.loading_country": "Loading Country",
   "pbk.loading_date": "Loading Date",
   "pbk.loading_details": "Loading Details",
@@ -76329,6 +76331,7 @@ const ur: Dict = {
   "s5v.total_items": "کل آئٹمز",
   "s5v.total_value": "کل لین دین کی مالیت",
   "s5v.voucher_title": "پرچیز بکنگ آرڈر",
+  "pbk.item_already_listed": "یہ آئٹم اسی مقدار اور قیمت کے ساتھ پہلے سے فہرست میں ہے۔ کیا دوبارہ شامل کریں؟",
   "pbk.loading_country": "لوڈنگ کا ملک",
   "pbk.loading_date": "لوڈنگ کی تاریخ",
   "pbk.loading_details": "لوڈنگ کی تفصیلات",
@@ -113262,6 +113265,7 @@ const ar: Dict = {
   "s5v.total_items": "إجمالي الأصناف",
   "s5v.total_value": "إجمالي قيمة المعاملة",
   "s5v.voucher_title": "أمر حجز الشراء",
+  "pbk.item_already_listed": "هذا الصنف موجود في القائمة بنفس الكمية والسعر. هل تريد إضافته مرة أخرى؟",
   "pbk.loading_country": "بلد التحميل",
   "pbk.loading_date": "تاريخ التحميل",
   "pbk.loading_details": "تفاصيل التحميل",
@@ -150245,6 +150249,7 @@ const fa: Dict = {
   "s5v.total_items": "مجموع اقلام",
   "s5v.total_value": "ارزش کل معامله",
   "s5v.voucher_title": "سفارش رزرو خرید",
+  "pbk.item_already_listed": "این قلم با همین مقدار و قیمت در فهرست هست. دوباره اضافه شود؟",
   "pbk.loading_country": "کشور بارگیری",
   "pbk.loading_date": "تاریخ بارگیری",
   "pbk.loading_details": "جزئیات بارگیری",
@@ -187224,6 +187229,7 @@ const ps: Dict = {
   "s5v.total_items": "ټول توکي",
   "s5v.total_value": "د معاملې ټول ارزښت",
   "s5v.voucher_title": "د پېرود بکینګ امر",
+  "pbk.item_already_listed": "دا توکی په همدې مقدار او بیه دمخه په لیست کې دي. بیا یې ورزیات کړم؟",
   "pbk.loading_country": "د بارولو هېواد",
   "pbk.loading_date": "د بارولو نېټه",
   "pbk.loading_details": "د بارولو جزئیات",
