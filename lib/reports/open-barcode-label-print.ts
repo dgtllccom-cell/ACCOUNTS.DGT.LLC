@@ -63,7 +63,7 @@ export async function openBarcodeLabelPrint(items: BarcodeLabelItem[], opts?: { 
     .lbar { margin-top: 2mm; display: flex; justify-content: center; }
     .lbar svg { max-width: 100%; height: auto; }
     @media print { .label { border-color: #94a3b8; } }
-  </style></head><body>
+  </style></head><body data-no-document-qr="">
     <h1>${escapeHtml(heading)}</h1>
     ${skipped ? `<p class="skipped">${escapeHtml(studioWord("labels_skipped", lang).replace("{n}", String(skipped)))}</p>` : ""}
     <div class="sheet">${labels.join("")}</div>

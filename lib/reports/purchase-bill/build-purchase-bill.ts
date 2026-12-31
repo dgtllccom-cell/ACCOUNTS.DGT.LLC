@@ -170,7 +170,7 @@ export function renderPurchaseBill(i: PurchaseBillInput): string {
   const dgtLook = chosen.design === ORIGINAL_DESIGN || chosen.design === OFFICE_DEFAULT_DESIGN;
   return renderFlowDocument(leaveOutParts(purchaseBillDocument(i), chosen), {
     ...defaultOptions(PURCHASE_TRANSFER_BILL_KIND, i.lang), textSize: Math.round((86 * chosen.textSize) / 100), design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper, orientation: i.orientation ?? "portrait",
-    customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false,
+    customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: true,
   }, slimBillCss(chosen.textSize) + (dgtLook ? dgtBillCss() : "") + frameCss(design));
 }
 

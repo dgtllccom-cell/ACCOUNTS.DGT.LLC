@@ -1,3 +1,4 @@
+import { withoutDocumentQr } from "@/lib/reports/document-link";
 import { useState, useEffect } from "react";
 import type { FormDesign } from "@/lib/print-templates/form-design";
 import type { PrintTemplateStyle } from "@/lib/reports/print-template-style";
@@ -55,6 +56,13 @@ class PrintStore {
     title: string = "Print Document",
     extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign" | "message" | "start">,
   ) => {
+    // HR papers (salary, payroll, appraisal, employee records) are private: no public code that opens them on a phone
+    const privatePaper = String(extra?.templateKey || extra?.formKey || "").startsWith("hr-") || /employee record sheet|salary slip|payroll/i.test(title);
+    if (privatePaper) {
+      htmlContent = withoutDocumentQr(htmlContent);
+      const rebuild = extra?.rebuild;
+      if (rebuild) extra = { ...extra, rebuild: (o: Parameters<typeof rebuild>[0]) => withoutDocumentQr(rebuild(o)) } as typeof extra;
+    }
     this.setState({
       isOpen: true,
       htmlContent,
