@@ -15,12 +15,13 @@ export type AccountPaperData = {
   companies: { name: string; code: string; country: string }[]; banks: { name: string; number: string; iban: string; swift: string; branch: string; currency: string }[]; warehouses: { name: string; code: string; address: string }[];
   /** SVG of the QR and barcode, ready made */ codes?: string;
 };
-export const ACCOUNT_LOOKS = ["blue", "green", "lines", "opening"] as const;
+export const ACCOUNT_LOOKS = ["profile", "blue", "green", "lines", "opening"] as const;
 export type AccountLook = (typeof ACCOUNT_LOOKS)[number];
 const say = (lang: string) => (key: string, en: string) => t(lang as never, `apr.${key}` as never, en);
-export const lookName = (lang: string, l: AccountLook) => { const s = say(lang); return ({ blue: s("look_blue", "Blue panel"), green: s("look_green", "Green top"), lines: s("look_lines", "Simple lines"), opening: s("look_opening", "Account opening form") })[l]; };
-export function accountPaperParts(lang: string, look: AccountLook) {
+export const lookName = (lang: string, l: AccountLook) => { const s = say(lang); return ({ profile: s("look_profile", "Customer Account Profile"), blue: s("look_blue", "Blue panel"), green: s("look_green", "Green top"), lines: s("look_lines", "Simple lines"), opening: s("look_opening", "Account opening form") })[l]; };
+export function accountPaperParts(lang: string, look: AccountLook): { key: string; label: string; off?: boolean }[] {
   const s = say(lang);
+  if (look === "profile") return [["photo", s("photo", "Photo, name and QR code")], ["account", s("account", "Account details")], ["customer", s("customer", "Customer / party information")], ["company", s("companies", "Company information")], ["banks", s("banks", "Bank accounts")], ["usage", s("usage", "Where this account is used")], ["documents", s("documents", "Attached documents")], ["remarks", s("remarks", "Remarks")], ["sign", s("signatures", "Signatures")], ["fields", s("fields", "Check list of filled fields")]].map(([key, label]) => ({ key, label, off: key === "fields" }));
   return [{ key: "account", label: s("account", "Account details") }, { key: "companies", label: s("companies", "Company information") }, { key: "customer", label: s("customer", "Customer / party information") }, { key: "banks", label: s("banks", "Bank accounts") }, { key: "warehouses", label: s("warehouses", "Warehouses") }, { key: "codes", label: s("codes", "QR and barcode") }, { key: "remarks", label: s("remarks", "Remarks") }, ...(look === "opening" ? [{ key: "declaration", label: s("declaration", "Declaration") }] : []), { key: "sign", label: s("signatures", "Signatures") }];
 }
 

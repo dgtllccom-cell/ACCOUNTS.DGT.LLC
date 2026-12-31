@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { rtlLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { openMasterProfile, buildMasterProfileHtml } from "@/lib/reports/master-profiles";
+import { accountCardExtras } from "@/lib/reports/master-profiles/account-card-record";
 import { getLabel } from "./translations";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
 import { Th } from "@/components/ui/translated-th";
@@ -232,7 +233,7 @@ export function AccountProfileView({
 
         const fetchLiveAccountPromise = accountId
           ? apiGet<{ account: any; ledger: any }>(
-              `/api/erp/accounting/accounts/${encodeURIComponent(accountId)}?language=${encodeURIComponent(lang)}`
+              `/api/erp/accounting/accounts/${encodeURIComponent(accountId)}?usage=1&language=${encodeURIComponent(lang)}`
             ).catch(() => null)
           : Promise.resolve(null);
 
@@ -535,8 +536,8 @@ export function AccountProfileView({
         currency: b.currency ?? null,
         status: null,
       })),
-      remarks: [] as string[],
       activities: [] as string[],
+      ...accountCardExtras(liveAccount),
     };
   }
 

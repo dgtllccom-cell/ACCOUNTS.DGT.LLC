@@ -12,7 +12,7 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { printStore } from "@/lib/store/print-store";
 import type { BillCheck } from "@/lib/bill-check/model";
 import {
-  columnKey, documentColumns, documentName, documentParts, documentsOf, documentTitle, freshConfig, hasPacking, hasPrices, isPaper, renderDocument, shows, TEMPLATES, type DocConfig, type DocId, type DocTexts, type Part,
+  columnKey, documentColumns, documentName, documentParts, documentsOf, documentTitle, freshConfig, hasPacking, hasPrices, isPaper, ownProforma, proformaSwitches, renderDocument, shows, TEMPLATES, type DocConfig, type DocId, type DocTexts, type Part,
 } from "@/lib/bill-check/documents";
 import { renderBillCheckPrintHtml } from "@/lib/bill-check/print-html";
 import { receiptSwitches, renderReceipt, renderTransferPaper, reportSwitches, transferSwitches, type Switch } from "@/lib/bill-check/transfer";
@@ -48,7 +48,7 @@ export function PrintDocuments({ check, load, onClose, reportHidden, more, start
   const send = (start?: "pdf" | "whatsapp") => printStore.openPrint(html, name, { lang, start, formKey: `journal|bill-check|${doc}`, rebuild: ({ lang: l, orientation }) => draw(l, { ...cfg, landscape: orientation === "landscape" }) });
 
   const flip = (key: string, off?: boolean) => change({ ...cfg, on: { ...cfg.on, [key]: !shows(cfg, key, off) } });
-  const parts = documentParts(check, doc, shown);
+  const own = ownProforma(doc, cfg) ? proformaSwitches(s.lang) : null, parts = own ?? documentParts(check, doc, shown);
   const partRow = (p: Part) => {
     const on = shows(cfg, p.key, p.off), value = p.text === "bill" ? billText[p.key] ?? (p.key === "notify" ? check.notify : "") : paperText[p.key] ?? "";
     return (
@@ -58,8 +58,8 @@ export function PrintDocuments({ check, load, onClose, reportHidden, more, start
     );
   };
   const switches = (list: Switch[]) => list.map((x) => <SwitchRow key={x.key} label={x.label} on={shows(cfg, x.key, x.off)} onChange={() => flip(x.key, x.off)} testId={`jbc-sw-${x.key}`} />);
-  const columnRows = (pack: boolean, heading: string) => <Group title={heading} testId={`jbc-group-${pack ? "packing" : "goods"}`}>{documentColumns(check, pack, shown).map((x) => {
-    const key = columnKey(pack, x.key), on = shows(cfg, key, x.off), w = cfg.w[key] ?? 0;
+  const columnRows = (pack: boolean, heading: string) => <Group title={heading} testId={`jbc-group-${pack ? "packing" : "goods"}`}>{(own?.columns ?? documentColumns(check, pack, shown)).map((x) => {
+    const key = own ? x.key : columnKey(pack, x.key), on = shows(cfg, key, x.off), w = cfg.w[key] ?? 0;
     return <SwitchRow key={key} label={x.label} on={on} onChange={() => flip(key, x.off)} testId={`jbc-sw-${key}`}>
       {on ? <><button type="button" className={paperSmall} disabled={w <= -1} aria-label={`${s.t("narrower", "Narrower")} ${x.label}`} onClick={() => change({ ...cfg, w: { ...cfg.w, [key]: w - 1 } })}>−</button><button type="button" className={paperSmall} disabled={w >= 2} aria-label={`${s.t("wider", "Wider")} ${x.label}`} onClick={() => change({ ...cfg, w: { ...cfg.w, [key]: w + 1 } })}>+</button></> : null}</SwitchRow>;
   })}</Group>;

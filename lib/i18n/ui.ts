@@ -2,6 +2,81 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "acctprof.d_expiry"
+  | "pfi.sr"
+  | "pfi.product"
+  | "pfi.hs"
+  | "pfi.qty"
+  | "pfi.rate"
+  | "pfi.taxable"
+  | "pfi.amount"
+  | "pfi.total"
+  | "pfi.logo"
+  | "pfi.party"
+  | "pfi.refs"
+  | "pfi.route"
+  | "pfi.words"
+  | "pfi.bank"
+  | "pfi.taxbox"
+  | "pfi.terms"
+  | "pfi.sign"
+  | "pfi.tel"
+  | "pfi.web"
+  | "pfi.email"
+  | "pfi.no"
+  | "pfi.date"
+  | "pfi.ref_no"
+  | "pfi.ref_date"
+  | "pfi.ship_mode"
+  | "pfi.transport"
+  | "pfi.import_export"
+  | "pfi.import"
+  | "pfi.export"
+  | "pfi.awb"
+  | "pfi.tagline"
+  | "pfi.ms"
+  | "pfi.address"
+  | "pfi.phone"
+  | "pfi.place"
+  | "pfi.from"
+  | "pfi.to"
+  | "pfi.total_qty"
+  | "pfi.total_taxable"
+  | "pfi.total_vat"
+  | "pfi.total_amount"
+  | "pfi.bank_name"
+  | "pfi.bank_branch"
+  | "pfi.bank_account"
+  | "pfi.iban"
+  | "pfi.swift"
+  | "pfi.taxable_amount"
+  | "pfi.add_vat"
+  | "pfi.after_tax"
+  | "pfi.payment_terms"
+  | "pfi.due_date"
+  | "pfi.for"
+  | "acctprof.f_manual"
+  | "acctprof.f_license_type"
+  | "acctprof.f_company_status"
+  | "acctprof.f_tax_id"
+  | "acctprof.sec_company"
+  | "acctprof.box_id"
+  | "acctprof.box_date"
+  | "acctprof.box_by"
+  | "acctprof.e_side"
+  | "acctprof.u_purchase"
+  | "acctprof.u_local_purchase"
+  | "acctprof.u_sales"
+  | "acctprof.u_local_sales"
+  | "acctprof.u_advance"
+  | "acctprof.u_remaining"
+  | "acctprof.u_roznamcha"
+  | "acctprof.u_ledger"
+  | "apr.look_profile"
+  | "apr.photo"
+  | "apr.usage"
+  | "apr.documents"
+  | "apr.fields"
   | "crb.excellent"
   | "crb.good"
   | "crb.medium"
@@ -23174,6 +23249,81 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "acctprof.d_expiry": "Expiry Date",
+  "pfi.sr": "Sr. No.",
+  "pfi.product": "Name of Product / Service",
+  "pfi.hs": "HS Code (HSN/SAC)",
+  "pfi.qty": "Qty",
+  "pfi.rate": "Rate",
+  "pfi.taxable": "Taxable Value",
+  "pfi.amount": "Amount",
+  "pfi.total": "Total",
+  "pfi.logo": "Logo",
+  "pfi.party": "Customer / supplier details",
+  "pfi.refs": "Numbers and dates",
+  "pfi.route": "Loading and receiving country",
+  "pfi.words": "Amount in Words",
+  "pfi.bank": "Bank details",
+  "pfi.taxbox": "Tax and total box",
+  "pfi.terms": "Terms & Conditions",
+  "pfi.sign": "Authorised Signatory",
+  "pfi.tel": "Tel",
+  "pfi.web": "Web",
+  "pfi.email": "Email",
+  "pfi.no": "Proforma No.",
+  "pfi.date": "Proforma Date",
+  "pfi.ref_no": "Reference No.",
+  "pfi.ref_date": "Reference Date",
+  "pfi.ship_mode": "Ship Mode",
+  "pfi.transport": "Transport",
+  "pfi.import_export": "Import / Export",
+  "pfi.import": "Import",
+  "pfi.export": "Export",
+  "pfi.awb": "B/L / AWB No.",
+  "pfi.tagline": "Import, Export, Trading and Customs Clearing",
+  "pfi.ms": "M/S",
+  "pfi.address": "Address",
+  "pfi.phone": "Phone",
+  "pfi.place": "Place of Supply",
+  "pfi.from": "Loading Country",
+  "pfi.to": "Receiving Country",
+  "pfi.total_qty": "Total Qty",
+  "pfi.total_taxable": "Total Taxable Value",
+  "pfi.total_vat": "Total {tax} Amount",
+  "pfi.total_amount": "Total Amount",
+  "pfi.bank_name": "Bank Name",
+  "pfi.bank_branch": "Branch Name",
+  "pfi.bank_account": "Bank Account Number",
+  "pfi.iban": "IBAN",
+  "pfi.swift": "Bank Branch Swift Code",
+  "pfi.taxable_amount": "Taxable Amount",
+  "pfi.add_vat": "Add: {tax}",
+  "pfi.after_tax": "Total Amount After Tax",
+  "pfi.payment_terms": "Payment Terms",
+  "pfi.due_date": "Due Date",
+  "pfi.for": "For",
+  "acctprof.f_manual": "Manual Code",
+  "acctprof.f_license_type": "License Type",
+  "acctprof.f_company_status": "Company Status",
+  "acctprof.f_tax_id": "VAT TRN / Tax ID",
+  "acctprof.sec_company": "Company Information",
+  "acctprof.box_id": "Account ID",
+  "acctprof.box_date": "Print Date",
+  "acctprof.box_by": "Printed By",
+  "acctprof.e_side": "DR / CR",
+  "acctprof.u_purchase": "Purchase Booking",
+  "acctprof.u_local_purchase": "Local Purchase",
+  "acctprof.u_sales": "Sales Booking",
+  "acctprof.u_local_sales": "Local Sales",
+  "acctprof.u_advance": "Advance Payment",
+  "acctprof.u_remaining": "Remaining / Credit Payment",
+  "acctprof.u_roznamcha": "Cash Roznamcha / Daily Payment",
+  "acctprof.u_ledger": "Accounts & Ledger (DR / CR)",
+  "apr.look_profile": "Customer Account Profile",
+  "apr.photo": "Photo, name and QR code",
+  "apr.usage": "Where this account is used",
+  "apr.documents": "Attached documents",
+  "apr.fields": "Check list of filled fields",
   "crb.excellent": "Excellent",
   "crb.good": "Good",
   "crb.medium": "Medium",
@@ -60807,6 +60957,81 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "acctprof.d_expiry": "میعاد کی تاریخ",
+  "pfi.sr": "نمبر",
+  "pfi.product": "مال / سروس کا نام",
+  "pfi.hs": "ایچ ایس کوڈ",
+  "pfi.qty": "مقدار",
+  "pfi.rate": "ریٹ",
+  "pfi.taxable": "قابلِ ٹیکس رقم",
+  "pfi.amount": "رقم",
+  "pfi.total": "کل",
+  "pfi.logo": "لوگو",
+  "pfi.party": "گاہک / سپلائر کی تفصیل",
+  "pfi.refs": "نمبر اور تاریخیں",
+  "pfi.route": "لوڈنگ اور وصولی کا ملک",
+  "pfi.words": "رقم الفاظ میں",
+  "pfi.bank": "بینک کی تفصیل",
+  "pfi.taxbox": "ٹیکس اور کل رقم کا خانہ",
+  "pfi.terms": "شرائط و ضوابط",
+  "pfi.sign": "مجاز دستخط",
+  "pfi.tel": "فون",
+  "pfi.web": "ویب",
+  "pfi.email": "ای میل",
+  "pfi.no": "پروفارما نمبر",
+  "pfi.date": "پروفارما تاریخ",
+  "pfi.ref_no": "حوالہ نمبر",
+  "pfi.ref_date": "حوالہ تاریخ",
+  "pfi.ship_mode": "شپمنٹ کا ذریعہ",
+  "pfi.transport": "ٹرانسپورٹ",
+  "pfi.import_export": "درآمد / برآمد",
+  "pfi.import": "درآمد",
+  "pfi.export": "برآمد",
+  "pfi.awb": "بی ایل / ایئر وے بل نمبر",
+  "pfi.tagline": "درآمد، برآمد، تجارت اور کسٹم کلیئرنگ",
+  "pfi.ms": "میسرز",
+  "pfi.address": "پتہ",
+  "pfi.phone": "فون",
+  "pfi.place": "فراہمی کی جگہ",
+  "pfi.from": "لوڈنگ کا ملک",
+  "pfi.to": "وصولی کا ملک",
+  "pfi.total_qty": "کل مقدار",
+  "pfi.total_taxable": "کل قابلِ ٹیکس رقم",
+  "pfi.total_vat": "کل {tax} رقم",
+  "pfi.total_amount": "کل رقم",
+  "pfi.bank_name": "بینک کا نام",
+  "pfi.bank_branch": "برانچ کا نام",
+  "pfi.bank_account": "بینک اکاؤنٹ نمبر",
+  "pfi.iban": "آئی بی اے این",
+  "pfi.swift": "بینک برانچ سوئفٹ کوڈ",
+  "pfi.taxable_amount": "قابلِ ٹیکس رقم",
+  "pfi.add_vat": "جمع: {tax}",
+  "pfi.after_tax": "ٹیکس کے بعد کل رقم",
+  "pfi.payment_terms": "ادائیگی کی شرائط",
+  "pfi.due_date": "ادائیگی کی تاریخ",
+  "pfi.for": "برائے",
+  "acctprof.f_manual": "دستی کوڈ",
+  "acctprof.f_license_type": "لائسنس کی قسم",
+  "acctprof.f_company_status": "کمپنی کی حیثیت",
+  "acctprof.f_tax_id": "ٹیکس نمبر (TRN)",
+  "acctprof.sec_company": "کمپنی کی معلومات",
+  "acctprof.box_id": "اکاؤنٹ آئی ڈی",
+  "acctprof.box_date": "پرنٹ کی تاریخ",
+  "acctprof.box_by": "پرنٹ کرنے والا",
+  "acctprof.e_side": "ڈیبٹ / کریڈٹ",
+  "acctprof.u_purchase": "پرچیز بکنگ",
+  "acctprof.u_local_purchase": "لوکل خریداری",
+  "acctprof.u_sales": "سیلز بکنگ",
+  "acctprof.u_local_sales": "لوکل سیلز",
+  "acctprof.u_advance": "ایڈوانس ادائیگی",
+  "acctprof.u_remaining": "باقی / کریڈٹ ادائیگی",
+  "acctprof.u_roznamcha": "کیش روزنامچہ / روزانہ ادائیگی",
+  "acctprof.u_ledger": "اکاؤنٹس اور لیجر (ڈیبٹ / کریڈٹ)",
+  "apr.look_profile": "کسٹمر اکاؤنٹ پروفائل",
+  "apr.photo": "تصویر، نام اور کیو آر کوڈ",
+  "apr.usage": "یہ اکاؤنٹ کہاں استعمال ہوا",
+  "apr.documents": "منسلک دستاویزات",
+  "apr.fields": "بھرے ہوئے خانوں کی فہرست",
   "crb.excellent": "بہترین",
   "crb.good": "اچھا",
   "crb.medium": "درمیانہ",
@@ -98407,6 +98632,81 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "acctprof.d_expiry": "تاريخ الانتهاء",
+  "pfi.sr": "م",
+  "pfi.product": "اسم المنتج / الخدمة",
+  "pfi.hs": "رمز HS",
+  "pfi.qty": "الكمية",
+  "pfi.rate": "السعر",
+  "pfi.taxable": "القيمة الخاضعة للضريبة",
+  "pfi.amount": "المبلغ",
+  "pfi.total": "الإجمالي",
+  "pfi.logo": "الشعار",
+  "pfi.party": "بيانات العميل / المورد",
+  "pfi.refs": "الأرقام والتواريخ",
+  "pfi.route": "بلد التحميل والاستلام",
+  "pfi.words": "المبلغ كتابةً",
+  "pfi.bank": "بيانات البنك",
+  "pfi.taxbox": "مربع الضريبة والإجمالي",
+  "pfi.terms": "الشروط والأحكام",
+  "pfi.sign": "المفوّض بالتوقيع",
+  "pfi.tel": "هاتف",
+  "pfi.web": "الموقع",
+  "pfi.email": "البريد الإلكتروني",
+  "pfi.no": "رقم الفاتورة المبدئية",
+  "pfi.date": "تاريخ الفاتورة المبدئية",
+  "pfi.ref_no": "رقم المرجع",
+  "pfi.ref_date": "تاريخ المرجع",
+  "pfi.ship_mode": "طريقة الشحن",
+  "pfi.transport": "النقل",
+  "pfi.import_export": "استيراد / تصدير",
+  "pfi.import": "استيراد",
+  "pfi.export": "تصدير",
+  "pfi.awb": "رقم بوليصة الشحن",
+  "pfi.tagline": "استيراد وتصدير وتجارة وتخليص جمركي",
+  "pfi.ms": "السادة",
+  "pfi.address": "العنوان",
+  "pfi.phone": "الهاتف",
+  "pfi.place": "مكان التوريد",
+  "pfi.from": "بلد التحميل",
+  "pfi.to": "بلد الاستلام",
+  "pfi.total_qty": "إجمالي الكمية",
+  "pfi.total_taxable": "إجمالي القيمة الخاضعة للضريبة",
+  "pfi.total_vat": "إجمالي مبلغ {tax}",
+  "pfi.total_amount": "المبلغ الإجمالي",
+  "pfi.bank_name": "اسم البنك",
+  "pfi.bank_branch": "اسم الفرع",
+  "pfi.bank_account": "رقم الحساب البنكي",
+  "pfi.iban": "رقم الآيبان",
+  "pfi.swift": "رمز سويفت",
+  "pfi.taxable_amount": "المبلغ الخاضع للضريبة",
+  "pfi.add_vat": "يضاف: {tax}",
+  "pfi.after_tax": "المبلغ الإجمالي بعد الضريبة",
+  "pfi.payment_terms": "شروط الدفع",
+  "pfi.due_date": "تاريخ الاستحقاق",
+  "pfi.for": "عن",
+  "acctprof.f_manual": "الرمز اليدوي",
+  "acctprof.f_license_type": "نوع الرخصة",
+  "acctprof.f_company_status": "حالة الشركة",
+  "acctprof.f_tax_id": "الرقم الضريبي (TRN)",
+  "acctprof.sec_company": "معلومات الشركة",
+  "acctprof.box_id": "معرّف الحساب",
+  "acctprof.box_date": "تاريخ الطباعة",
+  "acctprof.box_by": "طُبع بواسطة",
+  "acctprof.e_side": "مدين / دائن",
+  "acctprof.u_purchase": "حجز الشراء",
+  "acctprof.u_local_purchase": "شراء محلي",
+  "acctprof.u_sales": "حجز المبيعات",
+  "acctprof.u_local_sales": "مبيعات محلية",
+  "acctprof.u_advance": "دفعة مقدمة",
+  "acctprof.u_remaining": "دفعة متبقية / آجلة",
+  "acctprof.u_roznamcha": "يومية النقد / دفع يومي",
+  "acctprof.u_ledger": "الحسابات ودفتر الأستاذ (مدين / دائن)",
+  "apr.look_profile": "ملف حساب العميل",
+  "apr.photo": "الصورة والاسم ورمز QR",
+  "apr.usage": "أين يُستخدم هذا الحساب",
+  "apr.documents": "المستندات المرفقة",
+  "apr.fields": "قائمة الحقول المعبأة",
   "crb.excellent": "ممتاز",
   "crb.good": "جيد",
   "crb.medium": "متوسط",
@@ -136008,6 +136308,81 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "acctprof.d_expiry": "تاریخ انقضا",
+  "pfi.sr": "ردیف",
+  "pfi.product": "نام کالا / خدمت",
+  "pfi.hs": "کد HS",
+  "pfi.qty": "مقدار",
+  "pfi.rate": "نرخ",
+  "pfi.taxable": "مبلغ مشمول مالیات",
+  "pfi.amount": "مبلغ",
+  "pfi.total": "جمع",
+  "pfi.logo": "نشان",
+  "pfi.party": "مشخصات مشتری / تأمین‌کننده",
+  "pfi.refs": "شماره‌ها و تاریخ‌ها",
+  "pfi.route": "کشور بارگیری و دریافت",
+  "pfi.words": "مبلغ به حروف",
+  "pfi.bank": "مشخصات بانکی",
+  "pfi.taxbox": "کادر مالیات و جمع",
+  "pfi.terms": "شرایط و ضوابط",
+  "pfi.sign": "امضای مجاز",
+  "pfi.tel": "تلفن",
+  "pfi.web": "وب‌سایت",
+  "pfi.email": "ایمیل",
+  "pfi.no": "شماره پیش‌فاکتور",
+  "pfi.date": "تاریخ پیش‌فاکتور",
+  "pfi.ref_no": "شماره مرجع",
+  "pfi.ref_date": "تاریخ مرجع",
+  "pfi.ship_mode": "روش حمل",
+  "pfi.transport": "حمل‌ونقل",
+  "pfi.import_export": "واردات / صادرات",
+  "pfi.import": "واردات",
+  "pfi.export": "صادرات",
+  "pfi.awb": "شماره بارنامه",
+  "pfi.tagline": "واردات، صادرات، بازرگانی و ترخیص گمرکی",
+  "pfi.ms": "شرکت محترم",
+  "pfi.address": "آدرس",
+  "pfi.phone": "تلفن",
+  "pfi.place": "محل تحویل",
+  "pfi.from": "کشور بارگیری",
+  "pfi.to": "کشور دریافت",
+  "pfi.total_qty": "جمع مقدار",
+  "pfi.total_taxable": "جمع مبلغ مشمول مالیات",
+  "pfi.total_vat": "جمع مبلغ {tax}",
+  "pfi.total_amount": "مبلغ کل",
+  "pfi.bank_name": "نام بانک",
+  "pfi.bank_branch": "نام شعبه",
+  "pfi.bank_account": "شماره حساب بانکی",
+  "pfi.iban": "شماره شبا",
+  "pfi.swift": "کد سوئیفت شعبه",
+  "pfi.taxable_amount": "مبلغ مشمول مالیات",
+  "pfi.add_vat": "افزوده: {tax}",
+  "pfi.after_tax": "مبلغ کل پس از مالیات",
+  "pfi.payment_terms": "شرایط پرداخت",
+  "pfi.due_date": "سررسید",
+  "pfi.for": "از طرف",
+  "acctprof.f_manual": "کد دستی",
+  "acctprof.f_license_type": "نوع جواز",
+  "acctprof.f_company_status": "وضعیت شرکت",
+  "acctprof.f_tax_id": "شماره مالیاتی (TRN)",
+  "acctprof.sec_company": "اطلاعات شرکت",
+  "acctprof.box_id": "شناسه حساب",
+  "acctprof.box_date": "تاریخ چاپ",
+  "acctprof.box_by": "چاپ توسط",
+  "acctprof.e_side": "بدهکار / بستانکار",
+  "acctprof.u_purchase": "رزرو خرید",
+  "acctprof.u_local_purchase": "خرید محلی",
+  "acctprof.u_sales": "رزرو فروش",
+  "acctprof.u_local_sales": "فروش محلی",
+  "acctprof.u_advance": "پیش‌پرداخت",
+  "acctprof.u_remaining": "پرداخت باقی‌مانده / اعتباری",
+  "acctprof.u_roznamcha": "روزنامچه نقدی / پرداخت روزانه",
+  "acctprof.u_ledger": "حساب‌ها و دفتر کل (بدهکار / بستانکار)",
+  "apr.look_profile": "نمایه حساب مشتری",
+  "apr.photo": "عکس، نام و کد QR",
+  "apr.usage": "محل استفاده این حساب",
+  "apr.documents": "اسناد پیوست",
+  "apr.fields": "فهرست فیلدهای پرشده",
   "crb.excellent": "عالی",
   "crb.good": "خوب",
   "crb.medium": "متوسط",
@@ -173608,6 +173983,81 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "acctprof.d_expiry": "د پای نېټه",
+  "pfi.sr": "شمېره",
+  "pfi.product": "د توکي / خدمت نوم",
+  "pfi.hs": "د HS کوډ",
+  "pfi.qty": "مقدار",
+  "pfi.rate": "نرخ",
+  "pfi.taxable": "د مالیې وړ ارزښت",
+  "pfi.amount": "مبلغ",
+  "pfi.total": "ټول",
+  "pfi.logo": "لوګو",
+  "pfi.party": "د پېرودونکي / عرضه کوونکي جزئیات",
+  "pfi.refs": "شمېرې او نېټې",
+  "pfi.route": "د بارولو او رسېدو هېواد",
+  "pfi.words": "مبلغ په تورو",
+  "pfi.bank": "د بانک جزئیات",
+  "pfi.taxbox": "د مالیې او ټول مبلغ بکس",
+  "pfi.terms": "شرایط او ضوابط",
+  "pfi.sign": "با صلاحیته لاسلیک",
+  "pfi.tel": "تلیفون",
+  "pfi.web": "وېب",
+  "pfi.email": "برېښنالیک",
+  "pfi.no": "د پروفارما شمېره",
+  "pfi.date": "د پروفارما نېټه",
+  "pfi.ref_no": "د حوالې شمېره",
+  "pfi.ref_date": "د حوالې نېټه",
+  "pfi.ship_mode": "د لېږد لاره",
+  "pfi.transport": "ټرانسپورټ",
+  "pfi.import_export": "واردات / صادرات",
+  "pfi.import": "واردات",
+  "pfi.export": "صادرات",
+  "pfi.awb": "د بارنامې شمېره",
+  "pfi.tagline": "واردات، صادرات، سوداګري او ګمرکي تصفیه",
+  "pfi.ms": "محترم",
+  "pfi.address": "پته",
+  "pfi.phone": "تلیفون",
+  "pfi.place": "د رسولو ځای",
+  "pfi.from": "د بارولو هېواد",
+  "pfi.to": "د رسېدو هېواد",
+  "pfi.total_qty": "ټول مقدار",
+  "pfi.total_taxable": "د مالیې وړ ټول ارزښت",
+  "pfi.total_vat": "د {tax} ټول مبلغ",
+  "pfi.total_amount": "ټول مبلغ",
+  "pfi.bank_name": "د بانک نوم",
+  "pfi.bank_branch": "د څانګې نوم",
+  "pfi.bank_account": "د بانکي حساب شمېره",
+  "pfi.iban": "آی بي اې این",
+  "pfi.swift": "د بانک د څانګې سویفټ کوډ",
+  "pfi.taxable_amount": "د مالیې وړ مبلغ",
+  "pfi.add_vat": "جمع: {tax}",
+  "pfi.after_tax": "له مالیې وروسته ټول مبلغ",
+  "pfi.payment_terms": "د تادیې شرایط",
+  "pfi.due_date": "د تادیې نېټه",
+  "pfi.for": "د دې له خوا",
+  "acctprof.f_manual": "لاسي کوډ",
+  "acctprof.f_license_type": "د جواز ډول",
+  "acctprof.f_company_status": "د شرکت حالت",
+  "acctprof.f_tax_id": "د مالیې شمېره (TRN)",
+  "acctprof.sec_company": "د شرکت معلومات",
+  "acctprof.box_id": "د حساب پېژند",
+  "acctprof.box_date": "د چاپ نېټه",
+  "acctprof.box_by": "چاپوونکی",
+  "acctprof.e_side": "ډیبټ / کریډټ",
+  "acctprof.u_purchase": "د پېرود بکنګ",
+  "acctprof.u_local_purchase": "ځایي پېرود",
+  "acctprof.u_sales": "د پلور بکنګ",
+  "acctprof.u_local_sales": "ځایي پلور",
+  "acctprof.u_advance": "مخکینۍ تادیه",
+  "acctprof.u_remaining": "پاتې / پور تادیه",
+  "acctprof.u_roznamcha": "نغدي روزنامچه / ورځنۍ تادیه",
+  "acctprof.u_ledger": "حسابونه او لېجر (ډیبټ / کریډټ)",
+  "apr.look_profile": "د پېرودونکي د حساب پېژندپاڼه",
+  "apr.photo": "انځور، نوم او کیو آر کوډ",
+  "apr.usage": "دا حساب چېرته کارول شوی",
+  "apr.documents": "ضمیمه اسناد",
+  "apr.fields": "د ډکو شویو خانو لېست",
   "crb.excellent": "ډېر ښه",
   "crb.good": "ښه",
   "crb.medium": "منځنی",

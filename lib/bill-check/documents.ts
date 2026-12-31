@@ -10,6 +10,7 @@ import { documentAmountInWords } from "@/lib/utils/number-to-words-i18n";
 import { sumQty, type BillCheck, type Qty } from "./model";
 import { esc, sectionHtml } from "./print-html";
 import { dateText, DASH, headOf, isLocal, isSale, loadedOf, mf, nf, paidOf, payText, sectionsOf, type Say } from "./sections";
+import { proformaColumns, proformaParts, renderProforma, type ProformaData } from "@/lib/reports/proforma-paper";
 import type { TransferDocId } from "./transfer";
 import { CHECK_CSS } from "./style";
 
@@ -72,6 +73,25 @@ export function documentColumns(c: BillCheck, pack: boolean, { tr }: Pick<Say, "
 export const columnKey = (pack: boolean, key: string) => `${pack ? "p" : "g"}_${key}`;
 export const shows = (cfg: DocConfig, key: string, off?: boolean) => cfg.on[key] ?? !off;
 
+/** The proforma has the owner's own form; an ERP template chosen in Settings draws it in that template instead. */
+export const ownProforma = (d: DocId, cfg: DocConfig) => d === "proforma" && !cfg.tpl;
+export const proformaSwitches = (lang: string): { columns: DocColumn[]; top: Part[]; low: Part[] } => {
+  const p = proformaParts(lang), wrap = (x: { key: string; label: string }): Part => ({ key: `f_${x.key}`, label: x.label, ...(x.key === "bank" || x.key === "terms" ? { text: "paper" as const } : {}) });
+  return { columns: proformaColumns(lang).map((c) => ({ ...c, key: `f_${c.key}` })), top: p.top.map(wrap), low: p.low.map(wrap) };
+};
+export function billProforma(c: BillCheck, say: Say, texts: DocTexts, load?: number): ProformaData {
+  const sale = isSale(c), local = isLocal(c), one = load === undefined ? undefined : c.loads[load], ld = one ?? (c.loads.length === 1 ? c.loads[0] : undefined), other = sale ? c.dr : c.cr, R = c.row.route, br = c.brand;
+  const goods = one ? c.goods.filter((g) => c.goods.length === 1 || g.name.toLowerCase() === one.goods.toLowerCase()).slice(0, 1) : c.goods;
+  return {
+    company: { name: c.company || c.row.branchName, logo: br?.logo || "/images/damaan-logo.png", address: br?.address ?? "", tel: br?.phone ?? "", web: "", email: br?.email ?? "", taxNo: (sale ? c.cr : c.dr).taxNo },
+    title: documentTitle(c, "proforma", say), no: c.row.bookingNo, date: one?.date || c.row.date, refNo: ld?.no ?? "", refDate: ld?.date ?? "",
+    trade: local ? null : { mode: say.value(ld?.mode || c.row.transport?.mode || ""), transport: ld?.vessel ?? "", side: sale ? "export" : "import", bl: ld?.bl ?? "", from: ld?.from || R?.fromCountry || "", to: ld?.to || R?.toCountry || "" },
+    party: { name: other.company || other.name, address: other.address || other.country, phone: other.contact, taxNo: other.taxNo, place: ld?.to || R?.toCountry || other.country },
+    lines: goods.map((g) => { const qty = one ? one.q.qty : g.q.qty, share = one ? (g.q.qty && qty !== null ? qty / g.q.qty : null) : 1; return { name: g.name, sub: [g.brand, g.size].filter(Boolean).join(", "), hs: g.hs, qty, unit: say.value(g.q.unit || ""), rate: g.price, taxable: g.amount === null || share === null ? null : Math.round(g.amount * share * 100) / 100, vat: null }; }),
+    currency: goods[0]?.currency || c.row.bill.currency, taxWord: "VAT", taxIdWord: "TRN", bank: { text: texts.f_bank, name: "", branch: "", account: "", iban: "", swift: "" }, terms: (texts.f_terms ?? "").split(/\n+/).filter((x) => x.trim()), paymentTerms: "", dueDate: "",
+  };
+}
+
 export const HEAD_CSS = `
 .ph{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:9px;border-bottom:3px solid var(--h)}.ph .lgx{display:flex;align-items:center;gap:12px;min-width:0}.ph .lgx img{max-height:54px;max-width:120px}.ph .lgx b{display:block;font-size:16.5px;line-height:22px;color:#0f1b33}.ph small{display:block;font-size:11.5px;line-height:16px;color:#33425c}
 .ph .dt1{text-align:end}.ph strong{display:block;font-size:20px;line-height:26px;color:var(--h)}.ph .dt1 p{display:flex;flex-wrap:wrap;justify-content:flex-end;margin:2px 0 0;color:#33425c;font-size:12px;line-height:17px}.ph .dt1 p span{padding:0 9px;border-inline-start:1.5px solid var(--h)}.ph .dt1 p span:first-child{border:0}.ph .dt1 p span:last-child{padding-inline-end:0}.ph .dt1 p b{font-weight:600}
@@ -108,6 +128,7 @@ export const fact = (v: string, label = "") => `<span>${label ? `${esc(label)} `
 export type DocTexts = Record<string, string>;
 /** One paper as a full HTML page. `load` limits it to one loading of the bill. */
 export function renderDocument(c: BillCheck, d: DocId, say: Say, cfg: DocConfig, texts: DocTexts, load?: number): string {
+  if (ownProforma(d, cfg)) return renderProforma(billProforma(c, say, texts, load), say.lang, { landscape: cfg.landscape, z: cfg.z, shows: (k) => shows(cfg, k.startsWith("f_") ? k : `f_${k}`), widen: (k) => [0.6, 1, 1.5, 2][(cfg.w[k] ?? 0) + 1] });
   const { tr, lang } = say, sale = isSale(c), local = isLocal(c), head = headOf(c), r = c.row, cur = r.bill.currency, title = documentTitle(c, d, say), parts = documentParts(c, d, say);
   const one = load === undefined ? undefined : c.loads[load], ld = one ?? (c.loads.length === 1 ? c.loads[0] : undefined), on = (p: Part) => shows(cfg, p.key, p.off), low = (k: string) => on(parts.low.find((p) => p.key === k)!);
   const seller = c.cr, buyer = c.dr, b = (v: string | null | undefined) => `<bdi>${esc(v || DASH)}</bdi>`;

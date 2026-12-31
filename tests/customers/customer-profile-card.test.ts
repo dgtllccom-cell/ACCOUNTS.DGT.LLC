@@ -44,7 +44,7 @@ describe("Customer Account Profile card (customer view print)", () => {
       "Emirates NBD", "AE07 0260 0010 1234 5678 901", "Importer &amp; Exporter", "Customer is in good standing.",
     ]) expect(html).toContain(value);
     expect(html).toContain("size: A4 portrait");
-    expect(html).toContain('class="pc-extra"');
+    expect(html).toContain('class="pc-low"');
     if (lang !== "en") expect(html).toContain('dir="rtl"');
   });
 

@@ -11,6 +11,8 @@
 
 import type { MasterProfileConfig, ProfileCardConfig, ProfileCardField, ProfileCardBank } from "@/lib/reports/open-master-profile-report-window";
 import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
+import { translateOptionLabel } from "@/lib/i18n/option-labels";
+import { translateValue } from "@/lib/i18n/table-values";
 import { makeT, fmtDate, brandingConfig, type Lang } from "./shared";
 
 export type AccountProfileCardRecord = {
@@ -55,10 +57,21 @@ export type AccountProfileCardRecord = {
   }>;
   /** account notes / remarks, one per line (only real notes) */
   remarks?: string[];
+  manualNo?: string | null;
+  /** the linked company's own registration, when it holds one */
+  company?: { tradeLicense?: string | null; issueDate?: string | null; expiryDate?: string | null; type?: string | null; status?: string | null; activity?: string | null; taxNo?: string | null; country?: string | null } | null;
+  contactRows?: Array<{ type: string; value: string }>;
+  customerType?: string | null;
+  documents?: Array<{ type?: string | null; number?: string | null; expiry?: string | null }>;
+  /** posted entries of this account by module (GET accounts/[id]?usage=1) */
+  usage?: Array<{ key: string; side: string; records: number; last: string | null }>;
+  printedBy?: string | null; hidden?: string[]; zoom?: number;
   /** business activities of the linked party, one per item (only real entries) */
   activities?: string[];
 };
 
+/** Modules an account is posted from, in the order of the owner's form. */
+const USAGE = [["purchase_booking", "acctprof.u_purchase", "Purchase Booking"], ["local_purchase", "acctprof.u_local_purchase", "Local Purchase"], ["sales_booking", "acctprof.u_sales", "Sales Booking"], ["local_sales", "acctprof.u_local_sales", "Local Sales"], ["advance", "acctprof.u_advance", "Advance Payment"], ["remaining", "acctprof.u_remaining", "Remaining / Credit Payment"], ["roznamcha", "acctprof.u_roznamcha", "Cash Roznamcha / Daily Payment"], ["ledger", "acctprof.u_ledger", "Accounts & Ledger (DR / CR)"]] as const;
 const ACTIVE_STATUSES = new Set(["active", "approved", "open"]);
 
 export function buildAccountProfileCardConfig(
@@ -69,6 +82,8 @@ export function buildAccountProfileCardConfig(
   const tt = makeT(lang);
   const dash = (value: string | null | undefined): string | null => (value && String(value).trim() ? String(value).trim() : null);
   const field = (label: string, value: string | null | undefined): ProfileCardField => ({ label, value: dash(value) });
+  const word = (x: string | null | undefined) => { const y = dash(x); return y ? translateValue(lang, translateOptionLabel(lang, y)) : null; };
+  const docOf = (type: RegExp) => dash((r.documents ?? []).find((d) => type.test(String(d.type ?? "")) && dash(d.number))?.number);
   const statusText = dash(r.status);
   const active = statusText ? ACTIVE_STATUSES.has(statusText.toLowerCase()) : false;
 
@@ -103,25 +118,22 @@ export function buildAccountProfileCardConfig(
     qrCaption: tt("acctprof.qr_caption", "Scan to Verify Account Profile"),
     account: [
       field(tt("acctprof.f_account_no", "Account No."), r.accountCode),
-      field(tt("acctprof.f_account_rule", "Account Rule"), r.accountCategory),
+      field(tt("acctprof.f_manual", "Manual Code"), r.manualNo),
+      field(tt("acctprof.f_account_rule", "Account Rule"), word(r.accountCategory)),
       field(tt("acctprof.f_country_rule", "Country Account Rule"), null),
-      field(tt("acctprof.f_account_type", "Account Type"), r.accountType),
+      field(tt("acctprof.f_account_type", "Account Type"), word(r.accountType)),
       field(tt("acctprof.f_currency", "Currency"), r.currency),
-      field(tt("acctprof.f_country", "Country"), r.countryName),
+      field(tt("acctprof.f_country", "Country"), word(r.countryName)),
       field(tt("acctprof.f_main_branch", "Main Branch"), r.mainBranchName),
       field(tt("acctprof.f_main_branch_code", "Main Branch Code"), r.mainBranchCode),
       field(tt("acctprof.f_city_branch", "City Branch"), r.cityBranchName),
       field(tt("acctprof.f_city_branch_code", "City Branch Code"), r.branchCode),
+      field(tt("acctprof.f_created_by", "Created By"), r.createdByName),
+      field(tt("acctprof.f_created_date", "Created Date"), r.createdAt ? fmtDate(r.createdAt) : null),
     ],
     branch: [
       field(tt("acctprof.f_company", "Company Name"), r.companyName),
       field(tt("acctprof.f_company_code", "Company Code"), r.companyCode),
-      field(tt("acctprof.f_branch", "Branch Name"), r.mainBranchName || r.branchName),
-      field(tt("acctprof.f_branch_code", "Branch Code"), r.mainBranchCode),
-      field(tt("acctprof.f_city_branch_name", "City Branch Name"), r.cityBranchName),
-      field(tt("acctprof.f_city_branch_code", "City Branch Code"), r.branchCode),
-      field(tt("acctprof.f_created_by", "Created By"), r.createdByName),
-      field(tt("acctprof.f_created_date", "Created Date"), r.createdAt ? fmtDate(r.createdAt) : null),
     ],
     branchStatus: {
       label: tt("acctprof.f_status", "Status"),
@@ -129,26 +141,28 @@ export function buildAccountProfileCardConfig(
       active,
     },
     personal: [
+      field(tt("acctprof.f_customer_type", "Customer Type"), word(r.customerType)),
       field(tt("acctprof.f_full_name", "Full Name"), r.customerName),
       field(tt("acctprof.f_father", "Father's Name"), r.customerFatherName),
       field(tt("acctprof.f_nationality", "Nationality"), null),
       field(tt("acctprof.f_dob", "Date of Birth"), null),
-      field(tt("acctprof.f_passport", "Passport No."), null),
-      field(tt("acctprof.f_visa", "Visa Status"), null),
-      field(tt("acctprof.f_emirates_id", "Emirates ID"), null),
+      field(tt("acctprof.f_passport", "Passport No."), docOf(/passport/i)),
+      field(tt("acctprof.f_visa", "Visa Status"), docOf(/visa/i)),
+      field(tt("acctprof.f_emirates_id", "Emirates ID"), docOf(/emirates|cnic|national/i)),
     ],
     contact: [
-      field(tt("acctprof.f_phone", "Phone"), r.customerMobile),
-      field(tt("acctprof.f_email", "Email"), r.customerEmail),
-      field(tt("acctprof.f_website", "Website"), null),
+      ...(r.contactRows?.length ? r.contactRows.map((x) => field(word(x.type) ?? x.type, x.value)) : [field(tt("acctprof.f_phone", "Phone"), r.customerMobile), field(tt("acctprof.f_email", "Email"), r.customerEmail)]),
       field(tt("acctprof.f_address", "Office Address"), r.customerAddress),
     ],
     business: [
-      field(tt("acctprof.f_business_type", "Business Type"), null),
-      field(tt("acctprof.f_business_activity", "Business Activity"), (r.activities || []).join(", ")),
-      field(tt("acctprof.f_trade_license", "Trade License No."), null),
-      field(tt("acctprof.f_license_issue", "License Issue Date"), null),
-      field(tt("acctprof.f_license_expiry", "License Expiry"), null),
+      field(tt("acctprof.f_license_type", "License Type"), word(r.company?.type)),
+      field(tt("acctprof.f_business_activity", "Business Activity"), r.company?.activity || (r.activities || []).join(", ")),
+      field(tt("acctprof.f_trade_license", "Trade License No."), r.company?.tradeLicense),
+      field(tt("acctprof.f_license_issue", "License Issue Date"), r.company?.issueDate ? fmtDate(r.company.issueDate) : null),
+      field(tt("acctprof.f_license_expiry", "License Expiry"), r.company?.expiryDate ? fmtDate(r.company.expiryDate) : null),
+      field(tt("acctprof.f_country", "Country"), word(r.company?.country)),
+      field(tt("acctprof.f_company_status", "Company Status"), word(r.company?.status)),
+      field(tt("acctprof.f_tax_id", "VAT TRN / Tax ID"), r.company?.taxNo),
     ],
     banks: {
       columns: [
@@ -184,7 +198,7 @@ export function buildAccountProfileCardConfig(
       customer: tt("acctprof.sec_customer", "Customer Details"),
       personal: tt("acctprof.sub_personal", "Personal Customer"),
       contact: tt("acctprof.sub_contact", "Contact Information"),
-      business: tt("acctprof.sub_business", "Business Information"),
+      business: tt("acctprof.sec_company", "Company Information"),
       banks: tt("acctprof.sec_banks", "Bank Accounts"),
     },
     signatures: [
@@ -193,6 +207,14 @@ export function buildAccountProfileCardConfig(
       tt("acctprof.approved", "Approved By"),
     ],
     signatureHint: tt("acctprof.signature", "(Signature)"),
+    boxLabels: { id: tt("acctprof.box_id", "Account ID"), date: tt("acctprof.box_date", "Print Date"), by: tt("acctprof.box_by", "Printed By") },
+    printedBy: dash(r.printedBy), hidden: r.hidden ?? ["fields"], zoom: r.zoom,
+    ...(r.usage ? { extraTables: [
+      { title: tt("acctprof.sec_erp", "ERP Connections / Usage"), columns: [tt("acctprof.b_no", "No."), tt("acctprof.e_module", "Module (ERP)"), tt("acctprof.e_side", "DR / CR"), tt("acctprof.e_records", "Records"), tt("acctprof.e_last_used", "Last Used")],
+        rows: USAGE.map(([key, label, en], i) => { const u = r.usage!.find((x) => x.key === key); return [String(i + 1), tt(label, en), u?.side ?? null, u?.records ? String(u.records) : null, u?.last ? fmtDate(u.last) : null]; }) },
+      { title: tt("acctprof.sec_documents", "Attached Documents"), columns: [tt("acctprof.b_no", "No."), tt("acctprof.d_type", "Document Type"), tt("acctprof.d_number", "Number / Ref."), tt("acctprof.d_expiry", "Expiry Date")],
+        rows: (r.documents ?? []).filter((d) => dash(d.type) || dash(d.number)).map((d, i) => [String(i + 1), word(d.type), dash(d.number), d.expiry ? fmtDate(d.expiry) : null]) },
+    ] } : {}),
   };
 
   return {
