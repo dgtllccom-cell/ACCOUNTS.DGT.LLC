@@ -498,7 +498,8 @@ export async function waitForDocumentAssets(doc: Document, timeoutMs = 2500): Pr
 
 /** A document that already owns its A4 pages must not enter the table or legacy PDF paginators. */
 export function wantsFixedA4Pages(html: string): boolean {
-  return /^\s*(?:<!doctype html>\s*)?<html\b[^>]*\bdata-erp-fixed-a4-pages=["']2["']/i.test(html);
+  const m = /^\s*(?:<!doctype html>\s*)?<html\b[^>]*\bdata-erp-fixed-a4-pages=["'](\d+)["']/i.exec(html);
+  return Boolean(m && Number(m[1]) >= 2);
 }
 
 /** Refuse partial/out-of-bounds captures. Native Print stays available for an oversized document. */
@@ -506,12 +507,12 @@ export function fixedA4PageElements(doc: Document): HTMLElement[] {
   const count = Number(doc.documentElement.getAttribute("data-erp-fixed-a4-pages"));
   const pages = Array.from(doc.querySelectorAll<HTMLElement>("[data-erp-fixed-a4-page]"));
   const { w, h } = paperSizePx("portrait");
-  if (count !== 2 || pages.length !== count || pages.some((page) => {
+  if (!(count >= 2) || pages.length !== count || pages.some((page) => {
     const bounds = page.getBoundingClientRect();
     return Math.abs(bounds.width - w) > 1 || Math.abs(bounds.height - h) > 1
       || page.scrollWidth > page.clientWidth + 1 || page.scrollHeight > page.clientHeight + 1;
   })) {
-    throw new Error("The document does not fit its two A4 pages; use native Print instead");
+    throw new Error("The document does not fit its A4 pages; use native Print instead");
   }
   return pages;
 }

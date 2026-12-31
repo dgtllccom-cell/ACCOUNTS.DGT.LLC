@@ -9,6 +9,7 @@ import type { TradeDocumentInput } from "@/lib/reports/trade-documents/types";
 import { t as tUi } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { esc, isReal } from "./shared";
+import { splitReportPoints } from "@/lib/reports/report-text";
 
 export const REPORT_LAYOUTS = ["stacked", "columns", "grid", "timeline"] as const;
 export type ReportLayout = (typeof REPORT_LAYOUTS)[number];
@@ -21,7 +22,7 @@ const NUMBERED = /^\s*(\d{1,2})[.)]\s+(.*)$/;
 
 /** One report text as readable HTML: its own lines, its numbered points as a list, the first short line as a heading. */
 export function formatReportText(text: string | null | undefined): string {
-  const raw = String(text ?? "").replace(/\r\n?/g, "\n").trim();
+  const raw = splitReportPoints(String(text ?? "").replace(/\r\n?/g, "\n")).trim();
   if (!raw) return "";
   const lines = raw.split("\n");
   const out: string[] = [];

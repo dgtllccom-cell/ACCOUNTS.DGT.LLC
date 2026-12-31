@@ -59,3 +59,18 @@ describe("renderBookingContractHtml", () => {
     expect(renderBookingContractHtml(evil, null, "en")).not.toContain("<script>x");
   });
 });
+
+describe("long reports move to annex pages (owner 31-Dec-2026)", () => {
+  it("puts long reports on their own A4 pages as numbered points and counts every page", async () => {
+    const { buildPurchaseBookingReport } = await import("@/lib/purchases/booking-report");
+    const { renderBookingContractHtml } = await import("@/lib/purchases/booking-contract-html");
+    const long = "Loading report\n\n" + Array.from({ length: 10 }, (_, i) => `${i + 1}. ${"The driver is responsible for the cargo until handover. ".repeat(3)}`).join("\n");
+    const data = buildPurchaseBookingReport({ id: "x", purchase_order_no: "AE-1", form_data: { form: { loadingReport: long, paymentReport: long, quantityReport: long, remarks: long }, goodsEntries: [] } } as never);
+    const html = renderBookingContractHtml(data, null, "en");
+    const pages = (html.match(/data-erp-fixed-a4-page data-page=/g) || []).length;
+    expect(pages).toBeGreaterThan(2);
+    expect(html).toContain(`data-erp-fixed-a4-pages="${pages}"`);
+    expect(html).toContain('<div class="rx">');
+    expect(html.match(/<li dir="auto">/g)?.length).toBe(40);
+  });
+});
