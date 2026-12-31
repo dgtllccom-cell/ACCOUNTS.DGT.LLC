@@ -29,7 +29,6 @@ import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib
 import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purchase-payment-statement-sheet";
 
 const PRINT_ROOT_ID = "lp-global-register-print";
-import { InvoiceDocumentView } from "@/components/invoices/invoice-document-view";
 
 
 /** Country of a Local Purchase bill as the register groups it (UAE for the Emirates). */
@@ -90,24 +89,12 @@ export function LocalPurchaseGlobalRegisterView({
   const router = useRouter();
 
   // Modals & Drawers
-  const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
   // Transfer to ledger state (accept + post Roznamcha DR/CR)
   const [transferringId, setTransferringId] = useState<string | null>(null);
   const [transferError, setTransferError] = useState("");
   const [billReload, setBillReload] = useState(0);
-  const selectedInvoiceScope = useMemo(() => {
-    const r: any = selectedRow;
-    return {
-      countryId: r?.country_id || null,
-      countryBranchId: r?.country_branch_id || null,
-      cityBranchId: r?.city_branch_id || null,
-      countryName: r?.country_name || r?.countryName || null,
-      branchName: r?.branch_name || r?.branchName || null,
-    };
-  }, [selectedRow]);
 
   // Menus & Popovers
   const [actionsOpen, setActionsOpen] = useState<boolean>(false);
@@ -871,15 +858,14 @@ export function LocalPurchaseGlobalRegisterView({
             ...(stage === 0 ? [{ key: "move", label: w("transfer_to_loading", "Transfer to Loading"), next: "red" as const, run: () => openWindow("move", b.id), testId: "lp-menu-transfer" }] : []),
             ...(stage === 1 && b.payFirst ? [{ key: "payfirst", label: w("payment", "Payment"), next: "green" as const, run: pay }] : []),
             ...(draft ? [{ key: "finish", label: w("finish_yellow", "Finish the yellow loading"), next: "amber" as const, run: () => setLoadingOf({ id: b.id, line: draft }) }] : []),
-            { key: "load", label: w("new_loading", "New loading"), testId: "lp-menu-loading", ...(stage === 0 ? { why: t(lang as any, "loadready.transfer_first" as any, "Transfer this bill first") } : full || (byLoading && held) ? {} : { run: newLoading, ...(b.payFirst || draft ? {} : { next: "blue" as const }) }) },
+            // only what can be done with this bill now (owner 31-Dec-2026): no greyed-out line, no second name for the same thing
+            ...(stage === 0 || full || (byLoading && held) ? [] : [{ key: "load", label: w("new_loading", "New loading"), testId: "lp-menu-loading", run: newLoading, ...(b.payFirst || draft ? {} : { next: "blue" as const }) }]),
             ...(stage === 2 ? [{ key: "pay", label: w("payment", "Payment"), next: "green" as const, run: pay }] : []),
-            ...(b.transferred ? [{ key: "goods", label: tr("Loading & Goods Transfer"), run: goTransfer }] : []),
             { key: "bill", label: w("view_full_bill", "View full bill"), run: () => openWindow("bill", b.id) },
-            ...(b.transferred ? [{ key: "statement", label: w("view_statement", "View payment statement"), run: () => openWindow("pay", b.id), testId: "lp-menu-pay-view" },
-              { key: "statementprint", label: tr("A4 payment statement"), testId: "lp-menu-pay-print", run: () => void printLocalPurchasePaymentStatementById(b.id, { lang }).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e))) }] : []),
+            { key: "edit", label: tr("Edit Purchase"), run: () => onEditPurchase(r) },
+            ...(b.transferred ? [{ key: "goods", label: tr("Loading & Goods Transfer"), run: goTransfer }, { key: "statement", label: w("view_statement", "View payment statement"), run: () => openWindow("pay", b.id), testId: "lp-menu-pay-view" }, { key: "voucher", label: tr("View Voucher"), run: () => onViewVoucher(r) }] : []),
             ...(b.lines.some((l) => !l.draft) ? [{ key: "report", label: w("print_loading_report", "Print loading report"), run: () => printLoadings("report", b.id) }, { key: "billprint", label: w("print_bill_loadings", "Print bill with loadings"), run: () => printLoadings("bill", b.id) }] : []),
-            { key: "invoice", label: t(lang as any, "invtpl.menu_item" as any, "Invoice Template"), run: () => { setSelectedRow(r); setDrawerOpen(true); } }, { key: "templates", label: tUi(lang, "invtpl.invoice_templates", "Invoice Templates"), run: () => onInvoiceTemplates(r) },
-            { key: "voucher", label: tr("View Voucher"), run: () => onViewVoucher(r) }, { key: "edit", label: tr("Edit Purchase"), run: () => onEditPurchase(r) },
+            { key: "templates", label: t(lang as any, "invtpl.menu_item" as any, "Invoice Template"), run: () => onInvoiceTemplates(r) },
             { key: "delete", label: tr("Delete"), danger: true, run: () => { if (confirm(tr("Are you sure you want to delete this purchase entry?"))) void onDeletePurchase(b.id); } },
           ];
         }}
@@ -1017,20 +1003,6 @@ export function LocalPurchaseGlobalRegisterView({
       )}
 
       {/* ── 9. View: the complete Local Purchase invoice, full screen as one A4 page ── */}
-      {selectedRow && drawerOpen && (
-        <InvoiceDocumentView
-          isOpen={drawerOpen}
-          onClose={() => {
-            setDrawerOpen(false);
-            setSelectedRow(null);
-          }}
-          title={`${tr("Local Purchase Voucher")} ${getBillNumber(selectedRow)}`}
-          source="local_purchase"
-          record={selectedRow}
-          scope={selectedInvoiceScope}
-          companyId={selectedRow.company_id || null}
-        />
-      )}
     </div>
   );
 }
