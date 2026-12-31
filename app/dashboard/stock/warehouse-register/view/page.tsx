@@ -16,6 +16,8 @@ import {
 } from "@/lib/stock/register-bill-view";
 import { groupStateLabel, renderWarehouseBillPrintHtml } from "@/lib/stock/register-bill-print-html";
 import { WarehouseEntryView } from "./warehouse-entry-view";
+import { BillCheckBody, useBillPrint } from "@/components/bill-check/journal-bill-check";
+import type { BillCheck } from "@/lib/bill-check/model";
 import { DemoListBar, DemoTablePanel, DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -404,8 +406,10 @@ function ViewInner() {
   const printed = useRef<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const requestKey = JSON.stringify([kind, type, id, billId, lang, refresh]);
-  const [result, setResult] = useState<{ key: string; detail: Detail } | null>(null);
+  const [result, setResult] = useState<{ key: string; detail: Detail; check: BillCheck | null } | null>(null);
   const detail = result?.key === requestKey ? result.detail : null;
+  const check = result?.key === requestKey ? result.check : null;
+  const papers = useBillPrint(check, lang);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const isBill = detail?.kind === "bill" && !saleId;
@@ -422,7 +426,7 @@ function ViewInner() {
       .then(async (res) => {
         const body = await res.json();
         if (!res.ok || !body?.ok) throw new Error(body?.error?.message || "load failed");
-        if (!cancelled) setResult({ key: requestKey, detail: body.data.detail });
+        if (!cancelled) setResult({ key: requestKey, detail: body.data.detail, check: body.data.check ?? null });
       })
       .catch(() => {
         if (!cancelled) {
@@ -441,6 +445,7 @@ function ViewInner() {
 
   /** Print / PDF through the shared preview: template picker, per-form design, language + orientation rebuild, Print, PDF. */
   const openBillPrint = (bill: BillDetail) => {
+    if (check) { papers.print(); return; }
     const printedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
     const html = renderWarehouseBillPrintHtml(bill, { lang, orientation: "portrait", printedAt });
     printStore.openPrint(html, `${tr("title_bill", "Bill details")} · ${bill.purchaseNo}`, {
@@ -504,7 +509,7 @@ function ViewInner() {
   ] : [{ label: tr("refresh", "Refresh"), onSelect: () => setRefresh((n) => n + 1) }];
 
   return (
-    <div dir={screen.dir} className="mx-auto w-full min-w-0 max-w-[1280px] space-y-2.5 p-2 md:p-3">
+    <div dir={screen.dir} className="mx-auto w-full min-w-0 max-w-[1600px] space-y-2.5 p-2 md:p-3">
       <style dangerouslySetInnerHTML={{ __html: PRINT_CSS }} />
       <DemoTopBar
         className="no-print"
@@ -519,12 +524,14 @@ function ViewInner() {
         </button>
       </DemoTopBar>
 
+      {papers.view}
       {loading && <p className="text-[12px] text-slate-500">{tr("loading_data", "Loading…")}</p>}
       {!loading && error && <div className="rounded-md border border-rose-300 bg-rose-50 p-3 text-[12px] text-rose-800">{error}</div>}
 
       {!loading && detail && (
         <div id="register-print-area" className="space-y-2.5">
-          {bill && isBill && <BillContent detail={bill} tr={tr} lang={lang} />}
+          {/* The approved bill view (31 Dec 2026); the earlier tables stay for a bill the checking service cannot read. */}
+          {bill && isBill && (check ? <BillCheckBody check={check} /> : <BillContent detail={bill} tr={tr} lang={lang} />)}
 
           {sale && bill && (
             <Section title={tr("sale_entry_title", "Sales entry")}>

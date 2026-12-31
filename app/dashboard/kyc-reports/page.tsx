@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { KpiCards3 } from "@/components/ui/kpi-cards3";
-import { DemoListBar, DemoTopBar } from "@/components/design/demo-kit";
+import { FullLineTable, SmallCards, own } from "@/components/design/full-line-table";
+import { DemoTopBar } from "@/components/design/demo-kit";
 import { roleBreakdown } from "@/components/layout/top-bar-tools";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { useRouter } from "next/navigation";
@@ -52,7 +52,6 @@ import { t } from "@/lib/i18n/ui";
 import { openGenericErpReport } from "@/lib/reports/open-generic-erp-report";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { getLanguageDirection } from "@/lib/i18n/languages";
-import { Th } from "@/components/ui/translated-th";
 
 type KycEntityType = "country_branch" | "city_branch" | "user_account" | "new_account" | "company" | "customer";
 
@@ -486,8 +485,7 @@ export default function KycReportsPage() {
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
               {t(activeLang, "kycr.compliant", "Compliant")} · {t(activeLang, "kycr.secure", "Secure")} · <span className="text-emerald-200">{t(activeLang, "kycr.trusted", "Trusted")}</span>
             </span>
-            <p className="m-0 w-full text-xs font-medium text-indigo-100">Monitor KYC status, missing documents, and compliance across all branches and entities</p>
-            <p className="m-0 w-full text-[11px] font-medium text-indigo-200"><b className="text-white">Stronger Compliance. A Safer Tomorrow.</b> Monitor KYC, reduce risk, and ensure regulatory compliance across all branches and entities.</p>
+            <p className="m-0 w-full text-xs font-medium text-indigo-100">{tUI("subtitle")}</p>
           </>
         }
       >
@@ -515,7 +513,7 @@ export default function KycReportsPage() {
                 setIsDateMenuOpen(false);
               }}
               className={cn(
-                "h-8.5 rounded-xl border px-2.5 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors",
+                "h-8 rounded-xl border px-2.5 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors",
                 selectedStatus !== "all"
                   ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950 dark:border-rose-800"
                   : "border-border/80 bg-card text-foreground hover:bg-muted"
@@ -537,7 +535,7 @@ export default function KycReportsPage() {
             </button>
 
             {isStatusMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-52 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
+              <div className="absolute start-0 mt-1.5 w-52 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
                 {[
                   { id: "all", label: tUI("allStatuses"), icon: ShieldCheck, color: "text-foreground" },
                   { id: "incomplete", label: tUI("incompleteStatus"), icon: AlertTriangle, color: "text-rose-600" },
@@ -583,7 +581,7 @@ export default function KycReportsPage() {
                 setIsDateMenuOpen(false);
               }}
               className={cn(
-                "h-8.5 rounded-xl border px-2.5 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors",
+                "h-8 rounded-xl border px-2.5 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors",
                 selectedType !== "all"
                   ? "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:border-blue-800"
                   : "border-border/80 bg-card text-foreground hover:bg-muted"
@@ -597,7 +595,7 @@ export default function KycReportsPage() {
             </button>
 
             {isTypeMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-56 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
+              <div className="absolute start-0 mt-1.5 w-56 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-1.5 z-50 text-xs font-semibold space-y-0.5">
                 {[
                   { id: "all", label: tUI("allEntities"), icon: Layers },
                   { id: "country_branch", label: tUI("countryBranches"), icon: Globe2 },
@@ -645,7 +643,7 @@ export default function KycReportsPage() {
                 setIsTypeMenuOpen(false);
               }}
               className={cn(
-                "h-8.5 rounded-xl border px-2.5 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors",
+                "h-8 rounded-xl border px-2.5 text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors",
                 dateFilter !== "all"
                   ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:border-emerald-800"
                   : "border-border/80 bg-card text-foreground hover:bg-muted"
@@ -654,15 +652,15 @@ export default function KycReportsPage() {
               <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
               <span>
                 {dateFilter === "all"
-                  ? "All Dates"
+                  ? tUI("date_all")
                   : dateFilter === "today"
-                  ? "Today"
+                  ? tUI("date_today")
                   : dateFilter === "this_week"
-                  ? "This Week"
+                  ? tUI("date_this_week")
                   : dateFilter === "this_month"
-                  ? "This Month"
+                  ? tUI("date_this_month")
                   : dateFilter === "last_30_days"
-                  ? "Last 30 Days"
+                  ? tUI("date_last_30_days")
                   : customDateFrom || customDateTo
                   ? `${customDateFrom || "..."} → ${customDateTo || "..."}`
                   : "Custom Date"}
@@ -671,7 +669,7 @@ export default function KycReportsPage() {
             </button>
 
             {isDateMenuOpen && (
-              <div className="absolute left-0 mt-1.5 w-72 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-3 z-50 text-xs space-y-3 font-sans">
+              <div className="absolute start-0 mt-1.5 w-72 rounded-2xl bg-card text-foreground border border-border/80 shadow-2xl p-3 z-50 text-xs space-y-3 font-sans">
                 <div>
                   <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">{tUI("quick_presets")}</span>
                   <div className="grid grid-cols-2 gap-1 mt-1.5">
@@ -755,7 +753,7 @@ export default function KycReportsPage() {
           <Button
             onClick={handleKycPrint}
             variant="outline"
-            className="text-slate-900 h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
+            className="text-slate-900 h-8 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
           >
             <FileText className="h-3.5 w-3.5 text-muted-foreground" />
             <span>{tUI("printPdf")}</span>
@@ -765,7 +763,7 @@ export default function KycReportsPage() {
             onClick={fetchKycData}
             disabled={loading}
             variant="outline"
-            className="text-slate-900 h-8.5 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
+            className="text-slate-900 h-8 px-3 rounded-xl border-border/80 bg-card hover:bg-muted text-foreground text-xs font-bold gap-1.5 shadow-xs"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading ? "animate-spin text-rose-600" : "")} />
             <span>{tUI("refreshMatrix")}</span>
@@ -793,7 +791,7 @@ export default function KycReportsPage() {
         const topMissing = Array.from(missing.entries()).sort((x, y) => y[1] - x[1]).slice(0, 5);
         const rb = roleBreakdown(activeLang, kycScope, open, { country: (it) => it.countryName, branch: (it) => it.cityName || it.countryName, user: (it) => it.ownerName || it.typeLabel });
         return (
-          <KpiCards3 cards={[
+          <SmallCards cards={[
             {
               title: t(activeLang, "kycr.incomplete_kyc", "Incomplete KYC"),
               sub: t(activeLang, "kycr.incomplete_sub", "Accounts with something missing"),
@@ -822,42 +820,14 @@ export default function KycReportsPage() {
       })()}
 
       {/* Main KYC Report Table */}
-      <Card className="bg-card border-slate-200 rounded-[18px] overflow-hidden shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800">
-        <DemoListBar title={<span className="inline-flex items-center gap-2"><FileCheck2 className="h-4 w-4" />{tUI("title")}</span>} count={filteredItems.length}>
-          <span className="text-[11px] font-semibold text-indigo-100">
-            {tUI("showingRecordsOf")} {filteredItems.length} {tUI("ofRecords")} {items.length} {tUI("complianceAuditRecords")}.
-          </span>
-        </DemoListBar>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left text-foreground">
-            <thead className="bg-muted/40 text-muted-foreground uppercase text-[11px] font-bold tracking-wider border-b border-border/60">
-              <tr>
-                <Th className="px-5 py-3.5">{tUI("entityRecordTitle")}</Th>
-                <Th className="px-5 py-3.5">{tUI("entityTypeLocation")}</Th>
-                <Th className="px-5 py-3.5">{tUI("missingRequirementsHeader")}</Th>
-                <Th className="px-5 py-3.5">{tUI("gracePeriodHeader")}</Th>
-                <Th className="px-5 py-3.5">{tUI("statusHeader")}</Th>
-                <Th className="px-5 py-3.5 text-right">{tUI("actionsHeader")}</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/40">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground font-semibold">
-                    {tUI("loadingText")}
-                  </td>
-                </tr>
-              ) : filteredItems.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground font-medium">
-                    {tUI("noRecords")}
-                  </td>
-                </tr>
-              ) : (
-                filteredItems.map((item) => (
-                  <tr key={item.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-5 py-4">
+      <FullLineTable storageKey="report:kyc" title={tUI("title")} count={`${filteredItems.length} / ${items.length}`} testId="kyc-table"
+        empty={loading ? tUI("loadingText") : tUI("noRecords")}
+        columns={[
+          { key: "name", label: tUI("entityRecordTitle"), w: 24 }, { key: "type", label: tUI("entityTypeLocation"), w: 14 }, { key: "missing", label: tUI("missingRequirementsHeader"), w: 22 }, { key: "grace", label: tUI("gracePeriodHeader"), w: 14 },
+          { key: "status", label: tUI("statusHeader"), w: 11 }, { key: "actions", label: tUI("actionsHeader"), w: 16 },
+        ]}
+        rows={loading ? [] : filteredItems.map((item) => ({ id: item.id, cells: [
+                    own(<>
                       <div className="font-bold text-foreground flex items-center gap-2">
                         {item.type === "country_branch" && <Globe2 className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
                         {item.type === "city_branch" && <Building2 className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />}
@@ -871,16 +841,14 @@ export default function KycReportsPage() {
                         <span>{tUI("codeLabel")}: {item.code || "N/A"}</span>
                         {item.email && <span>&bull; {item.email}</span>}
                       </div>
-                    </td>
-
-                    <td className="px-5 py-4 whitespace-nowrap">
+                    </>),
+                    own(<>
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase bg-muted text-foreground border border-border/60 whitespace-nowrap">
                         {getKycEntityLabel(item.type, activeLang)}
                       </span>
                       <p className="text-[11px] font-semibold text-muted-foreground mt-1 whitespace-nowrap">{item.countryName}</p>
-                    </td>
-
-                    <td className="px-5 py-4 max-w-xs">
+                    </>),
+                    own(<>
                       {item.missingRequirements.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {item.missingRequirements.map((req, idx) => (
@@ -894,9 +862,8 @@ export default function KycReportsPage() {
                           <CheckCircle2 className="h-3.5 w-3.5" /> {tUI("allRequirementsVerified")}
                         </span>
                       )}
-                    </td>
-
-                    <td className="px-5 py-4 min-w-[160px]">
+                    </>),
+                    own(<>
                       <div className="flex items-center justify-between text-[11px] font-bold mb-1">
                         <span className={cn(
                           item.status === "compliant" ? "text-emerald-600 dark:text-emerald-400" :
@@ -918,9 +885,8 @@ export default function KycReportsPage() {
                           style={{ width: `${item.progressPercent}%` }}
                         />
                       </div>
-                    </td>
-
-                    <td className="px-5 py-4">
+                    </>),
+                    own(<>
                       <span className={cn(
                         "px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase border inline-flex items-center gap-1",
                         item.status === "compliant"
@@ -933,9 +899,8 @@ export default function KycReportsPage() {
                       )}>
                         {formatKycStatusLabel(activeLang, item.status, item.daysRemaining)}
                       </span>
-                    </td>
-
-                    <td className="px-5 py-4 text-right">
+                    </>),
+                    own(<>
                       <div className="flex items-center justify-end gap-2">
                         {item.editUrl && (
                           <Link href={item.editUrl as any}>
@@ -964,14 +929,8 @@ export default function KycReportsPage() {
                         </Button>
                       )}
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                    </>),
+        ] }))} />
 
       {/* Interactive Modal for KYC Upload & Completion */}
       {activeItem && (
