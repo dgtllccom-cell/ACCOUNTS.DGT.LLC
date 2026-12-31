@@ -5,7 +5,8 @@ import { CurrencyName } from "@/components/i18n/currency-name";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useCellHoverTitles } from "@/lib/ui/use-cell-hover-titles";
+import { AccountPaper } from "@/components/accounts/account-paper";
+import { AccountsTable, type AccountsTableRow } from "@/components/accounts/accounts-table";
 import { createPortal } from "react-dom";
 import { Download, Expand, Eye, FileSpreadsheet, FileText, MoreVertical, PencilLine, Printer, Search, Trash2, CalendarDays, RefreshCw, SlidersHorizontal, Landmark, CheckCircle2, ChevronDown, ChevronRight, PackageCheck, FileCheck2, Building, Building2, MapPin, Phone, MessageCircle, Mail, Plus, X, Globe, User, Coins, DollarSign, Wallet, Truck } from "lucide-react";
 import type { Route } from "next";
@@ -530,6 +531,7 @@ function AccountRowActionsMenu({
   onOpenLedger,
   onViewJournal,
   onPrint,
+  onProfile,
   onPdf,
   onExcel,
   onDelete
@@ -543,12 +545,15 @@ function AccountRowActionsMenu({
   onOpenLedger: () => void;
   onViewJournal: () => void;
   onPrint: () => void;
+  onProfile: () => void;
   onPdf: () => void;
   onExcel: () => void;
   onDelete?: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [at, setAt] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  useEffect(() => { if (!open) return; const gone = () => setOpen(false); window.addEventListener("scroll", gone, true); return () => window.removeEventListener("scroll", gone, true); }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -601,19 +606,20 @@ function AccountRowActionsMenu({
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), h = 330; setAt({ top: r.bottom + h > window.innerHeight && r.top > h ? r.top - h : Math.min(r.bottom + 4, Math.max(8, window.innerHeight - h)), left: Math.max(8, Math.min(r.right - 224, window.innerWidth - 232)) }); setOpen((value) => !value); }}
         className="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 shadow-2xs transition hover:scale-105 cursor-pointer disabled:opacity-50"
       >
         <MoreVertical className="h-3.5 w-3.5" aria-hidden />
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-lg border bg-background shadow-lg">
+        <div style={at} className="fixed z-[60] w-56 overflow-hidden rounded-lg border bg-white text-start text-slate-900 shadow-lg dark:bg-slate-900 dark:text-white">
           {item(t(lang, "common.view", "View"), <Eye className="h-4 w-4" aria-hidden />, onView)}
           {item(t(lang, "common.edit", "Edit"), <PencilLine className="h-4 w-4" aria-hidden />, onEdit)}
           {item(t(lang, "roz.ledger", "Ledger"), <FileText className="h-4 w-4" aria-hidden />, onOpenLedger)}
           {item(t(lang, "utask.mod_journal", "Journal"), <Printer className="h-4 w-4" aria-hidden />, onViewJournal)}
           {item(t(lang, "report.builder_print", "Print"), <Printer className="h-4 w-4" aria-hidden />, onPrint)}
+          {item(t(lang, "acctprof.title", "Customer Account Profile"), <Printer className="h-4 w-4" aria-hidden />, onProfile)}
           {item(t(lang, "report.builder_pdf", "PDF"), <PdfActionIcon className="h-4 w-4" aria-hidden />, onPdf)}
           {item(t(lang, "report.builder_excel", "Excel"), <FileSpreadsheet className="h-4 w-4" aria-hidden />, onExcel)}
           {onDelete
@@ -659,9 +665,7 @@ export function AccountGeneralReportView({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const datePickerRef = useRef<HTMLDivElement | null>(null);
-  // Hover any registry cell to see its complete data (account no., full name, branch + created by …).
-  const registryTableRef = useRef<HTMLTableElement | null>(null);
-  useCellHoverTitles(registryTableRef);
+  const [paperOf, setPaperOf] = useState<AccountGeneralReportRow | null>(null);
   const [expandedView, setExpandedView] = useState(false);
   // Design only: Gmail-style paging + sort/view menu state. Rows, filters and totals are untouched.
   const [pageSize, setPageSize] = useState(25);
@@ -1717,6 +1721,7 @@ export function AccountGeneralReportView({
 
   return (
     <div className={containerClassName}>
+      {paperOf ? <AccountPaper row={paperOf as never} onClose={() => setPaperOf(null)} /> : null}
       {!expandedView ? <PageStrip title={pageTitle}>{pageActionsContent}</PageStrip> : actionsPortal && createPortal(pageActionsContent, actionsPortal)}
       <PrintHeader title={pageTitle} scope={`${activeReportView.label} · ${isSuperAdmin ? tr("GLOBAL ADMIN") : isCountryAdmin ? tr("COUNTRY") : tr("BRANCH")}`} />
 
@@ -1917,361 +1922,11 @@ export function AccountGeneralReportView({
                 ))}
               </div>
             )}
-            <div className="no-print lg:hidden flex items-center justify-center gap-1.5 px-4 py-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/60">
-              <span aria-hidden>↔</span>
-              <span>{t(lang, "acct.swipe_cols", "Swipe sideways to see all columns")}</span>
-            </div>
-            <div className={cn("overflow-auto", listDensity === "grid" && "hidden print:block", expandedView ? "max-h-[85vh]" : "max-h-[calc(100vh-340px)] min-h-[380px]")}>
-              <table ref={registryTableRef} data-testid="account-registry-table" className="min-w-[1700px] w-full text-xs text-left border-collapse">
-                <thead className="sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800 shadow-xs">
-                  <tr>
-                    {[
-                      { label: "MASTER REFERENCE & ACCOUNT OVERVIEW", span: 4, cls: "bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-t-2 border-t-slate-700 border-r border-slate-200 dark:border-slate-800" },
-                      { label: "BRANCH & LOCATION", span: 1, cls: "bg-indigo-50 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 border-t-2 border-t-indigo-600 border-r border-slate-200 dark:border-slate-800" },
-                      { label: "COMPANY & MASTER LINKS", span: 3, cls: "bg-purple-50 text-purple-800 dark:bg-purple-950/60 dark:text-purple-200 border-t-2 border-t-purple-600 border-r border-slate-200 dark:border-slate-800" },
-                      { label: "CONTACT DETAILS", span: 1, cls: "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 border-t-2 border-t-emerald-600 border-r border-slate-200 dark:border-slate-800" },
-                      { label: "CURRENCY & STATUS", span: 2, cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200 border-t-2 border-t-amber-500 border-r border-slate-200 dark:border-slate-800" },
-                      { label: "ACTIONS", span: 1, cls: "bg-slate-50 text-slate-700 dark:bg-slate-900 dark:text-slate-200 border-t-2 border-t-slate-700 sticky end-0 z-20" },
-                    ].map((group) => (
-                      <Th
-                        key={group.label}
-                        colSpan={group.span}
-                        className={`${group.cls} px-3 py-2 text-[11px] font-black uppercase tracking-wider text-center`}
-                      >
-                        {tr(group.label)}
-                      </Th>
-                    ))}
-                  </tr>
-                  <tr className="bg-slate-100/90 dark:bg-slate-900 text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200 border-b-2 border-slate-300 dark:border-slate-700">
-                    {[
-                      { label: "ACCOUNT NO.", align: "text-center", width: "min-w-[130px]" },
-                      { label: "ACCOUNT NAME", align: "text-left", width: "min-w-[210px]" },
-                      { label: "CATEGORY", align: "text-center", width: "min-w-[120px]" },
-                      { label: "SUB TYPE", align: "text-center", width: "min-w-[130px]" },
-                      { label: "BRANCH & CREATED BY", align: "text-left", width: "min-w-[190px]" },
-                      { label: "COMPANY", align: "text-center", width: "min-w-[160px]" },
-                      { label: "BANK", align: "text-left", width: "min-w-[140px]" },
-                      { label: "WAREHOUSE", align: "text-center", width: "min-w-[100px]" },
-                      { label: "CONTACTS", align: "text-center", width: "min-w-[95px]" },
-                      { label: "CURRENCY", align: "text-center", width: "min-w-[85px]" },
-                      { label: "STATUS", align: "text-center", width: "min-w-[95px]" },
-                      { label: "ACTIONS", align: "text-center", width: "min-w-[65px]" }
-                    ].map((col, i) => (
-                      <Th
-                        key={i}
-                        className={cn(
-                          "px-3 py-2.5 border-r border-slate-200 dark:border-slate-800 last:border-r-0 whitespace-nowrap align-middle",
-                          i === 0 && "sticky start-0 z-20 bg-slate-100 dark:bg-slate-900",
-                          i === 11 && "sticky end-0 z-20 bg-slate-100 dark:bg-slate-900",
-                          col.align,
-                          col.width
-                        )}
-                      >
-                        {tr(col.label)}
-                      </Th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-850">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={12} className="px-5 py-12 text-center text-sm text-slate-500 font-medium">
-                        <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-500" />
-                        {t(lang, "acct.agrv_loading_accounts_registry", "Loading accounts registry...")}
-                      </td>
-                    </tr>
-                  ) : sortedRows.length ? (
-                    pagedRows.map((row, idx) => {
-                      const active = row.accountId === selectedRow?.accountId;
-                      const highlighted = row.accountId === highlightedAccountId;
-
-                      return (
-                        <tr
-                          key={row.accountId}
-                          onClick={() => setSelectedAccountId(row.accountId)}
-                          className={cn(
-                            "cursor-pointer transition-colors duration-150 text-[11px] font-medium border-b border-slate-200/70 dark:border-slate-800/70 group",
-                            idx % 2 === 0 ? "bg-white dark:bg-slate-950" : "bg-slate-50/50 dark:bg-slate-900/30",
-                            "hover:bg-blue-50/60 dark:hover:bg-blue-950/25",
-                            active && "!bg-blue-50 dark:!bg-blue-950/40 ring-1 ring-inset ring-blue-500/30",
-                            highlighted && "!bg-emerald-50 dark:!bg-emerald-950/30"
-                          )}
-                        >
-                          {/* 1. Account No. (with 4-serial speech bubble popover) */}
-                          <td className="sticky start-0 z-[5] bg-inherit px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <details className="relative inline-block text-left" data-serial-popover onClick={(e) => e.stopPropagation()}>
-                              <summary className="list-none cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono font-black text-[11px] shadow-2xs group-hover:border-blue-400 dark:group-hover:border-blue-600 transition-colors whitespace-nowrap [&::-webkit-details-marker]:hidden">
-                                <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
-                                <span>{row.accountCode}</span>
-                              </summary>
-                              <div className="absolute start-0 z-40 mt-1.5 w-64 rounded-xl border border-blue-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900 text-start font-mono text-[11px] text-slate-700 dark:text-slate-200 animate-in fade-in zoom-in-95">
-                                <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100 dark:border-slate-800 font-sans">
-                                  <span className="font-black text-[11px] uppercase tracking-wider text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
-                                    <Landmark className="h-3 w-3" />
-                                    {t(lang, "acct.serial_breakdown_title", "4-Serial Number Levels")}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400 font-mono font-bold">L1-L4</span>
-                                </div>
-                                <div className="space-y-1.5 font-sans">
-                                  <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50">
-                                    <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300">1. {tr("GLOBAL SERIAL") || "Global Serial"}:</span>
-                                    <span className="font-mono font-black text-indigo-900 dark:text-indigo-200 text-[11px]">{row.serialLevels?.find(s => s.key === "super_admin")?.value || `GBL-${row.accountCode}`}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-teal-50/60 dark:bg-teal-950/40 border border-teal-100 dark:border-teal-900/50">
-                                    <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300">2. {tr("COUNTRY SERIAL") || "Country Serial"}:</span>
-                                    <span className="font-mono font-black text-teal-900 dark:text-teal-200 text-[11px]">{row.countrySerialNumber && row.countrySerialNumber !== "-" ? row.countrySerialNumber : (row.serialLevels?.find(s => s.key === "country")?.value || "-")}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-purple-50/60 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-900/50">
-                                    <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300">3. {tr("BRANCH SERIAL") || "Branch Serial"}:</span>
-                                    <span className="font-mono font-black text-purple-900 dark:text-purple-200 text-[11px]">{row.branchSerialNumber && row.branchSerialNumber !== "-" ? row.branchSerialNumber : (row.serialLevels?.find(s => s.key === "branch")?.value || "-")}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-blue-50/60 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50">
-                                    <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300">4. {tr("ACCOUNT NO.") || "Account No"}:</span>
-                                    <span className="font-mono font-black text-blue-900 dark:text-blue-200 text-[11px]">{row.accountCode} {row.manualReferenceNumber ? `[${row.manualReferenceNumber}]` : ""}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">5. {t(lang, "ds.account_class", "Class")}:</span>
-                                    <span className="font-mono font-black text-slate-900 dark:text-slate-100 text-[11px]">{row.accountClass || "—"}</span>
-                                  </div>
-                                </div>
-                              </div>
-                            </details>
-                            {row.manualReferenceNumber ? (
-                              <div className="mt-0.5 font-mono text-[10px] font-medium text-slate-400 dark:text-slate-500">{row.manualReferenceNumber}</div>
-                            ) : null}
-                          </td>
-
-                          {/* 2. Account Name (with message-style detail popover & click modal) — keeps its own detail card, no extra bubble */}
-                          <td data-no-hover-title className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-left align-middle">
-                            <div
-                              className="group/name relative inline-block cursor-pointer text-left"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDetailModalAccount(row);
-                              }}
-                            >
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-bold text-[11.5px] text-blue-700 dark:text-blue-400 group-hover/name:underline underline-offset-2 flex items-center gap-1 leading-snug">
-                                  <SavedText value={localizeName(row.accountName, lang)} lang={lang} kind="name" />
-                                  <Eye className="h-3 w-3 text-slate-400 group-hover/name:text-blue-600 transition-colors opacity-0 group-hover/name:opacity-100" />
-                                </span>
-                                {isCountryAccountRow(row) && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-mono font-bold text-[10px] uppercase tracking-wider">
-                                    <Globe className="h-2.5 w-2.5" />
-                                    {tr("INTER-COUNTRY")}
-                                  </span>
-                                )}
-                              </div>
-                              {row.journalCode && row.journalCode !== "-" ? (
-                                <span className="text-[10px] font-mono font-medium text-slate-400 dark:text-slate-500 mt-0.5 block">
-                                  {row.journalCode}
-                                </span>
-                              ) : null}
-
-                              {/* Message-style speech-bubble popover on hover */}
-                              <div className="pointer-events-none opacity-0 group-hover/name:opacity-100 group-hover/name:pointer-events-auto transition-all duration-200 absolute start-0 top-full z-40 mt-1.5 w-72 rounded-xl border border-blue-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900 text-start font-sans text-xs text-slate-800 dark:text-slate-100">
-                                <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100 dark:border-slate-800">
-                                  <div className="flex items-center gap-1.5">
-                                    <MessageCircle className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                                    <span className="font-black text-[11px] uppercase tracking-wider text-blue-700 dark:text-blue-400">{tr("ACCOUNT DETAILS")}</span>
-                                  </div>
-                                  <span className="text-[10px] font-mono text-slate-400">{row.accountCode}</span>
-                                </div>
-                                <div className="space-y-1.5 text-[11px]">
-                                  <div className="font-bold text-slate-900 dark:text-white text-xs">{localizeName(row.accountName, lang)}</div>
-                                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                                    <span className="text-slate-400">{tr("CATEGORY")}:</span>
-                                    <span className="font-semibold">{tr(row.accountCategory || "General")}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                                    <span className="text-slate-400">{tr("SUB TYPE")}:</span>
-                                    <span className="font-semibold">{tr(row.subType || "Business Account")}</span>
-                                  </div>
-                                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                                    <span className="text-slate-400">{tr("BALANCE") || "Balance"}:</span>
-                                    <span className={cn("font-bold font-mono", row.currentBalance < 0 ? "text-rose-600" : "text-emerald-600")}>
-                                      <CurrencyName code={row.currency} /> {fmtNumber(row.currentBalance)}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                                    <span className="text-slate-400">{tr("LOCATION") || "Location"}:</span>
-                                    <span className="font-semibold">{localizeTerm(row.countryName, lang)} • {row.branchName}</span>
-                                  </div>
-                                </div>
-                                <div className="mt-2.5 pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-blue-600 dark:text-blue-400 font-bold">
-                                  <span>{t(lang, "common.view_details", "View Details")}</span>
-                                  <ChevronRight className="h-3 w-3" />
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* 3. Category */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <div className="inline-flex flex-col items-center gap-0.5">
-                              <span className={cn(
-                                "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border shadow-2xs whitespace-nowrap",
-                                getCategoryBadgeClass(row.accountCategory)
-                              )}>
-                                {tr(row.accountCategory || "General")}
-                              </span>
-                              <span className="text-[9.5px] font-semibold text-slate-400 dark:text-slate-500">{t(lang, "ds.account_class", "Class")}: {row.accountClass || "—"}</span>
-                              {row.categoryCode && row.categoryCode !== "-" && (
-                                <span className="font-mono text-[9.5px] font-bold text-slate-400 dark:text-slate-500 uppercase">
-                                  {row.categoryCode}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* 4. Sub Type */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[10.5px] font-medium whitespace-nowrap">
-                              {tr(row.subType || "Business Account")}
-                            </span>
-                          </td>
-
-                          {/* 6. Branch & Created By (hover: Country > Main Branch > City Branch > code) */}
-                          <td data-no-hover-title className="px-3 py-2 border-r border-slate-200/60 dark:border-slate-800/60 text-left align-middle">
-                            <div className="group/br relative flex flex-col gap-0.5">
-                              <div className="pointer-events-none absolute start-0 top-full z-40 mt-1 hidden w-64 rounded-xl border border-indigo-200 bg-white p-2.5 text-[11px] font-semibold text-slate-700 shadow-2xl group-hover/br:block dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                                {[localizeTerm(row.countryName, lang), row.mainBranchName ? localizeName(row.mainBranchName, lang) : "", localizeName(row.cityBranchName || row.branchName || "", lang), (row.cityCode && row.cityCode !== "-" ? row.cityCode : row.branchCode) || ""].filter(Boolean).join(" > ")}
-                              </div>
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-bold text-[11px] text-slate-900 dark:text-slate-100">
-                                  {localizeName(row.cityBranchName || row.branchName || "—", lang)}
-                                </span>
-                                {(row.cityCode && row.cityCode !== "-") ? (
-                                  <span className="inline-block px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 font-mono font-bold text-[10px] text-indigo-700 dark:text-indigo-300">
-                                    {row.cityCode}
-                                  </span>
-                                ) : (row.branchCode && row.branchCode !== "—") ? (
-                                  <span className="inline-block px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 font-mono font-bold text-[10px] text-indigo-700 dark:text-indigo-300">
-                                    {row.branchCode}
-                                  </span>
-                                ) : null}
-                              </div>
-                              {row.mainBranchName && row.mainBranchName !== (row.cityBranchName || row.branchName) && (
-                                <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                                  {localizeName(row.mainBranchName, lang)}
-                                </div>
-                              )}
-                              <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                                <User className="h-2.5 w-2.5 text-blue-500 shrink-0" />
-                                <span>{tr("By:")}</span>
-                                <span className="font-bold text-slate-700 dark:text-slate-300">
-                                  {row.creatorName || row.createdBy ? localizeName(row.creatorName || row.createdBy, lang) : tr("Super Admin")}
-                                </span>
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* 7. Company (Yes/No with popover & modal) */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <div 
-                              className="group/comp relative inline-block cursor-pointer text-center"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (row.companyName && row.companyName !== "-") {
-                                  setDetailModalCompany(row);
-                                }
-                              }}
-                            >
-                              {row.companyName && row.companyName !== "-" ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 text-[11px] font-black uppercase whitespace-nowrap hover:scale-105 transition-transform">
-                                  <Building2 className="h-2.5 w-2.5 shrink-0 text-emerald-600" />
-                                  <span className="normal-case">{localizeName(row.companyName, lang)}</span>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 text-[11px] font-black uppercase whitespace-nowrap">
-                                  {t(lang, "common.no", "No")}
-                                </span>
-                              )}
-
-                              {/* Speech bubble popover on hover if company is linked */}
-                              {row.companyName && row.companyName !== "-" && (
-                                <div className="pointer-events-none opacity-0 group-hover/comp:opacity-100 group-hover/comp:pointer-events-auto transition-all duration-200 absolute start-1/2 -translate-x-1/2 top-full z-40 mt-1.5 w-60 rounded-xl border border-emerald-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900 text-start font-sans text-xs text-slate-800 dark:text-slate-100">
-                                  <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-slate-100 dark:border-slate-800">
-                                    <span className="font-black text-[11px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                                      <Building2 className="h-3 w-3" />
-                                      {tr("COMPANY DETAILS")}
-                                    </span>
-                                    <span className="text-[10px] font-mono text-emerald-600 font-bold">{t(lang, "common.yes", "Yes")}</span>
-                                  </div>
-                                  <div className="space-y-1.5 text-[11px]">
-                                    <div>
-                                      <span className="text-slate-400 block text-[10px] uppercase">{tr("COMPANY")}:</span>
-                                      <span className="font-bold text-slate-900 dark:text-white">{localizeName(row.companyName, lang)}</span>
-                                    </div>
-                                    {(row.companyOwner || row.ownerName) && (
-                                      <div>
-                                        <span className="text-slate-400 block text-[10px] uppercase">{tr("Owner / Contact")}:</span>
-                                        <span className="font-semibold text-slate-700 dark:text-slate-300">{row.companyOwner || row.ownerName}</span>
-                                      </div>
-                                    )}
-                                    <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
-                                      <span className="text-slate-400">{tr("CURRENCY")}:</span>
-                                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200"><CurrencyName code={row.currency} /></span>
-                                    </div>
-                                  </div>
-                                  <div className="mt-2 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-emerald-600 font-bold">
-                                    <span>{t(lang, "common.view_details", "View Details")}</span>
-                                    <ChevronRight className="h-3 w-3" />
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* 9. Bank (clickable -> existing Bank Registry) */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-left align-middle">
-                            {row.bankName && row.bankName !== "-" ? (
-                              <button
-                                type="button"
-                                title={`1. ${localizeName(row.bankName, lang)}`}
-                                onClick={(e) => { e.stopPropagation(); router.push("/dashboard/settings/bank" as Route); }}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 text-[11px] font-bold hover:border-emerald-400 dark:hover:border-emerald-600 hover:underline cursor-pointer transition-colors whitespace-nowrap"
-                              >
-                                <Landmark className="h-2.5 w-2.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <span className="whitespace-normal break-words max-w-[120px]">{localizeName(row.bankName, lang)}</span>
-                              </button>
-                            ) : (
-                              <span className="text-slate-300 dark:text-slate-600 font-mono text-xs">—</span>
-                            )}
-                          </td>
-
-                          {/* 10. Warehouse: count with the list on hover */}
-                          <td data-no-hover-title className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <CountHover tone="amber" names={row.warehouseName && row.warehouseName !== "-" ? [localizeName(row.warehouseName, lang)] : []} />
-                          </td>
-
-                          {/* 11. Contacts */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <ContactIconPopup row={row} />
-                          </td>
-
-                          {/* 12. Currency */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-black text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                              <CurrencyName code={row.currency} />
-                            </span>
-                          </td>
-
-                          {/* 13. Status */}
-                          <td className="px-3 py-2.5 border-r border-slate-200/60 dark:border-slate-800/60 text-center align-middle">
-                            <span className={cn(
-                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wide border shadow-2xs",
-                              row.status === "active"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
-                                : "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
-                            )}>
-                              <span className={cn("h-1.5 w-1.5 rounded-full", row.status === "active" ? "bg-emerald-500 animate-pulse" : "bg-slate-400")} />
-                              {row.status === "active" ? t(lang, "god.active", "Active") : t(lang, "god.inactive", "Inactive")}
-                            </span>
-                          </td>
-
-                          {/* 14. Actions */}
-                          <td className="sticky end-0 z-[5] bg-inherit px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+            {listDensity === "grid" ? null : (
+              <div className="p-3">
+                <AccountsTable kind="registry" role={isAllAccess ? "super" : isCountryAdmin ? "country" : "branch"} rows={pagedRows as AccountsTableRow[]} total={sortedRows.length} loading={loading} testId="account-registry-table" title={tr("ACCOUNTS")} empty={tr("NO ACCOUNTS MATCH THE SELECTED FILTERS")}
+                  onOpen={(r) => { setSelectedAccountId(r.accountId); setDetailModalAccount(r as unknown as AccountGeneralReportRow); }}
+                  actions={(r) => { const row = r as unknown as AccountGeneralReportRow; return (
                             <AccountRowActionsMenu
                               row={row}
                               lang={lang}
@@ -2287,40 +1942,15 @@ export function AccountGeneralReportView({
                                 if (row.ledgerId) router.push(`/dashboard/ledger/general-report?ledgerId=${row.ledgerId}` as Route);
                               }}
                               onViewJournal={() => setSelectedAccountId(row.accountId)}
-                              onPrint={() => printAccountRow(row)}
+                              onPrint={() => setPaperOf(row)}
+                              onProfile={() => void printAccountRow(row)}
                               onPdf={() => printAccountRow(row)}
                               onExcel={() => exportCsv("selected")}
                               onDelete={canDelete ? () => void deleteAccount(row) : undefined}
                             />
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
-                    <tr>
-                      <td colSpan={12} className="px-5 py-12 text-center text-sm text-slate-500">
-                        {tr("NO ACCOUNTS MATCH THE SELECTED FILTERS")}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-                <tfoot className="sticky bottom-0 z-10 bg-slate-100/95 dark:bg-slate-900/95 border-t-2 border-slate-300 dark:border-slate-700 backdrop-blur-xs font-bold text-[11px] text-slate-800 dark:text-slate-200 shadow-md">
-                  <tr>
-                    <td colSpan={12} className="px-4 py-2.5 text-left uppercase tracking-wider font-extrabold text-slate-700 dark:text-slate-300">
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-[11px] font-black whitespace-nowrap">
-                          {sortedRows.length} {sortedRows.length === 1 ? tr("ACCOUNT") : tr("TOTAL ACCOUNTS")}
-                        </span>
-                        <span className="text-[11px] text-slate-600 dark:text-slate-300 font-extrabold">
-                          {tr("Debit / Credit / Balance totals are available in Ledger and Financial Reports")}
-                        </span>
-                        <span className="ms-auto normal-case"><GmailPagination total={sortedRows.length} page={pageIndex} pageSize={pageSize} onPageChange={setPageIndex} onPageSizeChange={(n) => { setPageSize(n); setPageIndex(0); }} /></span>
-                      </div>
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                  ); }} />
+              </div>
+            )}
           </div>
 
           {showProfilePanel && (

@@ -101,7 +101,7 @@ const bandOf = (css: string) => css.match(/linear-gradient\(100deg,#[0-9a-f]+,#[
 /** Heading of every paper: logo and company at the start, the paper's name with its number, date and currency under it. */
 export function letterhead(c: BillCheck, title: string, facts: string[]): string {
   const b = (v: string) => `<bdi>${esc(v)}</bdi>`, where = [c.row.mainBranchName, c.row.branchName].filter(Boolean).join(" / "), brand = c.brand;
-  return `<div class="ph letterhead"><div class="lgx">${brand?.logo ? `<img src="${esc(brand.logo)}" alt="">` : ""}<div><b class="brand-name">${b(c.company || c.row.branchName)}</b>${[where, brand?.address, [brand?.phone, brand?.email].filter(Boolean).join(" · ")].filter(Boolean).map((x) => `<small>${b(x!)}</small>`).join("")}</div></div><div class="dt1"><strong class="report-title-text">${esc(title)}</strong><p>${facts.join("")}</p></div></div>`;
+  return `<div class="ph letterhead"><div class="lgx"><img src="${esc(brand?.logo || "/images/damaan-logo.png")}" alt=""><div><b class="brand-name">${b(c.company || c.row.branchName)}</b>${[where, brand?.address, [brand?.phone, brand?.email].filter(Boolean).join(" · ")].filter(Boolean).map((x) => `<small>${b(x!)}</small>`).join("")}</div></div><div class="dt1"><strong class="report-title-text">${esc(title)}</strong><p>${facts.join("")}</p></div></div>`;
 }
 export const fact = (v: string, label = "") => `<span>${label ? `${esc(label)} ` : ""}<b><bdi>${esc(v)}</bdi></b></span>`;
 

@@ -5,7 +5,9 @@ import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useCellHoverTitles } from "@/lib/ui/use-cell-hover-titles";
+import { AccountPaper } from "@/components/accounts/account-paper";
+import { AccountsTable } from "@/components/accounts/accounts-table";
+import { RowMenu } from "@/components/bill-check/check-table";
 import { createPortal } from "react-dom";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import {
@@ -15,6 +17,7 @@ import {
   Eye, Edit3, Filter, X, ChevronDown, CheckCircle2,
   XCircle, Loader2, LayoutList, Plus, ArrowLeft, ChevronRight, Layers, ArrowUpDown, Calendar,
   MapPin,
+  BookOpen
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ContactIconPopup, CountHover } from "@/features/accounts/components/account-general-report-view";
@@ -227,13 +230,10 @@ export function AccountSetupReport({
   const filterMenuRef = useRef<HTMLDivElement>(null);
   const dateMenuRef = useRef<HTMLDivElement>(null);
   const tableMenuRef = useRef<HTMLDivElement>(null);
-  // Hover any Chart of Accounts cell to see its complete data.
-  const coaTableRef = useRef<HTMLTableElement | null>(null);
-  useCellHoverTitles(coaTableRef);
   const [tableMenuOpen, setTableMenuOpen] = useState(false);
   const [dateDropdownOpen, setDateDropdownOpen] = useState(false);
   const [datePreset, setDatePreset] = useState<"all" | "today" | "week" | "month" | "year" | "custom">("all");
-  const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
+  const [paperOf, setPaperOf] = useState<string | null>(null);
 
   const dateLabel = useMemo(() => {
     if (datePreset === "today") return tr("Today");
@@ -540,18 +540,6 @@ export function AccountSetupReport({
     return Array.from(map.entries()).map(([name, stats]) => ({ name, ...stats })).sort((a, b) => b.total - a.total);
   }, [filtered]);
 
-  function toggleSelectAll() {
-    if (Object.keys(selectedIds).length === filtered.length) {
-      setSelectedIds({});
-    } else {
-      const next: Record<string, boolean> = {};
-      filtered.forEach((r) => { next[r.accountId] = true; });
-      setSelectedIds(next);
-    }
-  }
-  function toggleSelectRow(id: string) {
-    setSelectedIds((p) => ({ ...p, [id]: !p[id] }));
-  }
   function applyFilters() {
     setAccNo(draftAccNo); setAccName(draftName); setCountry(draftCountry);
     setBranch(draftBranch); setAccType(draftType); setSubType(draftSub);
@@ -1061,20 +1049,18 @@ export function AccountSetupReport({
         </div>
       )}
 
-      {/* ── REGISTER TABLE CARD ── */}
-      <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        {/* Table Toolbar */}
-        <div className="flex flex-wrap items-center justify-between p-3 border-b border-slate-100 dark:border-slate-800 gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-black text-slate-900 dark:text-white">
-              {t(lang, "asr.register_title", "Chart of Accounts Register")}
-            </h2>
-            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-              {filtered.length} {t(lang, "asr.records", "records")}
-            </span>
-          </div>
-
-          {/* 3-dots action menu replacing separate Print, PDF, Excel buttons */}
+      {/* ── REGISTER TABLE ── */}
+      <div data-testid="coa-register">
+        <AccountsTable kind="setup" role={isSuperAdminUser ? "super" : (sessionInfo?.roles ?? []).some((r) => /country/.test(r)) ? "country" : "branch"} rows={pagedRows} total={filtered.length} loading={loading} testId="coa-register-table"
+          title={t(lang, "asr.register_title", "Chart of Accounts Register")} empty={errorMsg || t(lang, "asr.no_accounts", "No accounts found matching the criteria.")} onOpen={(r) => router.push(`/dashboard/accounts/view?accountId=${r.accountId}`)}
+          number={(r) => <AccountNumbersPopover code={r.accountCode} levels={(r as AccountRow).serialLevels} labels={{ account: t(lang, "asr2.lvl_account", "Account No."), branch: t(lang, "asr2.lvl_branch", "Branch No."), country: t(lang, "asr2.lvl_country", "Country No."), super_admin: t(lang, "asr2.lvl_global", "Global No.") }} />}
+          actions={(r) => <RowMenu label={`${r.accountCode} · ${r.accountName}`} testId="coa-row-menu" items={[
+            { label: t(lang, "asr.view", "View"), icon: <Eye className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/accounts/view?accountId=${r.accountId}`) },
+            { label: t(lang, "asr.edit", "Edit"), icon: <Edit3 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => { if (onEditAccount) onEditAccount(r.accountId); else router.push(`/dashboard/accounts/setup?accountId=${r.accountId}&mode=edit`); } },
+            { label: t(lang, "roz.ledger", "Ledger"), icon: <BookOpen className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/ledger/detailed?account=${encodeURIComponent(r.accountCode)}`) },
+            { label: t(lang, "asr.print", "Print"), icon: <Printer className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setPaperOf(r.accountId) },
+          ]} />}
+          tools={
           <div className="relative" ref={tableMenuRef}>
             <button
               type="button"
@@ -1113,175 +1099,10 @@ export function AccountSetupReport({
               </div>
             )}
           </div>
-        </div>
-
-        {/* Table Content */}
-        <div className="overflow-auto max-h-[calc(100vh-320px)] min-h-[320px]">
-          <table ref={coaTableRef} data-testid="coa-register-table" className="w-full text-left border-collapse text-xs min-w-[1250px]">
-            <thead className="sticky top-0 z-10">
-              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                <Th className="p-3 w-10 text-center">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-blue-600 focus:ring-2 focus:ring-blue-500/20 shadow-2xs hover:border-blue-400 transition cursor-pointer accent-blue-600 inline-block align-middle"
-                    checked={filtered.length > 0 && Object.keys(selectedIds).length === filtered.length}
-                    onChange={toggleSelectAll}
-                  />
-                </Th>
-                <Th className="p-3">{t(lang, "asr.col_account_code", "Account Code")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_manual_no", "Manual No.")}</span></Th>
-                <Th className="p-3">{t(lang, "asr.col_account_name", "Account Name")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_location", "Location")}</span></Th>
-                <Th className="p-3">{t(lang, "asr.col_account_type", "Account Type")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_category", "Category")}</span></Th>
-                <Th className="p-3">{t(lang, "asr.branch", "Branch")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_code", "Code")}</span></Th>
-                <Th className="p-3 text-end">{t(lang, "asr.col_current_balance", "Current Balance")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr.currency", "Currency")}</span></Th>
-                <Th className="p-3">{t(lang, "asr2.col_start_date", "Start date")}<span className="block text-[10px] font-semibold normal-case text-slate-400">{t(lang, "asr2.col_last_entry", "Last entry")}</span></Th>
-                <Th className="p-3 text-center">{t(lang, "asr2.col_links", "Company · Bank · Warehouse")}</Th>
-                <Th className="p-3 text-center">{t(lang, "asr2.col_contacts", "Contacts")}</Th>
-                <Th className="p-3 text-center">{t(lang, "asr.status", "Status")} <ArrowUpDown className="inline h-3 w-3 text-slate-400 ml-0.5" /></Th>
-                <Th className="p-3 text-center whitespace-nowrap min-w-[90px]">{t(lang, "asr.actions", "Actions")}</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={11} className="p-8 text-center text-slate-400">
-                    <Loader2 className="inline h-5 w-5 animate-spin mr-2 text-blue-600" />
-                    {t(lang, "asr.loading", "Loading accounts register...")}
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="p-8 text-center text-slate-400 font-medium">
-                    {t(lang, "asr.no_accounts", "No accounts found matching the criteria.")}
-                  </td>
-                </tr>
-              ) : (
-                pagedRows.map((row) => {
-                  const isActive = (row.status || "active").toLowerCase() === "active";
-                  const isSelected = !!selectedIds[row.accountId];
-                  return (
-                    <tr key={row.accountId} className={cn("hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition", isSelected && "bg-blue-50/40 dark:bg-blue-950/20")}>
-                      <td className="p-3 text-center">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-blue-600 focus:ring-2 focus:ring-blue-500/20 shadow-2xs hover:border-blue-400 transition cursor-pointer accent-blue-600 inline-block align-middle"
-                          checked={isSelected}
-                          onChange={() => toggleSelectRow(row.accountId)}
-                        />
-                      </td>
-                      {/* Account No. (click: all account numbers this role may see) / manual number */}
-                      <td className="p-3 align-top">
-                        <AccountNumbersPopover
-                          code={row.accountCode}
-                          levels={row.serialLevels}
-                          labels={{
-                            account: t(lang, "asr2.lvl_account", "Account No."),
-                            branch: t(lang, "asr2.lvl_branch", "Branch No."),
-                            country: t(lang, "asr2.lvl_country", "Country No."),
-                            super_admin: t(lang, "asr2.lvl_global", "Global No."),
-                          }}
-                        />
-                        <span className="block font-mono text-[11px] text-slate-500" dir="ltr">{row.manualReferenceNumber || "—"}</span>
-                      </td>
-                      {/* Account Name / its own location (hover: full address) */}
-                      <td className="p-3 align-top">
-                        <SavedText value={row.accountName} lang={lang} kind="name" className="block font-bold text-slate-900 dark:text-white" />
-                        {(() => {
-                          const parts = [row.addressCity, row.addressState, row.addressCountry].filter((x) => x && x !== "-");
-                          const loc = parts.join(" · ");
-                          return (
-                            <span className="block text-[11px] text-slate-500" title={[row.fullAddress, loc].filter(Boolean).join(" — ")}>
-                              {loc ? <><MapPin className="me-0.5 inline h-3 w-3" />{loc}</> : "—"}
-                            </span>
-                          );
-                        })()}
-                      </td>
-                      {/* Account Type / category */}
-                      <td className="p-3 align-top">
-                        <span className="inline-block whitespace-nowrap rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                          {tv(row.subType || row.accountCategory)}
-                        </span>
-                        <span className="block text-[11px] text-slate-500">{tv(row.accountCategory)}</span>
-                      </td>
-                      {/* Branch only (hover: country + branch level) / code */}
-                      <td className="p-3 align-top" title={`${translateCountry(row.countryName, lang)} · ${tv(row.branchType)}`}>
-                        <SavedText value={row.branchName} lang={lang} kind="name" className="block font-semibold text-slate-800 dark:text-slate-200" />
-                        <span className="block font-mono text-[11px] text-slate-500" dir="ltr">{row.branchCode || "—"}</span>
-                      </td>
-                      {/* Balance with its currency */}
-                      <td className="p-3 text-end align-top whitespace-nowrap">
-                        <span className="me-1.5 inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"><CurrencyName code={row.currency} /></span>
-                        <b className={cn("font-mono text-[13px]", (row.currentBalance || 0) < 0 ? "text-rose-600" : (row.currentBalance || 0) > 0 ? "text-emerald-600" : "text-slate-700 dark:text-slate-200")} dir="ltr">
-                          {fmtNum(Math.abs(row.currentBalance || 0))}
-                        </b>
-                        {(row.currentBalance || 0) !== 0 && <span className="ms-1 text-[10px] font-bold text-slate-500">{(row.currentBalance || 0) < 0 ? "CR" : "DR"}</span>}
-                      </td>
-                      {/* Start date / last entry date */}
-                      <td className="p-3 align-top text-[11px] whitespace-nowrap">
-                        <span className="flex items-center gap-1.5"><span className="w-9 text-[10px] font-bold uppercase text-slate-400">{t(lang, "asr2.lbl_start", "Start")}</span><b className="text-slate-700 dark:text-slate-200" dir="ltr">{fmt(row.firstEntryDate || row.createdAt)}</b></span>
-                        <span className="flex items-center gap-1.5"><span className="w-9 text-[10px] font-bold uppercase text-slate-400">{t(lang, "asr2.lbl_last", "Last")}</span><span className="text-slate-600 dark:text-slate-300" dir="ltr">{row.lastEntryDate || row.latestActivityAt ? fmt(String(row.lastEntryDate || row.latestActivityAt)) : t(lang, "asr2.no_entry", "No entry yet")}</span></span>
-                      </td>
-                      {/* Company · Bank · Warehouse: how many, names on hover */}
-                      <td className="p-3 align-top">
-                        <div className="flex items-center justify-center gap-2 text-[10px] font-bold text-slate-500">
-                          {([
-                            ["asr2.lbl_company", "Company", row.companyName, "purple"],
-                            ["asr2.lbl_bank", "Bank", row.bankName, "emerald"],
-                            ["asr2.lbl_warehouse", "Warehouse", row.warehouseName, "amber"],
-                          ] as const).map(([k, fb, name, tone]) => (
-                            <span key={k} className="flex flex-col items-center gap-0.5">
-                              <span>{t(lang, k, fb)}</span>
-                              <CountHover tone={tone} names={name && name !== "-" ? [name] : []} />
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      {/* Contacts: call / WhatsApp / email inside the ERP; hover shows them all */}
-                      <td className="p-3 text-center align-top">
-                        <ContactIconPopup row={{ mobile: row.mobile ?? "", whatsapp: row.whatsapp ?? "", email: row.email ?? "", contacts: row.contacts ?? [] } as never} />
-                      </td>
-                      <td className="p-3 text-center">
-                        <span
-                          className={cn(
-                            "px-2 py-0.5 rounded-full text-[11px] font-bold",
-                            isActive
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                              : "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
-                          )}
-                        >
-                          {isActive ? t(lang, "common.active", "Active") : t(lang, "common.inactive", "Inactive")}
-                        </span>
-                      </td>
-                      <td className="p-3 text-center whitespace-nowrap min-w-[90px]">
-                        <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (onEditAccount) onEditAccount(row.accountId);
-                              else router.push(`/dashboard/accounts/setup?accountId=${row.accountId}&mode=edit`);
-                            }}
-                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 text-slate-600 dark:text-slate-300 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                            title={t(lang, "asr.edit", "Edit")}
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => router.push(`/dashboard/accounts/view?accountId=${row.accountId}`)}
-                            className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 hover:text-slate-900 text-slate-600 dark:text-slate-300 shadow-2xs transition-all active:scale-95 cursor-pointer"
-                            title={t(lang, "asr.view", "View")}
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
+          } />
+      </div>
+      {paperOf ? <AccountPaper row={rows.find((x) => x.accountId === paperOf)!} onClose={() => setPaperOf(null)} /> : null}
+      <div>
         {/* Table Footer */}
         <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between text-xs text-slate-500 font-medium">
           <span>{t(lang, "asr.showing", "Showing")} <strong>{filtered.length}</strong> {t(lang, "asr.of", "of")} <strong>{rows.length}</strong> {t(lang, "asr.accounts", "accounts")}</span>
