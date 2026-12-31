@@ -59,7 +59,9 @@ describe("module catalogue", () => {
     }
   });
   it("Purchase modules need the supplier account, Sales modules the customer account — never the other way round", () => {
-    expect(getIntakeModule("purchase_booking")!.required).toEqual(["supplier"]);
+    // Purchase Booking books straight between the Purchase account (DR) and the Sales account (CR): both required
+    expect(getIntakeModule("purchase_booking")!.required).toEqual(["purchase", "supplier"]);
+    expect(getIntakeModule("purchase_booking")!.accountsOnly).toBe(true);
     expect(getIntakeModule("local_purchase")!.required).toEqual(["supplier"]);
     expect(getIntakeModule("sales_booking")!.required).toEqual(["customer"]);
     expect(getIntakeModule("local_sales")!.required).toEqual(["customer"]);
@@ -93,9 +95,11 @@ describe("switching module clears incompatible account mappings", () => {
     expect(Object.values(next).every((v) => v === "")).toBe(true);
   });
   it("blocks saving until the required account is a real id", () => {
-    expect(missingAccountRoles(getIntakeModule("purchase_booking"), {})).toEqual(["supplier"]);
-    expect(missingAccountRoles(getIntakeModule("purchase_booking"), { supplierAccountId: "not-a-uuid" })).toEqual(["supplier"]);
-    expect(missingAccountRoles(getIntakeModule("purchase_booking"), { supplierAccountId: supplier })).toEqual([]);
+    expect(missingAccountRoles(getIntakeModule("local_purchase"), {})).toEqual(["supplier"]);
+    expect(missingAccountRoles(getIntakeModule("local_purchase"), { supplierAccountId: "not-a-uuid" })).toEqual(["supplier"]);
+    expect(missingAccountRoles(getIntakeModule("local_purchase"), { supplierAccountId: supplier })).toEqual([]);
+    expect(missingAccountRoles(getIntakeModule("purchase_booking"), { supplierAccountId: supplier })).toEqual(["purchase"]);
+    expect(missingAccountRoles(getIntakeModule("purchase_booking"), { supplierAccountId: supplier, purchaseAccountId: supplier })).toEqual([]);
     expect(isUuid(supplier)).toBe(true);
   });
 });

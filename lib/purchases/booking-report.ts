@@ -8,6 +8,7 @@
  * Currency conversion always follows the bill's OWN operator (lib/purchases/fx-operator.ts): a "/" bill divides
  * (AE-001-0005: 20,250,000 PKR ÷ 77.2 = 262,305.70 AED), a "*" bill multiplies (230,000 USD × 3.675 = 845,250 AED).
  */
+import { splitReportPoints } from "@/lib/reports/report-text";
 import { divideSummary } from "@/lib/purchases/divide-summary";
 import { billFxOperator, toBaseAmount, type FxOperator } from "./fx-operator";
 import { billAccounts } from "./bill-accounts";
@@ -326,7 +327,7 @@ export function buildPurchaseBookingReport(
     (Object.keys(BOOKING_REPORT_REMARK_FIELDS) as BookingReportRemarkKind[]).map((k) => {
       const map = translationMaps[BOOKING_REPORT_REMARK_TRANSLATION_FIELDS[k]];
       const translated = lang && lang !== "en" && map && typeof map === "object" ? str(map[lang]) : "";
-      return [k, translated || remarks[k]];
+      return [k, splitReportPoints(translated || remarks[k])];
     }),
   ) as Record<BookingReportRemarkKind, string>;
 

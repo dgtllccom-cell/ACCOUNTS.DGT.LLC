@@ -169,7 +169,7 @@ export function handoffBlockers(mod: IntakeModule | null, s: ReviewState): strin
     const k = r === "supplier" ? "supplierAccountId" : r === "customer" ? "customerAccountId" : r === "debit" ? "debitAccountId" : r === "credit" ? "creditAccountId" : null;
     if (k && !isUuid((s.accounts as Record<string, string>)[k])) out.push(`account:${r}`);
   }
-  if (mod.party && !s.party.id && !partyIsAccount(mod, s)) out.push("party");
+  if (mod.party && !mod.accountsOnly && !s.party.id && !partyIsAccount(mod, s)) out.push("party");
   if (mod.financial) {
     if (!s.form.currency) out.push("currency");
     if (!s.form.totalAmount && !s.items.some((i) => i.amount != null)) out.push("amount");
