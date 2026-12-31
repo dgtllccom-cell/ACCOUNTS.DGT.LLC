@@ -68,7 +68,7 @@ describe("local sale in a foreign currency", () => {
   it("prints the frozen rate and the functional-currency total from the document-currency total", () => {
     const { html } = taxDoc(usdLocalSale);
     expect(html).toContain("1 USD = 71.5 AFN");
-    expect(html).toContain("Total in Functional Currency</td><td>" + (41500 * 71.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " AFN</td>");
+    expect(html).toContain("Total in final currency</td><td>" + (41500 * 71.5).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " AFN</td>");
     expect(html).toContain("Total Amount After Tax</td><td>41,500.00 USD</td>");
     // the line amounts are document-currency figures, never the AFN equivalents
     expect(html).toContain("25,000.00");
@@ -79,7 +79,7 @@ describe("local sale in a foreign currency", () => {
     const sameCurrency = { ...usdLocalSale, form_data: { ...usdLocalSale.form_data, form: { ...usdLocalSale.form_data.form, secondaryCurrency: "USD" } } };
     expect(taxDoc(sameCurrency).html).not.toContain("1 USD =");
     const unitRate = { ...usdLocalSale, exchange_rate: 1 };
-    expect(taxDoc(unitRate).html).not.toContain("Total in Functional Currency");
+    expect(taxDoc(unitRate).html).not.toContain("Total in final currency");
   });
 
   it("prints the buyer named on the sale", () => {

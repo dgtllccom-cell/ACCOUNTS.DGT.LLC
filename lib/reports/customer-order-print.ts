@@ -90,7 +90,7 @@ export function renderCustomerOrder(i: CustomerOrderPrintInput): string {
   const design = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
   return renderFlowDocument(leaveOutParts(customerOrderDocument(i), chosen), {
     ...defaultOptions(CUSTOMER_ORDER_KIND, i.lang), textSize: Math.round((88 * chosen.textSize) / 100), design: design.design, accent: design.accent ?? "", pageColour: design.pageColour, paper: design.paper,
-    orientation: i.orientation ?? design.orientation ?? "portrait", customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: false
+    orientation: i.orientation ?? design.orientation ?? "portrait", customWidthMm: design.customWidthMm, customHeightMm: design.customHeightMm, marginMm: designMargin(design), showQr: true
   }, frameCss(design));
 }
 
