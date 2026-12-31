@@ -23,6 +23,11 @@ export type ParsedGoodsLine = {
   hsCode: string | null;
   /** qty × unit price == amount (within 0.5 %); null when it cannot be checked */
   consistent: boolean | null;
+  /** packages printed beside the quantity, e.g. "(11250CTNS)" */
+  packages?: number | null;
+  packageUnit?: string | null;
+  /** net kilograms per package from the packing cell ("10KG Net Weight") */
+  kgPerPackage?: number | null;
 };
 
 export type ParsedBank = {
@@ -290,6 +295,51 @@ function parseGoods(text: string): { goods: ParsedGoodsLine[]; totalRow: { quant
         hsCode: null,
         consistent: qty != null && price != null && amt != null ? Math.abs(qty * price - amt) <= Math.max(0.5, Math.abs(amt) * 0.005) : null,
       });
+    }
+  }
+
+  // 1b. Stacked cells: a digital PDF table whose cells come out one under the other (owner 31-Dec-2026, Dalian contract):
+  //     YUNNAN WALNUT KENRELS / EXTRA LIGHT HALVES / Halves:>90% … / 112.5TONS / (11250CTNS) / 10KG Net Weight / … /
+  //     USD5030/TON $565,875.00 / TOTAL 112.5TONS …
+  if (!goods.length && hi >= 0) {
+    const end = lines.findIndex((l, k) => k > hi && /^total\b/i.test(l));
+    const block = lines.slice(hi + 1, end > hi ? end : Math.min(lines.length, hi + 30)).filter(Boolean);
+    const qtyRe = new RegExp(`^(${NUM})\\s*(${UNIT})\\b`, "i");
+    const qi = block.findIndex((l) => qtyRe.test(l));
+    const priceM = block.join(" ").match(new RegExp(`(?:(${CUR})\\s*|US\\$\\s*|\\$\\s*)(${NUM})\\s*/\\s*(${UNIT})`, "i"));
+    const amountM = block.join(" ").replace(priceM?.[0] ?? "\u0000", " ").match(new RegExp(`(?:(${CUR})\\s*|US\\$\\s*|\\$\\s*)(${NUM})(?!\\s*/)`, "i"));
+    if (qi > 0 && (priceM || amountM)) {
+      const q = block[qi].match(qtyRe)!;
+      const text = block.slice(0, qi);
+      // the goods name: the upper-case lines at the top; the rest is the specification
+      let n = 0;
+      while (n < text.length && /[A-Z]/.test(text[n]) && text[n] === text[n].toUpperCase() && !/[:：>%]/.test(text[n])) n++;
+      if (n === 0) n = 1;
+      const pk = block.slice(qi + 1, qi + 3).join(" ").match(new RegExp(`\\(?\\s*(${NUM})\\s*(CTNS?|CARTONS?|BAGS?|PCS?|DRUMS?|ROLLS?|BALES?|BOXES|BOX)\\s*\\)?`, "i"));
+      const kgM = block.slice(qi + 1).join(" ").match(new RegExp(`(${NUM})\\s*KGS?\\s*(?:net)`, "i"));
+      const qty = parseNumber(q[1]);
+      const price = priceM ? parseNumber(priceM[2]) : null;
+      const amt = amountM ? parseNumber(amountM[2]) : null;
+      const cur = (priceM?.[1] || amountM?.[1] || (/[$]/.test(priceM?.[0] ?? amountM?.[0] ?? "") ? "USD" : null))?.toUpperCase() ?? null;
+      if (cur) currency = currency ?? (cur === "RMB" ? "CNY" : cur);
+      const u = q[2].toUpperCase().replace(/\./g, "");
+      goods.push({
+        description: clean(text.slice(0, n).join(" ")),
+        specification: text.length > n ? clean(text.slice(n).join(" ")) : null,
+        quantity: qty,
+        quantitySource: qty == null ? null : "printed",
+        unit: /^TON/.test(u) ? "MT" : u,
+        unitPrice: price,
+        amount: amt,
+        currency,
+        hsCode: null,
+        consistent: qty != null && price != null && amt != null ? Math.abs(qty * price - amt) <= Math.max(0.5, Math.abs(amt) * 0.005) : null,
+        packages: pk ? parseNumber(pk[1]) : null,
+        packageUnit: pk ? pk[2].toUpperCase().replace(/^CTN$/, "CTNS") : null,
+        kgPerPackage: kgM ? parseNumber(kgM[1]) : null,
+      });
+      const tl = lines[end] ?? "";
+      if (end > hi) totalRow = { quantity: parseNumber(tl.match(new RegExp(`(${NUM})`))?.[1] ?? null), amount: amt };
     }
   }
 
