@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard, registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdSummary, useUsdRates, type RegLine } from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
 import { localPurchaseBillDate, localPurchaseListFigures, localPurchaseListTerms } from "@/lib/purchases/local-purchase-list-figures";
+import { localPaymentStatementMoney } from "@/lib/purchases/local-purchase-payment-statement";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
 import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib/purchases/local-purchase-payment-routing";
 import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purchase-payment-statement-sheet";
@@ -611,12 +612,12 @@ export function LocalPurchaseGlobalRegisterView({
     const rate = Number(r.exchange_rate) || 1, cost = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / rate : 0)), final = Number(r.final_cost || cost * rate);
     const transferred = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
     // an advance counts as paid only on a bill that is in the ledger
-    const paid = Number(r.posted_paid_amount || r.paid_amount || (transferred ? r.advance_amount : 0) || 0), left = Math.max(0, cost - paid), stats = localPurchaseLoadingStats(r), quantity = stats.booked || Number(r.quantity_kgs || 0), sales = getSalesAccount(r), bought = getPurchaseAccount(r), figures = localPurchaseListFigures(r), terms = localPurchaseListTerms(r), mode = String(r.payment_mode || "").trim();
+    const paid = Number(r.posted_paid_amount || r.paid_amount || (transferred ? r.advance_amount : 0) || 0), /* what is owed includes the bill's tax: the payment screens' own rule */ owed = localPaymentStatementMoney(r).total ?? cost, left = Math.max(0, owed - paid), stats = localPurchaseLoadingStats(r), quantity = stats.booked || Number(r.quantity_kgs || 0), sales = getSalesAccount(r), bought = getPurchaseAccount(r), figures = localPurchaseListFigures(r), terms = localPurchaseListTerms(r), mode = String(r.payment_mode || "").trim();
     return {
       id: String(r.id), no: getBillNumber(r), date: dayText(r), place: viewLevel === "branch" ? "" : [getCountryCode(r), getCleanBranchName(r)].filter(Boolean).join(", "), edits: Number(r.correction_count) || 0,
       supplier: sales.name, supplierNo: sales.code, goods: localizeGoods(String(r.goods_name || r.goodsName || ""), lang) || "—", purchase: bought.name, purchaseNo: bought.code, sizes: figures.sizes.join(", "), brands: figures.brands.join(", "), origins: figures.origins.map((o) => tr(o)).join(", "), figures, credit: terms.credit, days: terms.days, due: terms.due ? formatDashDate(`${terms.due}T00:00:00`) : "", quantity, unit: r.quantity_name ? translateValue(lang as any, String(r.quantity_name)) : "", loaded: stats.loaded, lines: localLoadingLines(r),
       final, finalCurrency: getFinalCurrency(r), left: left <= 0.05 ? 0 : left, leftCurrency: getPurchaseCurrency(r), condition: terms.credit ? w("on_credit", "Credit") : mode ? tr(/advance/i.test(mode) ? "Advance" : /final/i.test(mode) ? "Final Payment" : mode.replace(/\s*\(.*$/, "")) : "",
-      transferred, paid: cost > 0 && left <= 0.05, payFirst: classifyLocalPurchaseCondition(mode) !== "credit" && paid <= 0.05,
+      transferred, paid: owed > 0 && left <= 0.05, payFirst: classifyLocalPurchaseCondition(mode) !== "credit" && paid <= 0.05,
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [filteredRows, quickState, lang, viewLevel, tr]);
