@@ -1,4 +1,5 @@
-import { withReportsAnnex } from "./booking-reports-block";
+import { presentReportTitles, withoutHiddenReports, withReportsAnnex, withSettingLines } from "./booking-reports-block";
+import { cleanFormDesign } from "@/lib/print-templates/form-design";
 /**
  * Server-safe invoice HTML renderer. Used by the in-app print opener AND by the
  * public invoice page (/public/invoice/[token]) so both show the same document.
@@ -41,11 +42,19 @@ export function themeInvoiceHtml(html: string, colorId: string | null | undefine
 
 /** Render one invoice document (template + theme) to a full HTML page. */
 export function renderInvoiceHtml(
-  input: TradeDocumentInput,
+  all: TradeDocumentInput,
   templateId: string,
   flags: InvoiceTemplateFlags = DEFAULT_TEMPLATE_FLAGS,
   colorId?: string | null,
 ): string {
+  // owner 31-Dec-2026: each report (loading, goods, payment, final) is a tick under Settings → Lines, on every document type
+  // and layout; a report ticked off is left out of the page, the contract steps and the reports sheet alike
+  const reportTitles = presentReportTitles(all);
+  const input = withoutHiddenReports(all, cleanFormDesign(flags.design)?.hideLines);
+  return withSettingLines(renderInvoicePage(input, templateId, flags, colorId), reportTitles);
+}
+
+function renderInvoicePage(input: TradeDocumentInput, templateId: string, flags: InvoiceTemplateFlags, colorId?: string | null): string {
   // a bilty is always printed on the owner's bilty, whatever invoice layout is chosen
   const bilty = renderBiltyDocument(input);
   if (bilty) return withPaperFonts(bilty);

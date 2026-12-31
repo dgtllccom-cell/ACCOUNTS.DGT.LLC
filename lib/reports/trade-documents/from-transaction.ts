@@ -150,7 +150,16 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   const fd = rec.form_data || rec.formData || {};
   const form: AnyRec = fd.form || fd || {};
   const entries: AnyRec[] = form.goodsEntries || fd.goodsEntries || fd.goods || form.goods || rec.goods || [];
-  const goods = goodsFrom(entries);
+  // Saved trusted translations of the record (record_translations): the size and brand of each line print in the document
+  // language when one exists, instead of a word-by-word transliteration ("10-15 BROKEN" read as "بروکین").
+  const itemMaps: AnyRec = (rec.translations && typeof rec.translations === "object" ? rec.translations : null)
+    ?? (fd.translations && typeof fd.translations === "object" ? fd.translations : {});
+  const itemInLang = (field: string, value: string | undefined | null) => {
+    const map = itemMaps[field];
+    const t = value && opts.lang && opts.lang !== "en" && map && typeof map === "object" ? String(map[opts.lang] ?? "").trim() : "";
+    return t || value || undefined;
+  };
+  const goods = goodsFrom(entries).map((g, i) => ({ ...g, size: itemInLang(`items.${i}.size`, g.size), brand: itemInLang(`items.${i}.brand`, g.brand) }));
   // A local sale (saleSource local, not marked as an export) is domestic: a received or loading country on its form does not make it an export.
   const isLocalSaleForm = kind === "sales"
     && String(pick(form, "saleSource") || "").toLowerCase() === "local"
