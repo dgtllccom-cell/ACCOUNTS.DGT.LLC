@@ -144,6 +144,16 @@ export function SalesBookingTransferReport({
   });
   const wait = w("after_transfer", "After transfer");
   const side = { title: tr("Business Roznamcha"), say: posted ? w("side_done", "Transferred. The entry is in Business Roznamcha.") : transferred ? status : w("side_wait", "Check the bill, then press Transfer."),
+    // verification panel (owner 31-Dec-2026): the checks, the DR / CR the transfer writes and the total
+    steps: [
+      [w("chk_details", "Booking details completed"), Boolean(booking)],
+      [w("chk_dr_customer", "Customer account (DR) matched"), Boolean(debit || debitCode)],
+      [w("chk_cr_sales", "Sales account (CR) matched"), Boolean(credit || creditCode)],
+      [w("chk_goods", "Goods and amount checked"), goods.length > 0 && Number(finalTotal) > 0],
+      [posted ? w("chk_posted", "Posted to Business Roznamcha") : w("chk_ready", "Ready to transfer"), posted || Boolean(readiness ? readiness.ready : onPost)],
+    ],
+    entries: [{ tag: "DR", name: debit || debitCode || "—", code: debitCode, amount: money(finalTotal, final) }, { tag: "CR", name: credit || creditCode || "—", code: creditCode, amount: money(finalTotal, final) }],
+    total: { label: w("total_value", "Total transfer amount"), value: money(finalTotal, final) },
     rows: [...(postingReferences.length ? postingReferences : [["DR", wait], ["CR", wait]]), [w("transferred_on", "Transferred on"), postedAt || wait], [w("transferred_by", "Transferred by"), by || wait], [w("branch", "Branch"), where(branch, country)]] };
   const scope = { countryId: order.country_id || form.countryId || null, countryBranchId: order.country_branch_id || form.countryBranchId || null, cityBranchId: order.city_branch_id || form.cityBranchId || null };
   const line = (item) => ({ qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "", warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—" });

@@ -499,3 +499,33 @@ html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.
 .rv .in[type=date]::-webkit-date-and-time-value{text-align:start}
 /* these windows fill the screen: the page's general rule for small dialogs cut 1rem off the end side and the bottom on phones */
 .rv.fw[role=dialog]{max-width:none!important;max-height:none!important;overflow:hidden}
+
+/* Verification panel (owner 31-Dec-2026): the panel sits at the start, wider, with the checks, the DR / CR the transfer writes,
+   the total and the transfer button; the bill sheet fills the rest of the screen. */
+@media(min-width:1280px){
+.rv .fb{grid-template-columns:360px minmax(0,1fr)}
+.rv .fb.no{grid-template-columns:minmax(0,1fr)}
+.rv .fo{order:-1;border-inline-start:0;border-inline-end:1px solid #2b3b55}
+.rv .sheet{max-width:1500px}
+}
+.rv .vstp{list-style:none;margin:6px 0 12px;padding:0;display:grid;gap:6px}
+.rv .vstp li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#16233a;border:1px solid #2b3b55;font-size:14px}
+.rv .vstp li i{flex:none;width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;background:#334155;color:#fff}
+.rv .vstp li.ok i{background:#22c55e}
+.rv .vstp li:not(.ok){border-color:#b45309;background:#2a2012}
+.rv .vent{display:grid;gap:8px;margin:4px 0 12px}
+.rv .vent>div{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;gap:10px;padding:10px;border-radius:10px;background:#16233a;border:1px solid #2b3b55}
+.rv .vent i{font-style:normal;font-weight:900;text-align:center;border-radius:8px;padding:8px 0;background:#2563eb;color:#fff}
+.rv .vent .cr i{background:#0f766e}
+.rv .vent span{display:grid;min-width:0}.rv .vent span b{overflow-wrap:anywhere}.rv .vent small{color:#93a7c3;font-size:12px}
+.rv .vent em{grid-column:2;font-style:normal;font-weight:800;color:#4ade80;white-space:nowrap;font-size:16px}
+.rv .vent i{grid-row:span 2}
+.rv .vtot{display:grid;justify-items:center;gap:2px;margin:0 0 12px;padding:12px;border:1px solid #22c55e;border-radius:12px;background:#0b1f17}
+.rv .vtot span{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#a7f3d0}
+.rv .vtot b{font-size:24px;font-weight:900;color:#4ade80}
+.rv .vtot small{color:#93a7c3}
+.rv .vact{display:grid;gap:8px;margin:0 0 12px}
+.rv .vact .fk{width:100%;justify-content:center;min-height:44px}
+.rv .vact .fk.go{min-height:52px;font-size:16px}
+.rv .sdp.inl .vstp li{background:#fff;border-color:#cfdae6;color:#0b1f3a}.rv .sdp.inl .vstp li:not(.ok){background:#fff7ed;border-color:#f59e0b}
+.rv .sdp.inl .vent>div{background:#fff;border-color:#cfdae6}.rv .sdp.inl .vent em{color:#15803d}.rv .sdp.inl .vtot{background:#f0fdf4}.rv .sdp.inl .vtot b{color:#15803d}

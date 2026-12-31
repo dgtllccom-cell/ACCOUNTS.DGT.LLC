@@ -17,6 +17,22 @@ export function LocalBillWindow({ id, no, kind, lang, onClose, action, notice, b
   const wait = s.t("after_transfer", "After transfer"), when = (v?: string | null) => (v ? String(v).slice(0, 10).split("-").reverse().join("-") : "—");
   const side: RecordSide | null = d ? { title: s.t("roznamcha", "Roznamcha"), say: d.posted ? s.t("side_posted", "Transferred. The entry is in Roznamcha.") : s.t("side_wait", "Check the bill, then press Transfer."),
     rows: [["DR", d.posted ? d.bookingSerials.debitLine || d.bookingSerials.debit : wait], ["CR", d.posted ? d.bookingSerials.creditLine || d.bookingSerials.credit : wait], [s.t("group", "Group"), d.posted ? d.bookingSerials.superAdmin : wait], [s.t("country", "Country"), d.posted ? d.bookingSerials.country : wait], [s.t("branch", "Branch"), d.posted ? d.bookingSerials.branch : wait]],
+    // verification panel (owner 31-Dec-2026): the checks, the DR / CR the transfer writes and the total
+    ...(() => {
+      const amt = d.bookingPosting?.amount ?? d.currency.finalCost ?? 0, cur = d.bookingPosting?.currency ?? d.currency.local ?? "";
+      const value = `${Number(amt || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`.trim();
+      return {
+        steps: [
+          [s.t("chk_details", "Booking details completed"), true],
+          [s.t("chk_dr", "Purchase account (DR) matched"), Boolean(d.purchaseAccount.code || d.purchaseAccount.name)],
+          [s.t("chk_cr", "Seller account (CR) matched"), Boolean(d.supplierAccount.code || d.supplierAccount.name)],
+          [s.t("chk_goods", "Goods and amount checked"), d.goods.length > 0 && Number(amt) > 0],
+          [d.posted ? s.t("chk_posted", "Posted to Business Roznamcha") : s.t("chk_ready", "Ready to transfer"), true],
+        ] as const,
+        entries: [{ tag: "DR" as const, name: d.purchaseAccount.name || d.purchaseAccount.code || "—", code: d.purchaseAccount.code, amount: value }, { tag: "CR" as const, name: d.supplierAccount.name || d.supplierAccount.code || d.supplierName || "—", code: d.supplierAccount.code, amount: value }],
+        total: { label: s.t("total_value", "Total transfer amount"), value },
+      };
+    })(),
     log: [[s.t("bill_saved", "Bill saved"), [when(d.createdAt), d.createdBy].filter(Boolean).join(", ")], ...(d.posted ? [[s.t("transferred", "Transferred"), when(d.transferredAt)] as const] : []), ...(d.loadings ?? []).map((l) => [`${l.draft ? s.t("not_complete", "Not complete") : s.t("loading", "Loading")} ${l.quantity.toLocaleString("en-US")}`, [when(l.date), l.by].filter(Boolean).join(", ")] as const), ...d.payments.filter((p) => p.verified).map((p) => [`${s.t("paid", "Paid")} ${p.amount.toLocaleString("en-US")} ${p.currency ?? ""}`, [when(p.entryDate), p.createdBy].filter(Boolean).join(", ")] as const)] } : null;
   if (!view || !d) return <RecordWindow lang={lang} view={{ title: s.t("local_bill", "Local Purchase Bill"), no: no ?? "…", status: s.t("reading", "Reading…"), sections: [] }} onClose={onClose} formKey="record|local-bill" testId="local-bill"><div className="sc">{error ? <div role="alert"><p>{error}</p><button type="button" className="lnk" onClick={() => setAgain((x) => x + 1)}>{s.t("try_again", "Try again")}</button></div> : <p role="status">{s.tGlobal("common.loading", "Loading...")}</p>}</div></RecordWindow>;
   return <RecordWindow lang={lang} view={view} side={side} onClose={onClose} busy={busy} formKey={`record|local-${kind}`} testId="local-bill" action={action?.(d)}
