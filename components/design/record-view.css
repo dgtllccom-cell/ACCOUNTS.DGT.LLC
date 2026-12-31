@@ -478,10 +478,15 @@
 [dir=rtl] .rv .hd h2,.rv[dir=rtl] .hd h2{line-height:1.6}
 html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.lk .top b,.lf b,.pk b,.kd b,.rt li button){line-height:1.65}
 /* Local Purchase list: small line under a column name and the DR / CR marks (owner 31-Dec-2026) */
-.rv [data-lp-bill-table] th small{display:block;font-size:12.5px;font-weight:600;color:#5d7188}
-.rv [data-lp-bill-table] :is(th,td){padding-inline:10px}
+.rv [data-lp-bill-table] th small{display:block;font-size:11.5px;font-weight:600;color:#5d7188}
+/* thirteen columns: tight enough that Status and Actions stay on a laptop screen beside the menu */
+.rv [data-lp-bill-table]{font-size:13px}
+.rv [data-lp-bill-table] :is(th,td){padding-inline:6px}
+.rv [data-lp-bill-table] th{font-size:12.5px;white-space:normal}
+.rv [data-lp-bill-table] :is(td small,.tg){font-size:12px}
+.rv [data-lp-bill-table] .tg{padding-inline:8px}
 .rv [data-lp-bill-table] .dc{display:inline-block;border-radius:5px;padding:0 6px;font-size:11.5px;font-weight:800;color:#fff;background:#1d4ed8}
 .rv [data-lp-bill-table] .dc.c{background:#15803d}
 .rv [data-lp-bill-table] :is(td bdi[dir=ltr],.lnk){white-space:nowrap}
-.rv [data-lp-bill-table] .mini{width:90px}
+.rv [data-lp-bill-table] .mini{width:64px}
 .rv [data-testid=lp-reg-list-bar] button{font-size:12px;font-weight:700}
