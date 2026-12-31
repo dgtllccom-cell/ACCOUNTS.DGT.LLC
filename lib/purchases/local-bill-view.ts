@@ -43,7 +43,8 @@ export function localBillView(w: W, d: LocalPurchasePaymentStatementData, kind: 
     from: { place: last?.from || last?.truckNo || d.transport.route, date: day(last?.date || d.transport.loadingDate) }, to: { place: last ? loadingPlaceText(last) : d.transport.warehouse, date: "" },
     loadings: [], loadedQty: loaded, where: !d.posted ? w("loading_after_transfer", "Loading opens after the transfer") : booked > 0 && loaded >= booked ? w("whole_loaded", "The whole bill is loaded.") : `${w("left_to_load", "Left to load")}: ${fig(Math.max(0, booked - loaded))} ${unit}`,
     payments: d.payments.filter((p) => p.kind !== "booking").map((p) => ({ date: day(p.entryDate || p.createdAt), kind: p.verified ? p.kind : `${p.kind}, ${w("not_counted", "not counted")}`, serial: p.roznamchaSerial || p.referenceNo, debit: p.debitAccount, credit: p.creditAccount, amount: p.amount, final: null })),
-    reports: { payment: d.paymentReport ?? "", final: d.remarks ?? "" },
+    // all four bill reports print (the loading and goods reports used to be left out, and "final" showed the remarks field)
+    reports: { loading: d.loadingReport ?? "", quantity: d.goodsReport ?? "", payment: d.paymentReport ?? "", final: d.finalReport || d.remarks || "" },
     extra: extra.length ? [{ key: "charges", title: w("charges", "Other charges on the bill"), extra: true, table: { cols: [["#"], [w("name", "Name")], [`${w("amount", "Amount")} (${cur})`, 1]], rows: extra.map((c, i) => [String(i + 1), c.name || "—", [money(c.amount)]]) } }] : [],
     posted: d.posted ? { mark: w("transferred", "Transferred"), at: day(d.transferredAt), by: d.createdBy ?? "", drNo: serials.debitLine || serials.debit || serials.journal || "", crNo: serials.creditLine || serials.credit || serials.journal || "" } : null,
   });

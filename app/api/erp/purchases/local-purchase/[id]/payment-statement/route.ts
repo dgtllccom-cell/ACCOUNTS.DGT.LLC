@@ -11,6 +11,7 @@ import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { classifyLocalPurchaseCondition } from "@/lib/purchases/local-purchase-payment-routing";
 import { writtenBillDate } from "@/lib/purchases/local-purchase-list-figures";
+import { readReports, reportText } from "@/lib/purchases/local-purchase-wizard";
 import { localLoadingLines, localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import { buildPaymentStatement, countsForCurrency, localPaymentEntryLimit, localPaymentStatementMoney, nextPaymentKind } from "@/lib/purchases/local-purchase-payment-statement";
 
@@ -205,7 +206,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
           advancePercent: num(p.advance_percentage),
         },
         remarks: p.remarks ?? null,
-        paymentReport: str(p.loading_details?.reports?.payment?.text) || null,
+        paymentReport: reportText(readReports(p.loading_details).payment, lang) || null,
+        loadingReport: reportText(readReports(p.loading_details).loading, lang) || null,
+        goodsReport: reportText(readReports(p.loading_details).goods, lang) || null,
+        finalReport: reportText(readReports(p.loading_details).final, lang) || null,
         statement,
         paymentEntryLimit: localPaymentEntryLimit(p, payments, p.has_payment_rows === true, statement),
         payments,
