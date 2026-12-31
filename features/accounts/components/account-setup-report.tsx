@@ -656,7 +656,7 @@ export function AccountSetupReport({
                   setDraftAccNo(e.target.value);
                 }}
                 placeholder={t(lang, "asr.search_placeholder", "Search by code or name...")}
-                className="w-full h-8.5 pl-8 pr-7 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-1.5 focus:ring-blue-500 shadow-2xs"
+                className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold placeholder:text-slate-400 focus:outline-none focus:ring-1.5 focus:ring-blue-500 shadow-2xs"
               />
               {accNo && (
                 <button
@@ -675,7 +675,7 @@ export function AccountSetupReport({
                 type="button"
                 onClick={() => setFiltersOpen(!filtersOpen)}
                 className={cn(
-                  "h-8.5 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs",
+                  "h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-2xs",
                   activeFilterCount > 0
                     ? "border-blue-600 bg-blue-50/80 text-blue-700 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300"
                     : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -722,7 +722,7 @@ export function AccountSetupReport({
                       <select
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
-                        className="w-full h-8.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
+                        className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
                         disabled={!isSuperAdminUser && uniqueCountries.length <= 1}
                       >
                         {isSuperAdminUser && <option value="all">{t(lang, "common.all_countries", "All Countries")}</option>}
@@ -738,7 +738,7 @@ export function AccountSetupReport({
                       <select
                         value={branch}
                         onChange={(e) => setBranch(e.target.value)}
-                        className="w-full h-8.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
+                        className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
                       >
                         <option value="all">{t(lang, "common.all_branches", "All Branches")}</option>
                         {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
@@ -753,7 +753,7 @@ export function AccountSetupReport({
                       <select
                         value={accType}
                         onChange={(e) => setAccType(e.target.value)}
-                        className="w-full h-8.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
+                        className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
                       >
                         <option value="all">{t(lang, "asr.all_types", "All Types")}</option>
                         {uniqueTypes.map(ty => <option key={ty} value={ty}>{tv(ty)}</option>)}
@@ -768,7 +768,7 @@ export function AccountSetupReport({
                       <select
                         value={currencyFilter}
                         onChange={(e) => setCurrencyFilter(e.target.value)}
-                        className="w-full h-8.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
+                        className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
                       >
                         <option value="all">{t(lang, "asr.all_currencies", "All Currencies")}</option>
                         {uniqueCurrencies.map(cur => <option key={cur} value={cur}>{cur}</option>)}
@@ -783,7 +783,7 @@ export function AccountSetupReport({
                       <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="w-full h-8.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
+                        className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 px-2 text-xs font-semibold outline-none cursor-pointer"
                       >
                         <option value="all">{t(lang, "common.all_statuses", "All Statuses")}</option>
                         <option value="active">{t(lang, "common.active", "Active")}</option>
@@ -813,7 +813,7 @@ export function AccountSetupReport({
               <button
                 type="button"
                 onClick={() => setDateDropdownOpen(!dateDropdownOpen)}
-                className="flex items-center gap-1.5 h-8.5 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs transition cursor-pointer"
+                className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs transition cursor-pointer"
                 title={tr("Date Range")}
               >
                 <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
@@ -918,7 +918,7 @@ export function AccountSetupReport({
               type="button"
               onClick={fetchReport}
               title={t(lang, "asr.refresh", "Refresh")}
-              className="h-8.5 w-8.5 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer shadow-2xs"
+              className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer shadow-2xs"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
             </button>
@@ -930,7 +930,7 @@ export function AccountSetupReport({
                 if (onNewAccount) onNewAccount();
                 else router.push("/dashboard/accounts/setup?mode=new");
               }}
-              className="h-8.5 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>{t(lang, "asr.new_account", "New Account")}</span>

@@ -2,6 +2,22 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "crb.excellent"
+  | "crb.good"
+  | "crb.medium"
+  | "crb.low"
+  | "crb.is_active"
+  | "crb.at_risk"
+  | "crb.meeting"
+  | "crb.due_now"
+  | "crb.due_today"
+  | "crb.upcoming"
+  | "crb.follow_up"
+  | "crb.payment"
+  | "crb.whatsapp"
+  | "act.belongs"
+  | "act.bulk"
+  | "act.ready"
   | "crb.new_lead"
   | "crb.contacted"
   | "crb.qualified"
@@ -23156,6 +23172,22 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "crb.excellent": "Excellent",
+  "crb.good": "Good",
+  "crb.medium": "Medium",
+  "crb.low": "Low",
+  "crb.is_active": "Active",
+  "crb.at_risk": "At Risk",
+  "crb.meeting": "Meeting",
+  "crb.due_now": "Due now",
+  "crb.due_today": "Due today",
+  "crb.upcoming": "Upcoming",
+  "crb.follow_up": "Follow-up",
+  "crb.payment": "Payment",
+  "crb.whatsapp": "WhatsApp",
+  "act.belongs": "Does this account belong to a customer, a company, a bank, a shipping line or a trade ledger?",
+  "act.bulk": "Bulk import",
+  "act.ready": "Ready to save.",
   "crb.new_lead": "New Lead",
   "crb.contacted": "Contacted",
   "crb.qualified": "Qualified",
@@ -60770,6 +60802,22 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "crb.excellent": "بہترین",
+  "crb.good": "اچھا",
+  "crb.medium": "درمیانہ",
+  "crb.low": "کم",
+  "crb.is_active": "فعال",
+  "crb.at_risk": "خطرے میں",
+  "crb.meeting": "میٹنگ",
+  "crb.due_now": "ابھی کرنا ہے",
+  "crb.due_today": "آج کرنا ہے",
+  "crb.upcoming": "آنے والا",
+  "crb.follow_up": "فالو اپ",
+  "crb.payment": "ادائیگی",
+  "crb.whatsapp": "واٹس ایپ",
+  "act.belongs": "یہ اکاؤنٹ گاہک، کمپنی، بینک، شپنگ لائن یا تجارتی کھاتے میں سے کس کا ہے؟",
+  "act.bulk": "ایک ساتھ کئی اکاؤنٹ لائیں",
+  "act.ready": "محفوظ کرنے کے لیے تیار۔",
   "crb.new_lead": "نئی لیڈ",
   "crb.contacted": "رابطہ ہو گیا",
   "crb.qualified": "موزوں",
@@ -98351,6 +98399,22 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "crb.excellent": "ممتاز",
+  "crb.good": "جيد",
+  "crb.medium": "متوسط",
+  "crb.low": "منخفض",
+  "crb.is_active": "نشط",
+  "crb.at_risk": "معرّض للفقد",
+  "crb.meeting": "اجتماع",
+  "crb.due_now": "مستحق الآن",
+  "crb.due_today": "مستحق اليوم",
+  "crb.upcoming": "قادم",
+  "crb.follow_up": "متابعة",
+  "crb.payment": "دفعة",
+  "crb.whatsapp": "واتساب",
+  "act.belongs": "هل يخص هذا الحساب عميلًا أم شركة أم بنكًا أم خطًا ملاحيًا أم دفتر تجارة؟",
+  "act.bulk": "استيراد جماعي",
+  "act.ready": "جاهز للحفظ.",
   "crb.new_lead": "عميل محتمل جديد",
   "crb.contacted": "تم التواصل",
   "crb.qualified": "مؤهل",
@@ -135933,6 +135997,22 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "crb.excellent": "عالی",
+  "crb.good": "خوب",
+  "crb.medium": "متوسط",
+  "crb.low": "کم",
+  "crb.is_active": "فعال",
+  "crb.at_risk": "در خطر",
+  "crb.meeting": "جلسه",
+  "crb.due_now": "اکنون",
+  "crb.due_today": "امروز",
+  "crb.upcoming": "پیش رو",
+  "crb.follow_up": "پیگیری",
+  "crb.payment": "پرداخت",
+  "crb.whatsapp": "واتس‌اپ",
+  "act.belongs": "این حساب متعلق به مشتری، شرکت، بانک، خط کشتیرانی یا دفتر تجاری است؟",
+  "act.bulk": "ورود گروهی",
+  "act.ready": "آماده ذخیره.",
   "crb.new_lead": "سرنخ جدید",
   "crb.contacted": "تماس گرفته شد",
   "crb.qualified": "واجد شرایط",
@@ -173514,6 +173594,22 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "crb.excellent": "ډېر ښه",
+  "crb.good": "ښه",
+  "crb.medium": "منځنی",
+  "crb.low": "کم",
+  "crb.is_active": "فعال",
+  "crb.at_risk": "په خطر کې",
+  "crb.meeting": "غونډه",
+  "crb.due_now": "همدا اوس",
+  "crb.due_today": "نن",
+  "crb.upcoming": "راتلونکی",
+  "crb.follow_up": "تعقیب",
+  "crb.payment": "تادیه",
+  "crb.whatsapp": "واټساپ",
+  "act.belongs": "دا حساب د پېرودونکي، شرکت، بانک، کښتۍ چلولو کرښې که د سوداګرۍ د کتاب دی؟",
+  "act.bulk": "ډله‌ییز واردول",
+  "act.ready": "د خوندي کولو لپاره چمتو.",
   "crb.new_lead": "نوی لیډ",
   "crb.contacted": "اړیکه ونیول شوه",
   "crb.qualified": "مناسب",

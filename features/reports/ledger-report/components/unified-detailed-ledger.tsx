@@ -519,7 +519,7 @@ export function UnifiedDetailedLedgerView() {
   // ── The entries: the columns of the screen and of the paper are the same ──
   const entryColumns = useMemo<Column[]>(() => {
     return [
-      { key: "date", label: L("lgdet.col_date_serial", "Date / Serial"), w: 9 }, { key: "book", label: L("pv.col_book", "Roz."), w: 6.5 }, { key: "bookNo", label: L("pv.col_book_no", "Roz. No."), w: 7 }, { key: "user", label: L("pv.col_user", "User"), w: 8.5 }, { key: "branch", label: tr("Branch"), w: 8.5 }, { key: "type", label: L("pv.col_type", "Type"), w: 8.5 },
+      { key: "date", label: L("lgdet.col_date_serial", "Date / Serial"), w: 9 }, { key: "book", label: L("pv.col_book", "Roz."), w: 8.5 }, { key: "bookNo", label: L("pv.col_book_no", "Roz. No."), w: 7 }, { key: "user", label: L("pv.col_user", "User"), w: 8.5 }, { key: "branch", label: tr("Branch"), w: 8.5 }, { key: "type", label: L("pv.col_type", "Type"), w: 8.5 },
       { key: "number", label: L("pv.col_number", "Number"), w: 8 }, { key: "details", label: L("pv.col_details", "Details"), w: showUsd ? 20 : 28 }, { key: "debit", label: tr("Debit (Dr)"), w: 8.5, num: true }, { key: "credit", label: tr("Credit (Cr)"), w: 8.5, num: true }, { key: "balance", label: tr("Balance"), w: 10.8, num: true },
       ...(showUsd ? [{ key: "rate", label: tr("USD Rate"), w: 5.5, num: true }, { key: "drUsd", label: tr("Dr (USD)"), w: 7.5, num: true }, { key: "crUsd", label: tr("Cr (USD)"), w: 7.5, num: true }, { key: "balanceUsd", label: L("ldg.usd_balance", "Balance (USD)"), w: 9.8, num: true }] : []),
     ];

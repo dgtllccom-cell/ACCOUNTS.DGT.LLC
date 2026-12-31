@@ -1656,7 +1656,7 @@ export function AccountGeneralReportView({
           "h-7 rounded-lg font-bold text-[11px] px-2 shadow-2xs transition-all flex items-center gap-1 cursor-pointer",
           activeFilterCount > 0
             ? "bg-indigo-50 border-indigo-300 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:border-indigo-700 dark:text-indigo-300"
-            : "border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            : "border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
         )}
       >
         <SlidersHorizontal className="h-3 w-3" />
@@ -1668,7 +1668,7 @@ export function AccountGeneralReportView({
         )}
       </Button>
 
-      <Button type="button" size="sm" variant="outline" onClick={resetFilters} className="h-7 rounded-lg border-slate-200 font-bold text-[11px] px-2 shadow-2xs cursor-pointer hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+      <Button type="button" size="sm" variant="outline" onClick={resetFilters} className="h-7 rounded-lg border-slate-200 text-slate-700 font-bold text-[11px] px-2 shadow-2xs cursor-pointer hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
         <RefreshCw className={loading ? "mr-1 h-3 w-3 animate-spin" : "mr-1 h-3 w-3"} /> {tr("RESET")}
       </Button>
 

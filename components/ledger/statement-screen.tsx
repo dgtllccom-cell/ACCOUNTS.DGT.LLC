@@ -25,20 +25,20 @@ const HeadLine = ({ k, v, ink, end }: { k: string; v: string; ink?: string; end?
 
 export function StatementHead({ data: d, count }: { data: StatementData; count: number }) {
   const s = useErpScreen("stm"), a = d.account;
-  const mid = (k: string, v: string) => <div className="grid grid-cols-2 gap-2.5 border-t border-slate-200 py-[1.5px]"><span className="text-end text-[#45536b] dark:text-slate-300">{k}</span><b className="text-start font-semibold"><bdi>{v}</bdi></b></div>;
   return (
     <section dir={s.dir} data-testid="statement-head" className="grid items-start gap-x-7 gap-y-4 rounded-[10px] border border-[#c3cedd] border-t-[3px] border-t-[#1d4ed8] bg-white px-[18px] py-3 text-[12.5px] leading-[18px] text-[#0f1b33] dark:bg-slate-900 dark:text-white lg:grid-cols-[minmax(0,1fr)_210px_minmax(0,1fr)]">
       <div><h2 className="m-0 mb-1 text-base font-bold leading-[21px]"><bdi>{a.name}</bdi></h2>
         <HeadLine k={s.t("account_no", "Account No.")} v={a.code} /><HeadLine k={s.t("manual_no", "Manual No.")} v={a.manualNo} /><HeadLine k={s.t("account_type", "Account Type")} v={a.type} /><HeadLine k={s.t("branch", "Branch")} v={[a.branch, a.country].filter(Boolean).join(", ")} /><HeadLine k={s.t("currency", "Currency")} v={a.currency} /><HeadLine k={s.t("mobile", "Mobile")} v={a.mobile} /><HeadLine k={s.t("whatsapp", "WhatsApp")} v={a.whatsapp} /><HeadLine k={s.t("email", "Email")} v={a.email} /></div>
       <div className="order-first text-center lg:order-none">
         {/* eslint-disable-next-line @next/next/no-img-element -- the company's own logo, any host */}
-        {d.company.logo ? <img src={d.company.logo} alt={d.company.name} className="mx-auto mb-1 max-h-[78px] max-w-[160px]" /> : null}
+        {d.company.logo ? <img src={d.company.logo} alt={d.company.name} className="mx-auto mb-1 max-h-[112px] max-w-[190px]" /> : null}
         <strong className="mb-1 block text-[15px] leading-5 text-[#1b2660] dark:text-indigo-200">{s.t("title", "Ledger Statement")}</strong>
-        {mid(s.t("from", "From"), dateText(d.from, s.lang))}{mid(s.t("to", "To"), dateText(d.to, s.lang))}{mid(s.t("entries", "Total entries"), String(count))}</div>
+        <span className="text-[#45536b] dark:text-slate-300">{s.t("entries", "Total entries")}: <b className="font-semibold text-[#0f1b33] dark:text-white">{count}</b></span></div>
       <div className="w-full lg:max-w-[340px] lg:justify-self-end"><h2 className="m-0 mb-1 text-base font-bold leading-[21px]"><bdi>{d.company.name || d.branch || DASH}</bdi></h2>
         <p className="m-0 text-[#33425c] dark:text-slate-200">{[d.branch, d.company.address, [d.company.phone, d.company.email].filter(Boolean).join(" · ")].filter((v) => v && v !== d.company.name).map((v) => <bdi key={v} className="block">{v}</bdi>)}</p>
         <div className="mt-1.5 border-t-2 border-[#1b2660]"><HeadLine end k={s.t("opening", "Opening")} v={balanceText(d.opening, d.creditNormal)} /><HeadLine end k={s.t("dr", "DR")} v={mf(d.debit)} ink={INK.DR} /><HeadLine end k={s.t("cr", "CR")} v={mf(d.credit)} ink={INK.CR} />
-          <div className="-mx-2 rounded-md bg-[#eaf0fe] px-2 dark:[&_*]:!text-[#0f1b33]"><HeadLine end k={`${s.t("balance", "Balance")} ${a.currency}`} v={balanceText(d.closing, d.creditNormal)} ink={INK[sideOf(d.closing, d.creditNormal)]} /></div></div></div>
+          <div className="-mx-2 rounded-md bg-[#eaf0fe] px-2 dark:[&_*]:!text-[#0f1b33]"><HeadLine end k={`${s.t("balance", "Balance")} ${a.currency}`} v={balanceText(d.closing, d.creditNormal)} ink={INK[sideOf(d.closing, d.creditNormal)]} /></div></div>
+        <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 border-t border-slate-300 pt-1 text-[#45536b] dark:text-slate-300" data-testid="statement-period">{[[s.t("from", "From"), d.from], [s.t("to", "To"), d.to]].map(([k, v]) => <span key={k}>{k} <b className="whitespace-nowrap font-semibold text-[#0f1b33] dark:text-white"><bdi>{dateText(v, s.lang)}</bdi></b></span>)}</div></div>
     </section>
   );
 }
