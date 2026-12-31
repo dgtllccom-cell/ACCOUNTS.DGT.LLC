@@ -291,13 +291,13 @@ export function PdfPreviewModal() {
   }, [isOpen, htmlContent, sourceHtml, drawsDesign, canDesign, design.orientation]);
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "auto";
-    }
+    // Only while the preview is open, and then back to what it was. This modal is mounted on every page: writing "auto" on the body
+    // made it a scroll box of its own, so the left menu and the top bar (position: sticky) went up with the page (owner 31-Dec-2026).
+    if (!isOpen) return;
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "auto";
+      document.body.style.overflow = before;
     };
   }, [isOpen]);
 
