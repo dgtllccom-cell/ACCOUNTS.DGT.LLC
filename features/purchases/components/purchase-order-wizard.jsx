@@ -1,4 +1,5 @@
 "use client";
+import { sameGoodsLine } from "@/lib/purchases/same-goods-line";
 import { BkFormPart, BkStepFooter } from "@/components/booking/booking-ui";
 import { printScreen } from "@/lib/reports/print-dom-fragment";
 import { BookingRouteFields, shippingModeToLegMode } from "@/features/location-master/components/booking-route-fields";
@@ -2264,10 +2265,20 @@ export function PurchaseOrderWizard({
     }
   };
 
+  /**
+   * The left form still holds a line that is already in the list (an opened booking keeps the first line's values in the
+   * form). Saving must not add it a second time (owner 31-Dec-2026: AE-001-0001 got the same 2,500 cartons twice).
+   */
+  const pendingIsExistingLine = () => editingGoodsIndex === null && goodsEntries.some((row) => sameGoodsLine(row, form));
+
   /** Step 2: put the item in the left form into the list (add, or update the row being edited). */
-  const commitPendingGoods = () => {
+  const commitPendingGoods = ({ askOnDuplicate = true } = {}) => {
     const problem = pendingGoodsProblem();
     if (problem) { alert(problem); return null; }
+    if (pendingIsExistingLine() && !(askOnDuplicate && window.confirm(pbkT("item_already_listed", "This item is already in the list with the same quantity and price. Add it again?")))) {
+      setForm((prev) => ({ ...prev, ...CLEARED_GOODS_FIELDS }));
+      return goodsEntries;
+    }
     const base = editingGoodsIndex !== null ? goodsEntries[editingGoodsIndex] || {} : {};
     const line = goodsLineFromForm(form, base);
     const next = editingGoodsIndex !== null
@@ -2282,7 +2293,8 @@ export function PurchaseOrderWizard({
 
   const handleStepSave = async (step, nextTab = null) => {
     if (step === "goods" && hasPendingGoods()) {
-      const next = commitPendingGoods();
+      // Save / Update never doubles a line that is already listed; only "Add Item to List" may, after asking.
+      const next = commitPendingGoods({ askOnDuplicate: false });
       if (!next) return false;
       return saveDraftStep("goods", { lines: next, nextTab });
     }
