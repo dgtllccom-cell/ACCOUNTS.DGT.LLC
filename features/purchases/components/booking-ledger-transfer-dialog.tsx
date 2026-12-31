@@ -11,6 +11,7 @@
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RecordWindow, type RecordSide } from "@/components/design/record-view";
+import { TransferWindow } from "@/components/bill-check/transfer-window";
 import { transferView, type TransferAccount } from "@/lib/reports/transfer-view";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeUom } from "@/lib/i18n/uom";
@@ -184,7 +185,7 @@ export function BookingLedgerTransferDialog(props: {
     log: !h ? [[s.t("history_failed", "The history could not be read."), ""]] : [[s.t("ev_saved", "Booking saved"), [h.createdBy, day(h.createdAt)].filter(Boolean).join(", ")], ...(posted ? [[s.t("ev_posted", "Transferred to ledger"), [p?.postedBy, dayTime(p?.postedAt ?? null)].filter(Boolean).join(", ")] as const, [h.editedAfterTransfer ? s.t("ev_edited", "Edited after transfer") : s.t("ev_not_edited", "Not edited after transfer"), ""] as const] : [[s.t("ev_waiting", "Waiting for transfer"), s.t("ev_waiting_note", "Nothing is posted to the ledger yet")] as const])] };
 
   return (
-    <RecordWindow {...shell} view={view} side={side} onPrint={print}
+    <TransferWindow {...shell} bill={{ kind: "purchase_booking", id: orderId, stamp: posted }} view={view} side={side} onPrint={print}
       action={<>
         {atPayment && order && <button type="button" className="fk pr" data-testid="transfer-open-payment" onClick={() => onOpenPayment(order)}>{s.t("open_payment", "Open its payment page")}</button>}
         {posted ? <span role="status" data-testid="transfer-done" className={`fk ${unsure ? "" : "dn"}`} style={{ display: "inline-flex", alignItems: "center" }}>{unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : `${s.t("transferred", "Transferred")} ✓`}</span>
@@ -195,6 +196,6 @@ export function BookingLedgerTransferDialog(props: {
       </>}
       notice={(error || (!posted && preview.blockers.length > 0)) ? <div className="sc">{error && <p role="alert" className="wrong">{error}</p>}{!posted && preview.blockers.length > 0 && <ul data-testid="transfer-blockers" className="wrong">{preview.blockers.map((b) => { const k = BLOCKER_KEYS.find(([part]) => b.includes(part)); return <li key={b}>{k ? s.t(k[1], b) : b}</li>; })}</ul>}</div> : null}>
       {(billHref || ledgerHref) && <div className="sc links">{billHref && <a className="lnk" data-testid="transfer-open-bill" href={billHref}>{s.t("open_bill", "Open bill")}</a>}{ledgerHref && <a className="lnk" data-testid="transfer-open-ledger" href={ledgerHref}>{s.t("open_ledger", "Open ledger")}</a>}<a className="lnk" data-testid="transfer-template" href="/dashboard/office-studio/templates">{s.t("invoice_template", "Invoice template")}</a></div>}
-    </RecordWindow>
+    </TransferWindow>
   );
 }

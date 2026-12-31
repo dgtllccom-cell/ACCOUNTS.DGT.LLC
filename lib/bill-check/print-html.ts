@@ -13,7 +13,7 @@ export const cellHtml = (cell: Cell) => cell.map((l) => l.label ? `<span class="
 export function tableHtml(head: string, columns: Column[], rows: Row[], empty: string, hidden: (c: Column) => boolean) {
   const on = columns.map((c, i) => ({ c, i })).filter(({ c }) => !hidden(c)), sum = on.reduce((s, { c }) => s + c.w, 0);
   return `<div class="jbc-box" style="--h:${head}"><table class="jbc-t"><thead><tr>${on.map(({ c }) => `<th${c.num ? ' class="num"' : ""} style="width:${((c.w * 100) / sum).toFixed(2)}%">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${
-    rows.length ? rows.map((r) => `<tr>${on.map(({ c, i }) => `<td${c.num ? ' class="num"' : ""} style="${r.bg || c.bg ? `background:${r.bg || c.bg}` : ""}">${cellHtml(r.cells[i] ?? [])}</td>`).join("")}</tr>`).join("")
+    rows.length ? rows.map((r) => `<tr>${on.map(({ c, i }) => `<td data-l="${esc(c.label)}"${c.num ? ' class="num"' : ""} style="${r.bg || c.bg ? `background:${r.bg || c.bg}` : ""}">${cellHtml(r.cells[i] ?? [])}</td>`).join("")}</tr>`).join("")
       : `<tr><td colspan="${on.length}" class="none">${esc(empty)}</td></tr>`}</tbody></table></div>`;
 }
 export const sectionHtml = (s: Section, hidden: (s: Section, c: Column) => boolean, rows = s.rows) =>
@@ -25,6 +25,8 @@ export type PaperOptions = {
   entry?: string;
   /** columns the user took out (or added) on the screen */
   hidden?: (sectionId: string, column: Column) => boolean;
+  /** parts switched off in the print settings: "b_goods", "b_cards" … */
+  off?: (key: string) => boolean;
 };
 
 export function renderBillCheckPrintHtml(c: BillCheck, say: Say, o: PaperOptions): string {
@@ -46,8 +48,9 @@ export function renderBillCheckPrintHtml(c: BillCheck, say: Say, o: PaperOptions
     const moved = transfersOf(c, say);
     const movedHtml = `<section><h3>${esc(tr("transferred_to", "Transferred to"))}</h3><div class="jbc-box" style="--h:${headOf(c)}"><table class="jbc-t"><thead><tr>${moved.map((m) => `<th>${esc(m.name)}</th>`).join("")}</tr></thead><tbody><tr>${moved.map((m) => `<td style="background:${m.done ? "#dcf5e6" : "#fdeeb0"}"><span class="l"><b>${esc(m.status)}</b></span><span class="l">${esc(m.no)}</span><span class="l">${esc(m.date)}</span></td>`).join("")}</tr></tbody></table></div></section>`;
     const hide = (s: Section, col: Column) => o.hidden?.(s.id, col) ?? Boolean(col.off);
-    body = `${stripHtml}<div class="jbc-cards">${cards.map(card).join("")}</div>${sections.map((s) => sectionHtml(s, hide)).join("")}${movedHtml}`;
-    lines = 26 + sections.reduce((n, s) => n + 3 + Math.max(1, s.rows.length) * 3.4, 0);
+    const on = (key: string) => !o.off?.(`b_${key}`), shown = sections.filter((s) => on(s.id));
+    body = `${on("strip") ? stripHtml : ""}${on("cards") ? `<div class="jbc-cards">${cards.map(card).join("")}</div>` : ""}${shown.map((s) => sectionHtml(s, hide)).join("")}${on("moved") ? movedHtml : ""}`;
+    lines = 26 + shown.reduce((n, s) => n + 3 + Math.max(1, s.rows.length) * 3.4, 0);
   }
   // Fit the paper: the text gets smaller as the bill gets longer, down to a readable limit; a longer bill goes to a second page.
   const room = o.orientation === "landscape" ? 62 : 74, size = Math.max(6.6, Math.min(o.orientation === "landscape" ? 9.6 : 8.4, (o.orientation === "landscape" ? 9.6 : 8.4) * (room / Math.max(room, lines))));
@@ -63,5 +66,5 @@ ${CHECK_CSS}
 .jbc h3{font-size:1.2em;line-height:1.5}.jbc .big{font-size:1.5em;line-height:1.3}.jbc section{break-inside:auto}.jbc tr,.jbc .cd{break-inside:avoid}.jbc thead{display:table-header-group}
 .ph{display:flex;justify-content:space-between;gap:20px;padding-bottom:6px;border-bottom:3px solid ${one?.head ?? headOf(c)}}.ph b{display:block;font-size:15px;line-height:20px;color:#0f1b33}.ph small{font-size:10.5px;color:#4a5568}.ph strong{font-size:18px;line-height:22px;color:${one?.head ?? headOf(c)};text-align:end}
 .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:22px;text-align:center;color:#4a5568;break-inside:avoid}.sg div{border-top:1px solid #7d8798;padding-top:4px}
-</style></head><body><div class="jbc"><div class="ph letterhead"><div><b class="brand-name"><bdi>${esc(c.company || c.row.branchName)}</bdi></b><small><bdi>${esc([c.row.mainBranchName, c.row.branchName].filter(Boolean).join(" / "))}</bdi></small></div><strong class="report-title-text">${esc(title)}<small style="display:block"><bdi>${esc(c.row.bookingNo)}</bdi></small></strong></div>${body}<div class="sg"><div>${esc(tr("prepared_by", "Prepared by"))}</div><div>${esc(tr("checked_by", "Checked by"))}</div><div>${esc(tr("received_by", "Received by"))}</div></div><small style="color:#64748b" dir="ltr">${esc(o.printedAt)}</small></div></body></html>`;
+</style></head><body><div class="jbc"><div class="ph letterhead"><div><b class="brand-name"><bdi>${esc(c.company || c.row.branchName)}</bdi></b><small><bdi>${esc([c.row.mainBranchName, c.row.branchName].filter(Boolean).join(" / "))}</bdi></small></div><strong class="report-title-text">${esc(title)}<small style="display:block"><bdi>${esc(c.row.bookingNo)}</bdi></small></strong></div>${body}${o.off?.("b_sign") ? "" : `<div class="sg"><div>${esc(tr("prepared_by", "Prepared by"))}</div><div>${esc(tr("checked_by", "Checked by"))}</div><div>${esc(tr("received_by", "Received by"))}</div></div>`}<small style="color:#64748b" dir="ltr">${esc(o.printedAt)}</small></div></body></html>`;
 }

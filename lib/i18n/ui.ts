@@ -2,6 +2,83 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "jbc.sw_accounts"
+  | "jbc.loading_report"
+  | "jbc.payment_report"
+  | "jbc.goods_report"
+  | "jbc.final_report"
+  | "jbc.written_entry"
+  | "jbc.sw_receipt"
+  | "jbc.sw_amount"
+  | "jbc.sw_other"
+  | "jbc.sw_state"
+  | "jbc.sw_totals"
+  | "jbc.sw_cards"
+  | "jbc.loading_from"
+  | "jbc.loading_date"
+  | "jbc.receiving_at"
+  | "jbc.receiving_date"
+  | "jbc.bill_amount"
+  | "jbc.brand_size"
+  | "jbc.final_sale"
+  | "jbc.final_buy"
+  | "jbc.receipt"
+  | "jbc.amount_dr"
+  | "jbc.amount_cr"
+  | "jbc.branch_bill"
+  | "jbc.branch"
+  | "jbc.country"
+  | "jbc.bill_type"
+  | "jbc.made_by"
+  | "jbc.not_transferred"
+  | "jbc.approved_by"
+  | "jbc.debit_receipt"
+  | "jbc.credit_receipt"
+  | "jbc.account_holder"
+  | "jbc.accountant"
+  | "jbc.receipt_wait"
+  | "jbc.receipt_no"
+  | "jbc.bill_serial"
+  | "jbc.account_debited"
+  | "jbc.account_credited"
+  | "jbc.final_of_bill"
+  | "jbc.credited_to"
+  | "jbc.debited_to"
+  | "jbc.sale_of"
+  | "jbc.purchase_of"
+  | "jbc.d_transfer"
+  | "jbc.d_receipt_dr"
+  | "jbc.d_receipt_cr"
+  | "jbc.loading_receiving"
+  | "jbc.load_facts_local"
+  | "jbc.load_facts"
+  | "jbc.goods_total"
+  | "jbc.c_goods"
+  | "jbc.c_lot"
+  | "jbc.c_qty"
+  | "jbc.c_kg"
+  | "jbc.c_gross"
+  | "jbc.c_net"
+  | "jbc.c_truck"
+  | "jbc.c_box"
+  | "jbc.c_bl"
+  | "jbc.c_price"
+  | "jbc.c_final"
+  | "jbc.loading_number"
+  | "jbc.receiving"
+  | "jbc.invoice_type"
+  | "jbc.template"
+  | "jbc.new_design"
+  | "jbc.group_seller"
+  | "jbc.group_exporter"
+  | "jbc.group_reports"
+  | "jbc.on_page"
+  | "jbc.group_page"
+  | "jbc.print_pdf"
+  | "jbc.transfer_details"
+  | "jbc.history"
+  | "jbc.what_to_show"
+  | "jbc.old_print"
   | "namedict.pending_found"
   | "namedict.use_this_name"
   | "namedict.status_owner_confirmation"
@@ -22863,6 +22940,83 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "jbc.sw_accounts": "Bill and accounts",
+  "jbc.loading_report": "Loading report",
+  "jbc.payment_report": "Payment report",
+  "jbc.goods_report": "Goods report",
+  "jbc.final_report": "Final contract report",
+  "jbc.written_entry": "Transferred: DR and CR",
+  "jbc.sw_receipt": "Receipt No., date and bill",
+  "jbc.sw_amount": "Account and amount",
+  "jbc.sw_other": "Other account and goods",
+  "jbc.sw_state": "Status, posted in, made by",
+  "jbc.sw_totals": "Quantity totals",
+  "jbc.sw_cards": "DR, CR and bill cards",
+  "jbc.loading_from": "Loading from",
+  "jbc.loading_date": "Loading date",
+  "jbc.receiving_at": "Receiving at",
+  "jbc.receiving_date": "Receiving date",
+  "jbc.bill_amount": "Bill amount",
+  "jbc.brand_size": "Brand / Size",
+  "jbc.final_sale": "Sale of {qty} {goods} to {party}. Bill amount {amount}. Goods go from {from} to {to}.",
+  "jbc.final_buy": "Purchase of {qty} {goods} from {party}. Bill amount {amount}. Goods go from {from} to {to}.",
+  "jbc.receipt": "Receipt",
+  "jbc.amount_dr": "Amount (DR)",
+  "jbc.amount_cr": "Amount (CR)",
+  "jbc.branch_bill": "Branch and bill",
+  "jbc.branch": "Branch",
+  "jbc.country": "Country",
+  "jbc.bill_type": "Bill Type",
+  "jbc.made_by": "Made by",
+  "jbc.not_transferred": "Not transferred",
+  "jbc.approved_by": "Approved by",
+  "jbc.debit_receipt": "Debit Receipt",
+  "jbc.credit_receipt": "Credit Receipt",
+  "jbc.account_holder": "Account holder",
+  "jbc.accountant": "Accountant",
+  "jbc.receipt_wait": "Not transferred yet. This receipt becomes valid after the transfer.",
+  "jbc.receipt_no": "Receipt No.",
+  "jbc.bill_serial": "Bill No. / Serial",
+  "jbc.account_debited": "Account debited",
+  "jbc.account_credited": "Account credited",
+  "jbc.final_of_bill": "Final amount of the bill",
+  "jbc.credited_to": "Credited to",
+  "jbc.debited_to": "Debited to",
+  "jbc.sale_of": "Sale of",
+  "jbc.purchase_of": "Purchase of",
+  "jbc.d_transfer": "Transfer paper",
+  "jbc.d_receipt_dr": "DR Receipt",
+  "jbc.d_receipt_cr": "CR Receipt",
+  "jbc.loading_receiving": "Loading and Receiving",
+  "jbc.load_facts_local": "Loading No., truck, driver",
+  "jbc.load_facts": "Loading No., container, B/L",
+  "jbc.goods_total": "Goods total",
+  "jbc.c_goods": "Goods / Brand",
+  "jbc.c_lot": "Lot",
+  "jbc.c_qty": "Qty",
+  "jbc.c_kg": "KG/Unit",
+  "jbc.c_gross": "G.W KG",
+  "jbc.c_net": "N.W KG",
+  "jbc.c_truck": "Truck",
+  "jbc.c_box": "Container / Seal",
+  "jbc.c_bl": "B/L / Vessel",
+  "jbc.c_price": "Price/KG",
+  "jbc.c_final": "Final",
+  "jbc.loading_number": "Loading No.",
+  "jbc.receiving": "Receiving",
+  "jbc.invoice_type": "Invoice type",
+  "jbc.template": "Invoice / PDF template",
+  "jbc.new_design": "New design",
+  "jbc.group_seller": "Seller, buyer and addresses",
+  "jbc.group_exporter": "Exporter, importer and addresses",
+  "jbc.group_reports": "Reports, bank and terms",
+  "jbc.on_page": "What is on the page",
+  "jbc.group_page": "Paper, text size and language",
+  "jbc.print_pdf": "Print / PDF",
+  "jbc.transfer_details": "Transfer details",
+  "jbc.history": "History",
+  "jbc.what_to_show": "What to show",
+  "jbc.old_print": "Earlier print of this page",
   "namedict.pending_found": "Found in name dictionary but not yet verified — confirm to use",
   "namedict.use_this_name": "Use this name",
   "namedict.status_owner_confirmation": "Owner confirmation",
@@ -60184,6 +60338,83 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "jbc.sw_accounts": "بل اور اکاؤنٹس",
+  "jbc.loading_report": "لوڈنگ رپورٹ",
+  "jbc.payment_report": "ادائیگی رپورٹ",
+  "jbc.goods_report": "مال کی رپورٹ",
+  "jbc.final_report": "حتمی کنٹریکٹ رپورٹ",
+  "jbc.written_entry": "منتقل شدہ: ڈیبٹ اور کریڈٹ",
+  "jbc.sw_receipt": "رسید نمبر، تاریخ اور بل",
+  "jbc.sw_amount": "اکاؤنٹ اور رقم",
+  "jbc.sw_other": "دوسرا اکاؤنٹ اور مال",
+  "jbc.sw_state": "حالت، اندراج کی جگہ، بنانے والا",
+  "jbc.sw_totals": "مقدار کا خلاصہ",
+  "jbc.sw_cards": "ڈیبٹ، کریڈٹ اور بل کے کارڈ",
+  "jbc.loading_from": "لوڈنگ کی جگہ",
+  "jbc.loading_date": "لوڈنگ کی تاریخ",
+  "jbc.receiving_at": "وصولی کی جگہ",
+  "jbc.receiving_date": "وصولی کی تاریخ",
+  "jbc.bill_amount": "بل کی رقم",
+  "jbc.brand_size": "برانڈ / سائز",
+  "jbc.final_sale": "{party} کو {qty} {goods} کی فروخت۔ بل کی رقم {amount}۔ مال {from} سے {to} جائے گا۔",
+  "jbc.final_buy": "{party} سے {qty} {goods} کی خریداری۔ بل کی رقم {amount}۔ مال {from} سے {to} جائے گا۔",
+  "jbc.receipt": "رسید",
+  "jbc.amount_dr": "رقم (ڈیبٹ)",
+  "jbc.amount_cr": "رقم (کریڈٹ)",
+  "jbc.branch_bill": "برانچ اور بل",
+  "jbc.branch": "برانچ",
+  "jbc.country": "ملک",
+  "jbc.bill_type": "بل کی قسم",
+  "jbc.made_by": "بنانے والا",
+  "jbc.not_transferred": "منتقل نہیں ہوا",
+  "jbc.approved_by": "منظور کنندہ",
+  "jbc.debit_receipt": "ڈیبٹ رسید",
+  "jbc.credit_receipt": "کریڈٹ رسید",
+  "jbc.account_holder": "اکاؤنٹ ہولڈر",
+  "jbc.accountant": "اکاؤنٹنٹ",
+  "jbc.receipt_wait": "ابھی منتقل نہیں ہوا۔ یہ رسید منتقلی کے بعد مؤثر ہوگی۔",
+  "jbc.receipt_no": "رسید نمبر",
+  "jbc.bill_serial": "بل نمبر / سیریل",
+  "jbc.account_debited": "ڈیبٹ ہونے والا اکاؤنٹ",
+  "jbc.account_credited": "کریڈٹ ہونے والا اکاؤنٹ",
+  "jbc.final_of_bill": "بل کی حتمی رقم",
+  "jbc.credited_to": "کریڈٹ کیا گیا",
+  "jbc.debited_to": "ڈیبٹ کیا گیا",
+  "jbc.sale_of": "فروخت",
+  "jbc.purchase_of": "خریداری",
+  "jbc.d_transfer": "ٹرانسفر پیپر",
+  "jbc.d_receipt_dr": "ڈیبٹ رسید",
+  "jbc.d_receipt_cr": "کریڈٹ رسید",
+  "jbc.loading_receiving": "لوڈنگ اور وصولی",
+  "jbc.load_facts_local": "لوڈنگ نمبر، ٹرک، ڈرائیور",
+  "jbc.load_facts": "لوڈنگ نمبر، کنٹینر، بی ایل",
+  "jbc.goods_total": "مال کا کل",
+  "jbc.c_goods": "مال / برانڈ",
+  "jbc.c_lot": "لاٹ",
+  "jbc.c_qty": "تعداد",
+  "jbc.c_kg": "کلو/یونٹ",
+  "jbc.c_gross": "گراس کلو",
+  "jbc.c_net": "نیٹ کلو",
+  "jbc.c_truck": "ٹرک",
+  "jbc.c_box": "کنٹینر / سیل",
+  "jbc.c_bl": "بی ایل / جہاز",
+  "jbc.c_price": "قیمت/کلو",
+  "jbc.c_final": "حتمی",
+  "jbc.loading_number": "لوڈنگ نمبر",
+  "jbc.receiving": "وصولی",
+  "jbc.invoice_type": "انوائس کی قسم",
+  "jbc.template": "انوائس / پی ڈی ایف ٹیمپلیٹ",
+  "jbc.new_design": "نیا ڈیزائن",
+  "jbc.group_seller": "بیچنے والا، خریدار اور پتے",
+  "jbc.group_exporter": "ایکسپورٹر، امپورٹر اور پتے",
+  "jbc.group_reports": "رپورٹس، بینک اور شرائط",
+  "jbc.on_page": "صفحے پر کیا ہو",
+  "jbc.group_page": "کاغذ، لکھائی کا سائز اور زبان",
+  "jbc.print_pdf": "پرنٹ / پی ڈی ایف",
+  "jbc.transfer_details": "ٹرانسفر کی تفصیل",
+  "jbc.history": "ہسٹری",
+  "jbc.what_to_show": "کیا دکھانا ہے",
+  "jbc.old_print": "اس صفحے کا پرانا پرنٹ",
   "namedict.pending_found": "نام لغت میں موجود ہے مگر ابھی تصدیق شدہ نہیں — استعمال کے لیے تصدیق کریں",
   "namedict.use_this_name": "یہ نام استعمال کریں",
   "namedict.status_owner_confirmation": "مالک کی تصدیق",
@@ -97472,6 +97703,83 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "jbc.sw_accounts": "الفاتورة والحسابات",
+  "jbc.loading_report": "تقرير التحميل",
+  "jbc.payment_report": "تقرير الدفع",
+  "jbc.goods_report": "تقرير البضائع",
+  "jbc.final_report": "تقرير العقد النهائي",
+  "jbc.written_entry": "تم الترحيل: مدين ودائن",
+  "jbc.sw_receipt": "رقم الإيصال والتاريخ والفاتورة",
+  "jbc.sw_amount": "الحساب والمبلغ",
+  "jbc.sw_other": "الحساب الآخر والبضائع",
+  "jbc.sw_state": "الحالة ومكان الترحيل والمنشئ",
+  "jbc.sw_totals": "إجماليات الكمية",
+  "jbc.sw_cards": "بطاقات المدين والدائن والفاتورة",
+  "jbc.loading_from": "التحميل من",
+  "jbc.loading_date": "تاريخ التحميل",
+  "jbc.receiving_at": "الاستلام في",
+  "jbc.receiving_date": "تاريخ الاستلام",
+  "jbc.bill_amount": "مبلغ الفاتورة",
+  "jbc.brand_size": "العلامة / الحجم",
+  "jbc.final_sale": "بيع {qty} {goods} إلى {party}. مبلغ الفاتورة {amount}. تنتقل البضائع من {from} إلى {to}.",
+  "jbc.final_buy": "شراء {qty} {goods} من {party}. مبلغ الفاتورة {amount}. تنتقل البضائع من {from} إلى {to}.",
+  "jbc.receipt": "إيصال",
+  "jbc.amount_dr": "المبلغ (مدين)",
+  "jbc.amount_cr": "المبلغ (دائن)",
+  "jbc.branch_bill": "الفرع والفاتورة",
+  "jbc.branch": "الفرع",
+  "jbc.country": "البلد",
+  "jbc.bill_type": "نوع الفاتورة",
+  "jbc.made_by": "أنشأها",
+  "jbc.not_transferred": "لم يتم الترحيل",
+  "jbc.approved_by": "اعتمده",
+  "jbc.debit_receipt": "إيصال مدين",
+  "jbc.credit_receipt": "إيصال دائن",
+  "jbc.account_holder": "صاحب الحساب",
+  "jbc.accountant": "المحاسب",
+  "jbc.receipt_wait": "لم يتم الترحيل بعد. يصبح هذا الإيصال صالحًا بعد الترحيل.",
+  "jbc.receipt_no": "رقم الإيصال",
+  "jbc.bill_serial": "رقم الفاتورة / التسلسل",
+  "jbc.account_debited": "الحساب المدين",
+  "jbc.account_credited": "الحساب الدائن",
+  "jbc.final_of_bill": "المبلغ النهائي للفاتورة",
+  "jbc.credited_to": "دائن لحساب",
+  "jbc.debited_to": "مدين لحساب",
+  "jbc.sale_of": "بيع",
+  "jbc.purchase_of": "شراء",
+  "jbc.d_transfer": "ورقة الترحيل",
+  "jbc.d_receipt_dr": "إيصال المدين",
+  "jbc.d_receipt_cr": "إيصال الدائن",
+  "jbc.loading_receiving": "التحميل والاستلام",
+  "jbc.load_facts_local": "رقم التحميل والشاحنة والسائق",
+  "jbc.load_facts": "رقم التحميل والحاوية والبوليصة",
+  "jbc.goods_total": "إجمالي البضائع",
+  "jbc.c_goods": "البضاعة / العلامة",
+  "jbc.c_lot": "الدفعة",
+  "jbc.c_qty": "الكمية",
+  "jbc.c_kg": "كجم/وحدة",
+  "jbc.c_gross": "إجمالي كجم",
+  "jbc.c_net": "صافي كجم",
+  "jbc.c_truck": "الشاحنة",
+  "jbc.c_box": "الحاوية / الختم",
+  "jbc.c_bl": "البوليصة / السفينة",
+  "jbc.c_price": "السعر/كجم",
+  "jbc.c_final": "النهائي",
+  "jbc.loading_number": "رقم التحميل",
+  "jbc.receiving": "الاستلام",
+  "jbc.invoice_type": "نوع الفاتورة",
+  "jbc.template": "قالب الفاتورة / PDF",
+  "jbc.new_design": "التصميم الجديد",
+  "jbc.group_seller": "البائع والمشتري والعناوين",
+  "jbc.group_exporter": "المصدّر والمستورد والعناوين",
+  "jbc.group_reports": "التقارير والبنك والشروط",
+  "jbc.on_page": "محتويات الصفحة",
+  "jbc.group_page": "الورق وحجم النص واللغة",
+  "jbc.print_pdf": "طباعة / PDF",
+  "jbc.transfer_details": "تفاصيل الترحيل",
+  "jbc.history": "السجل",
+  "jbc.what_to_show": "ما الذي يظهر",
+  "jbc.old_print": "الطباعة السابقة لهذه الصفحة",
   "namedict.pending_found": "موجود في قاموس الأسماء لكنه غير موثق بعد — أكّد لاستخدامه",
   "namedict.use_this_name": "استخدم هذا الاسم",
   "namedict.status_owner_confirmation": "تأكيد المالك",
@@ -134761,6 +135069,83 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "jbc.sw_accounts": "بل و حساب‌ها",
+  "jbc.loading_report": "گزارش بارگیری",
+  "jbc.payment_report": "گزارش پرداخت",
+  "jbc.goods_report": "گزارش کالا",
+  "jbc.final_report": "گزارش نهایی قرارداد",
+  "jbc.written_entry": "منتقل شد: بدهکار و بستانکار",
+  "jbc.sw_receipt": "شماره رسید، تاریخ و بل",
+  "jbc.sw_amount": "حساب و مبلغ",
+  "jbc.sw_other": "حساب دیگر و کالا",
+  "jbc.sw_state": "وضعیت، محل ثبت و ثبت‌کننده",
+  "jbc.sw_totals": "جمع مقدار",
+  "jbc.sw_cards": "کارت‌های بدهکار، بستانکار و بل",
+  "jbc.loading_from": "بارگیری از",
+  "jbc.loading_date": "تاریخ بارگیری",
+  "jbc.receiving_at": "دریافت در",
+  "jbc.receiving_date": "تاریخ دریافت",
+  "jbc.bill_amount": "مبلغ بل",
+  "jbc.brand_size": "برند / اندازه",
+  "jbc.final_sale": "فروش {qty} {goods} به {party}. مبلغ بل {amount}. کالا از {from} به {to} می‌رود.",
+  "jbc.final_buy": "خرید {qty} {goods} از {party}. مبلغ بل {amount}. کالا از {from} به {to} می‌رود.",
+  "jbc.receipt": "رسید",
+  "jbc.amount_dr": "مبلغ (بدهکار)",
+  "jbc.amount_cr": "مبلغ (بستانکار)",
+  "jbc.branch_bill": "شعبه و بل",
+  "jbc.branch": "شعبه",
+  "jbc.country": "کشور",
+  "jbc.bill_type": "نوع بل",
+  "jbc.made_by": "ثبت‌کننده",
+  "jbc.not_transferred": "منتقل نشده",
+  "jbc.approved_by": "تأییدکننده",
+  "jbc.debit_receipt": "رسید بدهکار",
+  "jbc.credit_receipt": "رسید بستانکار",
+  "jbc.account_holder": "صاحب حساب",
+  "jbc.accountant": "حسابدار",
+  "jbc.receipt_wait": "هنوز منتقل نشده است. این رسید پس از انتقال معتبر می‌شود.",
+  "jbc.receipt_no": "شماره رسید",
+  "jbc.bill_serial": "شماره بل / سریال",
+  "jbc.account_debited": "حساب بدهکار شده",
+  "jbc.account_credited": "حساب بستانکار شده",
+  "jbc.final_of_bill": "مبلغ نهایی بل",
+  "jbc.credited_to": "بستانکار به",
+  "jbc.debited_to": "بدهکار به",
+  "jbc.sale_of": "فروش",
+  "jbc.purchase_of": "خرید",
+  "jbc.d_transfer": "برگ انتقال",
+  "jbc.d_receipt_dr": "رسید بدهکار",
+  "jbc.d_receipt_cr": "رسید بستانکار",
+  "jbc.loading_receiving": "بارگیری و دریافت",
+  "jbc.load_facts_local": "شماره بارگیری، کامیون، راننده",
+  "jbc.load_facts": "شماره بارگیری، کانتینر، بارنامه",
+  "jbc.goods_total": "جمع کالا",
+  "jbc.c_goods": "کالا / برند",
+  "jbc.c_lot": "لات",
+  "jbc.c_qty": "تعداد",
+  "jbc.c_kg": "کیلو/واحد",
+  "jbc.c_gross": "ناخالص کیلو",
+  "jbc.c_net": "خالص کیلو",
+  "jbc.c_truck": "کامیون",
+  "jbc.c_box": "کانتینر / پلمب",
+  "jbc.c_bl": "بارنامه / کشتی",
+  "jbc.c_price": "قیمت/کیلو",
+  "jbc.c_final": "نهایی",
+  "jbc.loading_number": "شماره بارگیری",
+  "jbc.receiving": "دریافت",
+  "jbc.invoice_type": "نوع فاکتور",
+  "jbc.template": "قالب فاکتور / PDF",
+  "jbc.new_design": "طرح جدید",
+  "jbc.group_seller": "فروشنده، خریدار و نشانی‌ها",
+  "jbc.group_exporter": "صادرکننده، واردکننده و نشانی‌ها",
+  "jbc.group_reports": "گزارش‌ها، بانک و شرایط",
+  "jbc.on_page": "موارد روی صفحه",
+  "jbc.group_page": "کاغذ، اندازه متن و زبان",
+  "jbc.print_pdf": "چاپ / PDF",
+  "jbc.transfer_details": "جزئیات انتقال",
+  "jbc.history": "تاریخچه",
+  "jbc.what_to_show": "چه نمایش داده شود",
+  "jbc.old_print": "چاپ قبلی این صفحه",
   "namedict.pending_found": "در فرهنگ نام‌ها هست اما هنوز تأیید نشده — برای استفاده تأیید کنید",
   "namedict.use_this_name": "از این نام استفاده کنید",
   "namedict.status_owner_confirmation": "تأیید مالک",
@@ -172049,6 +172434,83 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "jbc.sw_accounts": "بل او حسابونه",
+  "jbc.loading_report": "د بارولو راپور",
+  "jbc.payment_report": "د تادیې راپور",
+  "jbc.goods_report": "د مالونو راپور",
+  "jbc.final_report": "د قرارداد وروستی راپور",
+  "jbc.written_entry": "لېږدول شوي: ډیبټ او کریډټ",
+  "jbc.sw_receipt": "د رسید شمېره، نېټه او بل",
+  "jbc.sw_amount": "حساب او اندازه",
+  "jbc.sw_other": "بل حساب او مالونه",
+  "jbc.sw_state": "حالت، د ثبت ځای او جوړوونکی",
+  "jbc.sw_totals": "د مقدار ټولګه",
+  "jbc.sw_cards": "د ډیبټ، کریډټ او بل کارډونه",
+  "jbc.loading_from": "بارول له",
+  "jbc.loading_date": "د بارولو نېټه",
+  "jbc.receiving_at": "ترلاسه کول په",
+  "jbc.receiving_date": "د ترلاسه کولو نېټه",
+  "jbc.bill_amount": "د بل اندازه",
+  "jbc.brand_size": "برانډ / اندازه",
+  "jbc.final_sale": "پر {party} د {qty} {goods} پلور. د بل اندازه {amount}. مالونه له {from} څخه {to} ته ځي.",
+  "jbc.final_buy": "له {party} څخه د {qty} {goods} پېرود. د بل اندازه {amount}. مالونه له {from} څخه {to} ته ځي.",
+  "jbc.receipt": "رسید",
+  "jbc.amount_dr": "اندازه (ډیبټ)",
+  "jbc.amount_cr": "اندازه (کریډټ)",
+  "jbc.branch_bill": "څانګه او بل",
+  "jbc.branch": "څانګه",
+  "jbc.country": "هېواد",
+  "jbc.bill_type": "د بل ډول",
+  "jbc.made_by": "جوړوونکی",
+  "jbc.not_transferred": "نه دی لېږدول شوی",
+  "jbc.approved_by": "تصویب کوونکی",
+  "jbc.debit_receipt": "د ډیبټ رسید",
+  "jbc.credit_receipt": "د کریډټ رسید",
+  "jbc.account_holder": "د حساب خاوند",
+  "jbc.accountant": "محاسب",
+  "jbc.receipt_wait": "لا نه دی لېږدول شوی. دا رسید له لېږد وروسته د اعتبار وړ دی.",
+  "jbc.receipt_no": "د رسید شمېره",
+  "jbc.bill_serial": "د بل شمېره / سریال",
+  "jbc.account_debited": "ډیبټ شوی حساب",
+  "jbc.account_credited": "کریډټ شوی حساب",
+  "jbc.final_of_bill": "د بل وروستۍ اندازه",
+  "jbc.credited_to": "کریډټ شوی په",
+  "jbc.debited_to": "ډیبټ شوی په",
+  "jbc.sale_of": "پلور",
+  "jbc.purchase_of": "پېرود",
+  "jbc.d_transfer": "د لېږد پاڼه",
+  "jbc.d_receipt_dr": "د ډیبټ رسید",
+  "jbc.d_receipt_cr": "د کریډټ رسید",
+  "jbc.loading_receiving": "بارول او ترلاسه کول",
+  "jbc.load_facts_local": "د بارولو شمېره، لارۍ، چلوونکی",
+  "jbc.load_facts": "د بارولو شمېره، کانټېنر، بارنامه",
+  "jbc.goods_total": "د مالونو ټول",
+  "jbc.c_goods": "مال / برانډ",
+  "jbc.c_lot": "لاټ",
+  "jbc.c_qty": "شمېر",
+  "jbc.c_kg": "کیلو/واحد",
+  "jbc.c_gross": "ناخالص کیلو",
+  "jbc.c_net": "خالص کیلو",
+  "jbc.c_truck": "لارۍ",
+  "jbc.c_box": "کانټېنر / مهر",
+  "jbc.c_bl": "بارنامه / بېړۍ",
+  "jbc.c_price": "بیه/کیلو",
+  "jbc.c_final": "وروستی",
+  "jbc.loading_number": "د بارولو شمېره",
+  "jbc.receiving": "ترلاسه کول",
+  "jbc.invoice_type": "د انوایس ډول",
+  "jbc.template": "د انوایس / PDF بڼه",
+  "jbc.new_design": "نوې بڼه",
+  "jbc.group_seller": "پلورونکی، پېرودونکی او پتې",
+  "jbc.group_exporter": "صادروونکی، واردوونکی او پتې",
+  "jbc.group_reports": "راپورونه، بانک او شرطونه",
+  "jbc.on_page": "په پاڼه کې څه وي",
+  "jbc.group_page": "کاغذ، د لیک کچه او ژبه",
+  "jbc.print_pdf": "چاپ / PDF",
+  "jbc.transfer_details": "د لېږد جزئیات",
+  "jbc.history": "تاریخچه",
+  "jbc.what_to_show": "څه وښودل شي",
+  "jbc.old_print": "د دې پاڼې پخوانی چاپ",
   "namedict.pending_found": "د نومونو په قاموس کې شته خو لا تایید شوی نه دی — د کارولو لپاره یې تایید کړئ",
   "namedict.use_this_name": "دا نوم وکاروئ",
   "namedict.status_owner_confirmation": "د مالک تایید",
