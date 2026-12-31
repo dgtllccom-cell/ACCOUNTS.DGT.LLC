@@ -10,6 +10,7 @@ import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import { localPurchaseBillNo, localPurchaseContractRef } from "@/lib/purchases/local-purchase-number";
 import { classifyLocalPurchaseCondition } from "@/lib/purchases/local-purchase-payment-routing";
+import { writtenBillDate } from "@/lib/purchases/local-purchase-list-figures";
 import { localLoadingLines, localPurchaseLoadingStats } from "@/lib/purchases/local-purchase-loading-entry";
 import { buildPaymentStatement, countsForCurrency, localPaymentEntryLimit, localPaymentStatementMoney, nextPaymentKind } from "@/lib/purchases/local-purchase-payment-statement";
 
@@ -132,7 +133,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       }));
       const statement = buildPaymentStatement({
         billNo,
-        billDate: p.loading_date ? new Date(p.loading_date).toISOString().slice(0, 10) : p.created_at ? new Date(p.created_at).toISOString().slice(0, 10) : null,
+        billDate: writtenBillDate(p) || (p.loading_date ? new Date(p.loading_date).toISOString().slice(0, 10) : p.created_at ? new Date(p.created_at).toISOString().slice(0, 10) : null),
         total,
         currency: currency.purchase,
         payments,

@@ -192,7 +192,7 @@ export function AccountCard({ lang, side, code, fallbackName, testId, companyId,
 }
 
 export type BillInfo = {
-  bookingNo: string | null; billNo: string | null; date: string; time: string; contractNo: string;
+  bookingNo: string | null; billNo: string | null; /** the date on the supplier's bill */ billDate?: string | null; date: string; time: string; contractNo: string;
   condition: string; paymentType: string; loadingType: string; origin: string; countryBranch: string;
   branchCode: string; userName: string; status: string; statusTone: "amber" | "blue" | "emerald"; serials: LpSerials;
 };
@@ -205,19 +205,20 @@ export function BillCard({ lang, bill }: { lang: Lang; bill: BillInfo }) {
       right={<span data-testid="lpw-bill-status" className={cn("inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold", badge)}>{bill.status}</span>}>
       <KV label={t(lang, "lpw.booking_no", "Booking No.")} value={<SerialPopover lang={lang} bookingNo={bill.bookingNo} serials={bill.serials} />} />
       <KV label={t(lang, "lpw.bill_no", "Bill No.")} value={bill.billNo} mono />
+      {bill.billDate && <KV label={t(lang, "rv.bill_date", "Bill date")} value={bill.billDate} mono />}
       <KV label={t(lang, "lpw.booking_date_time", "Booking Date & Time")} value={`${bill.date}${bill.time ? ` · ${bill.time}` : ""}`} mono />
       <KV label={t(lang, "lpw.contract_no", "Contract No.")} value={bill.contractNo} mono />
       <KV label={t(lang, "lpw.payment_condition", "Payment Condition")} value={bill.condition} tone="blue" />
       <KV label={t(lang, "lpw.payment_type", "Payment Type")} value={bill.paymentType} />
       <KV label={t(lang, "lpw.loading_type", "Shipment / Loading Type")} value={bill.loadingType} />
       <KV label={t(lang, "lpw.origin_country", "Origin Country")} value={bill.origin} />
-      <div data-testid="lpw-bill-user" className="mt-2 flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+      <div data-testid="lpw-bill-user" className="mt-2 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#0b1f44] text-[11px] font-bold text-white">{initials}</span>
-        <div className="min-w-0 flex-1">
-          <b className="block truncate text-[12.5px] text-slate-900 dark:text-slate-100">{bill.userName || "—"}</b>
+        <div className="min-w-0 flex-[1_1_110px]">
+          <b className="block break-words text-[12.5px] text-slate-900 dark:text-slate-100">{bill.userName || "—"}</b>
           <small className="block text-[11px] text-slate-500">{t(lang, "lpw.user_name", "User Name")}</small>
         </div>
-        <div className="shrink-0 border-s border-slate-200 ps-3 text-end dark:border-slate-700">
+        <div className="min-w-0 flex-[1_1_120px] border-s border-slate-200 ps-3 dark:border-slate-700">
           <small className="block text-[10.5px] text-slate-500">{t(lang, "lpw.branch_code", "Branch Code")}</small>
           <b className="block font-mono text-[12px] text-blue-700 dark:text-blue-300">{bill.branchCode || "—"}</b>
           <small className="block break-words text-[10.5px] text-slate-500">{bill.countryBranch}</small>

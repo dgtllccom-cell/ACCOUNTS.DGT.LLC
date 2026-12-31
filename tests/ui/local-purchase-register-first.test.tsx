@@ -72,6 +72,26 @@ describe("Local Purchase register entry", () => {
     expect(await screen.findByText(bill.journal_serial_no)).toBeTruthy();
   });
 
+  it("has the three cards over the list, and both accounts, weights, divide, price and credit terms in it", async () => {
+    const plain = { ...bill };
+    Object.assign(bill, { status: "draft", purchase_account_name: "Dubai Purchase and Sales Account", purchase_account_no: "AE-AEDU-PS-001", supplier_name: "Haji", sales_account_no: "AE-AEDU-C-001", payment_mode: "Credit (Due: 2027-01-30)", quantity_name: "CARTONS",
+      purchase_cost: 357000, final_cost: 357000, loading_details: { billDate: "2026-11-14", paymentPlan: { creditDays: 30 } }, line_items: [{ netWeight: 21000, totalGrossWeight: 21525, divideKgs: 1, purchaseRate: 17, rateType: "per_kg" }] });
+    openPurchase();
+    await screen.findByText(bill.journal_serial_no);
+    for (const id of ["lp-reg-summary", "lp-reg-status", "lp-reg-breakdown"]) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.getByTestId("lp-accounts").textContent).toMatch(/DR.*Dubai Purchase and Sales Account.*AE-AEDU-PS-001.*CR.*Haji.*AE-AEDU-C-001/);
+    expect(screen.getByTestId("lp-weights").textContent).toBe("21,525 kg21,000 kg");
+    expect(screen.getByTestId("lp-divide").textContent).toBe("21,000÷ 1 kg");
+    expect(screen.getByTestId("lp-price").textContent).toBe("17.00AED / kg");
+    expect(screen.getByTestId("lp-terms").textContent).toMatch(/Credit 30 days.*30-Jan-2027/);
+    expect(document.querySelector("[data-lp-bill-table]")!.textContent).toContain("14-Nov-2026");
+    fireEvent.click(screen.getByTestId("lp-chip-completed"));
+    expect(screen.queryByText(bill.journal_serial_no)).toBeNull();
+    expect(screen.getByTestId("lp-reg-status-total").textContent).toContain("1");
+    for (const k of Object.keys(bill)) if (!(k in plain)) delete (bill as Record<string, unknown>)[k];
+    Object.assign(bill, plain);
+  });
+
   it("opens a working Reports menu in the voucher top bar", async () => {
     openPurchase();
     await screen.findByText(bill.journal_serial_no);

@@ -21,8 +21,9 @@ import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
 import { t as tUi } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
-import { RegisterHero, registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdSummary, useUsdRates, type RegLine } from "@/components/registers/register-chrome";
+import { RegisterBreakdownCard, RegisterCards, RegisterChip, RegisterHero, RegisterListBar, RegisterStatusCard, RegisterSummaryCard, registerBreakdown, registerLevelOf, registerMoney, registerStatus, registerViewLevel, soleOf, regGhostBtn, regNewBtn, useRegisterScope, usdSummary, useUsdRates, type RegLine } from "@/components/registers/register-chrome";
 import { printDomFragmentViaModal, printScreen } from "@/lib/reports/print-dom-fragment";
+import { localPurchaseBillDate, localPurchaseListFigures, localPurchaseListTerms } from "@/lib/purchases/local-purchase-list-figures";
 import { localPurchasePaymentState } from "@/lib/purchases/local-purchase-payment-state";
 import { classifyLocalPurchaseCondition, localPurchasePaymentRoute } from "@/lib/purchases/local-purchase-payment-routing";
 import { printLocalPurchasePaymentStatementById } from "@/lib/reports/local-purchase-payment-statement-sheet";
@@ -125,6 +126,8 @@ export function LocalPurchaseGlobalRegisterView({
   const [filterDateTo, setFilterDateTo] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   // Payment type quick filter (Cash / Credit / Advance …) — the bill's saved payment condition
+  // Chips over the list and the tiles of the status card: they narrow the list only, never the figures on the cards
+  const [quickState, setQuickState] = useState<"all" | "pending" | "partial" | "completed">("all");
   const [filterCondition, setFilterCondition] = useState<string>("all");
 
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -161,6 +164,9 @@ export function LocalPurchaseGlobalRegisterView({
     const yr = d.getFullYear();
     return `${day}-${mon}-${yr}`;
   };
+
+  /** the date on the bill, as the list writes dates */
+  const dayText = (r: any) => { const d = localPurchaseBillDate(r); return formatDashDate(d ? `${d}T00:00:00` : ""); };
 
   /**
    * Currency resolution rule:
@@ -366,12 +372,12 @@ export function LocalPurchaseGlobalRegisterView({
       }
 
       if (filterDateFrom) {
-        const d = r.created_at || r.purchase_date || r.transfer_date;
-        if (d && new Date(d) < new Date(filterDateFrom)) return false;
+        const d = localPurchaseBillDate(r);
+        if (d && d < filterDateFrom) return false;
       }
       if (filterDateTo) {
-        const d = r.created_at || r.purchase_date || r.transfer_date;
-        if (d && new Date(d) > new Date(filterDateTo + "T23:59:59")) return false;
+        const d = localPurchaseBillDate(r);
+        if (d && d > filterDateTo) return false;
       }
 
       if (searchQuery.trim()) {
@@ -482,7 +488,9 @@ export function LocalPurchaseGlobalRegisterView({
     const rate = Number(r.exchange_rate) || 1;
     const purchCost = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / rate : 0));
     const finalCost = Number(r.final_cost || purchCost * rate);
-    const paid = Number(r.posted_paid_amount || r.paid_amount || r.advance_amount || 0);
+    // an advance counts as paid only on a bill that is in the ledger (same rule as the list below)
+    const inLedger = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
+    const paid = Number(r.posted_paid_amount || r.paid_amount || (inLedger ? r.advance_amount : 0) || 0);
     const cat = classifyLocalPurchaseCondition(r.payment_mode ?? r.paymentMode);
     return {
       country: lpCountryOf(r),
@@ -565,6 +573,7 @@ export function LocalPurchaseGlobalRegisterView({
     setFilterDateFrom("");
     setFilterDateTo("");
     setSearchQuery("");
+    setQuickState("all");
   };
 
   // Accept (draft→accepted) + Transfer (post Roznamcha DR/CR) in one action.
@@ -611,19 +620,19 @@ export function LocalPurchaseGlobalRegisterView({
   const rowOf = (id: string) => purchases.find((r) => r.id === id);
   const sumText = (list: FlowBill[], of: (b: FlowBill) => [string, number]) => { const by: Record<string, number> = {}; for (const b of list) { const [c, v] = of(b); by[c] = (by[c] || 0) + v; } return Object.entries(by).map(([c, v]) => `${c} ${fmt(v)}`).join(" · ") || "0.00"; };
   // one line for each bill; what the bill does not hold stays empty
-  const flowBills = useMemo<FlowBill[]>(() => filteredRows.map((r) => {
+  const flowBills = useMemo<FlowBill[]>(() => filteredRows.filter((r) => quickState === "all" || localPurchasePaymentState(r) === (quickState === "completed" ? "Paid" : quickState === "partial" ? "Partial" : "Pending")).map((r) => {
     const rate = Number(r.exchange_rate) || 1, cost = Number(r.purchase_cost || (r.final_cost ? Number(r.final_cost) / rate : 0)), final = Number(r.final_cost || cost * rate);
     const transferred = !!(r.transferred_at || r.journal_entry_id || r.roznamcha_entry_id || String(r.status || "").toLowerCase() === "posted");
     // an advance counts as paid only on a bill that is in the ledger
-    const paid = Number(r.posted_paid_amount || r.paid_amount || (transferred ? r.advance_amount : 0) || 0), left = Math.max(0, cost - paid), stats = localPurchaseLoadingStats(r), quantity = stats.booked || Number(r.quantity_kgs || 0), sales = getSalesAccount(r), mode = String(r.payment_mode || "").trim();
+    const paid = Number(r.posted_paid_amount || r.paid_amount || (transferred ? r.advance_amount : 0) || 0), left = Math.max(0, cost - paid), stats = localPurchaseLoadingStats(r), quantity = stats.booked || Number(r.quantity_kgs || 0), sales = getSalesAccount(r), bought = getPurchaseAccount(r), figures = localPurchaseListFigures(r), terms = localPurchaseListTerms(r), mode = String(r.payment_mode || "").trim();
     return {
-      id: String(r.id), no: getBillNumber(r), date: formatDashDate(r.created_at || r.purchase_date), place: viewLevel === "branch" ? "" : [getCountryCode(r), getCleanBranchName(r)].filter(Boolean).join(", "), edits: Number(r.correction_count) || 0,
-      supplier: sales.name, supplierNo: sales.code, goods: localizeGoods(String(r.goods_name || r.goodsName || ""), lang) || "—", detail: [r.brand, r.size].filter((v) => v && v !== "—").join(", "), quantity, unit: r.quantity_name ? translateValue(lang as any, String(r.quantity_name)) : "", loaded: stats.loaded, lines: localLoadingLines(r),
-      final, finalCurrency: getFinalCurrency(r), left: left <= 0.05 ? 0 : left, leftCurrency: getPurchaseCurrency(r), condition: mode ? tr(/advance/i.test(mode) ? "Advance" : /credit/i.test(mode) ? "Credit" : /final/i.test(mode) ? "Final Payment" : mode.replace(/\s*\(.*$/, "")) : "",
+      id: String(r.id), no: getBillNumber(r), date: dayText(r), place: viewLevel === "branch" ? "" : [getCountryCode(r), getCleanBranchName(r)].filter(Boolean).join(", "), edits: Number(r.correction_count) || 0,
+      supplier: sales.name, supplierNo: sales.code, goods: localizeGoods(String(r.goods_name || r.goodsName || ""), lang) || "—", purchase: bought.name, purchaseNo: bought.code, sizes: figures.sizes.join(", "), brands: figures.brands.join(", "), origins: figures.origins.map((o) => tr(o)).join(", "), figures, days: terms.days, due: terms.due ? formatDashDate(`${terms.due}T00:00:00`) : "", quantity, unit: r.quantity_name ? translateValue(lang as any, String(r.quantity_name)) : "", loaded: stats.loaded, lines: localLoadingLines(r),
+      final, finalCurrency: getFinalCurrency(r), left: left <= 0.05 ? 0 : left, leftCurrency: getPurchaseCurrency(r), condition: terms.credit ? w("on_credit", "Credit") : mode ? tr(/advance/i.test(mode) ? "Advance" : /final/i.test(mode) ? "Final Payment" : mode.replace(/\s*\(.*$/, "")) : "",
       transferred, paid: cost > 0 && left <= 0.05, payFirst: classifyLocalPurchaseCondition(mode) !== "credit" && paid <= 0.05,
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [filteredRows, lang, viewLevel, tr]);
+  }), [filteredRows, quickState, lang, viewLevel, tr]);
   const printLoadings = (kind: "slip" | "report" | "bill", id: string, line?: LocalLoadingLine) => { void openLocalLoadingPrint(kind, id, lang, line?.id).catch((e: unknown) => alert(e instanceof Error ? e.message : String(e))); };
 
   const handleExportCsv = () => {
@@ -662,7 +671,7 @@ export function LocalPurchaseGlobalRegisterView({
       return [
         i + 1,
         `"${getBillNumber(r)}"`,
-        `"${formatDashDate(r.created_at || r.purchase_date)}"`,
+        `"${dayText(r)}"`,
         `"${getCleanBranchName(r)}"`,
         `"${(r.supplier_name || r.supplierName || "").replace(/"/g, '""')}"`,
         `"${(r.goods_name || r.goodsName || "").replace(/"/g, '""')}"`,
@@ -828,13 +837,31 @@ export function LocalPurchaseGlobalRegisterView({
           </div>
       </RegisterHero>
 
-      {/* ── 2. The bills, by their step: transfer → loading → payment (owner's approved demo, 28-Dec-2026) ── */}
+      {/* ── 2. Summary · bill status · country / branch / payment-type wise (owner 31-Dec-2026: the same cards as Purchase Booking) ── */}
+      <RegisterCards>
+        <RegisterSummaryCard lang={lang} view={viewLevel} title={tr("Local Purchase Summary")} amountLabel={tr("Total Purchase")} lines={summaryLines.lines} missing={summaryLines.missing} testId="lp-reg-summary" />
+        <RegisterStatusCard lang={lang} view={viewLevel} title={t(lang as any, "reg.lp_status_title", "Local Purchase Status")} {...billStatus} extra={{ pending: statusMetrics.pending, partial: statusMetrics.partial, completed: statusMetrics.paid }} onPick={setQuickState} testId="lp-reg-status" />
+        <RegisterBreakdownCard
+          lang={lang} view={viewLevel} title={breakdownTitle} rows={breakdownRows} labelOf={(k) => (viewLevel === "country" ? k : tr(k))}
+          onPick={viewLevel === "super" ? setFilterCountry : viewLevel === "country" ? setFilterBranch : undefined}
+          onBack={drillBack?.run} backLabel={drillBack?.label} testId="lp-reg-breakdown"
+        />
+      </RegisterCards>
+
+      {/* ── 3. The bills, by their step: transfer → loading → payment (owner's approved demo, 28-Dec-2026) ── */}
       <LocalPurchaseFlowTable
         lang={lang} bills={flowBills} message={flowMessage}
+        head={(n) => (
+          <RegisterListBar lang={lang} view={viewLevel} title={`${tr("Local Purchase")} ${t(lang as any, "reg.list", "List")}`} suffix={scopeLabel} count={n} testId="lp-reg-list-bar">
+            {(["all", "pending", "partial", "completed"] as const).map((k) => (
+              <RegisterChip key={k} on={quickState === k} onClick={() => setQuickState(k)} testId={`lp-chip-${k}`}>{tr(k === "all" ? "All" : k === "pending" ? "Pending" : k === "partial" ? "Partial" : "Completed")} {k === "all" ? statusMetrics.total : k === "completed" ? statusMetrics.paid : statusMetrics[k]}</RegisterChip>
+            ))}
+          </RegisterListBar>
+        )}
         totals={[[tr("Total"), sumText(flowBills, (b) => [b.finalCurrency, b.final])], [tr("Balance"), sumText(flowBills, (b) => [b.leftCurrency, b.left])]]}
         state={loading && purchases.length === 0 ? tr("Loading data...") : loadFailed ? (
           <div role="alert"><span>{t(lang, "purchase.pmw_err_load_failed", "Purchase records could not be loaded.")}</span> {onRefresh && <button type="button" className="lnk" onClick={onRefresh}>{t(lang, "common.refresh", "Refresh")}</button>}</div>
-        ) : filteredRows.length === 0 ? tr("No records found") : undefined}
+        ) : flowBills.length === 0 ? tr("No records found") : undefined}
         onOpen={(b) => openWindow("bill", b.id)} onFinish={(b, line) => setLoadingOf({ id: b.id, line })}
         onPrintSlip={(b, line) => printLoadings("slip", b.id, line)}
         itemsOf={(b) => {
@@ -870,7 +897,7 @@ export function LocalPurchaseGlobalRegisterView({
       {loadingOf && (() => {
         const b = flowBills.find((x) => x.id === loadingOf.id), r = rowOf(loadingOf.id);
         return b && r ? <LocalLoadingWindow key={loadingOf.line?.id ?? "new"} lang={lang} booked={b.quantity} loaded={b.loaded} saved={loadingOf.line} onClose={() => setLoadingOf(null)}
-          bill={{ no: b.no, goods: [b.goods, b.detail].filter(Boolean).join(", "), supplier: b.supplier, unit: String(r.quantity_name || r.quantityName || ""), gross: Number(r.total_gross_weight || 0), net: Number(r.net_weight || 0) }}
+          bill={{ no: b.no, goods: [b.goods, b.brands, b.sizes].filter(Boolean).join(", "), supplier: b.supplier, unit: String(r.quantity_name || r.quantityName || ""), gross: Number(r.total_gross_weight || 0), net: Number(r.net_weight || 0) }}
           onSave={async (entry) => {
             const problem = await saveLocalLoading(b.id, entry, w("not_saved", "It was not saved. Try again."));
             if (!problem) { setLoadingOf(null); setFlowMessage(entry.draft ? `${b.no}: ${w("draft_saved", "Saved, not complete. It stays yellow until you finish it.")}` : `${b.no}: ${w("loading_saved", "The loading is saved.")}`); onRefresh?.(); }

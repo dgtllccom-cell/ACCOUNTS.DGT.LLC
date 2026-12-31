@@ -4,6 +4,7 @@ import { DemoTopBar } from "@/components/design/demo-kit";
 import { BillReportLibraryPicker } from "@/components/reports/bill-report-library-picker";
 import { A4DocumentViewer } from "@/components/ui/a4-document-viewer";
 import { useIntakeDraft } from "@/lib/document-intelligence/use-intake-draft";
+import { dayAfter } from "@/lib/purchases/local-purchase-list-figures";
 import { localPurchaseLines } from "@/lib/purchases/intake-goods";
 import { IntakeDraftPicker } from "@/features/document-intelligence/components/intake-draft-picker";
 import React, { useMemo, useState, useEffect, useRef } from "react";
@@ -751,7 +752,7 @@ export function LocalPurchaseView({
       const due = new Date(`${String(p.purchaseDate || new Date().toISOString()).slice(0, 10)}T00:00:00Z`);
       if (!Number.isNaN(due.getTime())) { due.setUTCDate(due.getUTCDate() + Number(p.creditDays)); setCreditDueDate(due.toISOString().slice(0, 10)); }
     }
-    if (/^\d{4}-\d{2}-\d{2}/.test(String(p.purchaseDate || ""))) setLoadingDate(String(p.purchaseDate).slice(0, 10));
+    if (/^\d{4}-\d{2}-\d{2}/.test(String(p.purchaseDate || ""))) { setLoadingDate(String(p.purchaseDate).slice(0, 10)); setBillDate(String(p.purchaseDate).slice(0, 10)); }
     // The supplier account the reviewer picked in Document Intake (its code is what this form resolves),
     // the lot, and the original contract no. — then land on the form, not the register behind it.
     // CR = the seller's account, DR = the branch Purchase & Sales account (older drafts carry only the seller's)
@@ -764,7 +765,8 @@ export function LocalPurchaseView({
   const [applyTax, setApplyTax] = useState("No");
   const [taxType, setTaxType] = useState("VAT");
   const [taxPercentage, setTaxPercentage] = useState("0");
-  const [bookingDate, setBookingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // the date written on the supplier's bill; empty = the day it is entered
+  const [billDate, setBillDate] = useState("");
   const [allotId, setAllotId] = useState("ALT-5239");
   const [hsCode, setHsCode] = useState("");
   const [variety, setVariety] = useState("");
@@ -819,6 +821,7 @@ export function LocalPurchaseView({
       setDraftItems([]);
       setExtraCharges([]);
       setSavedRow(null);
+      setBillDate("");
       setLpReports(readReports({}));
       setLpCondition("Credit");
       setOriginalPayment(null);
@@ -1269,7 +1272,10 @@ export function LocalPurchaseView({
 
   useEffect(() => {
     if (selectedGood) {
-      const gChs = selectedGood.chassisCode || selectedGood.chs_code || selectedGood.code || "";
+      // the goods' customs (HS) code belongs in the HS Code field, never in Chassis / Lot Code
+      const hsOf = (g: any) => String(g?.hs_code || g?.hsCode || g?.chsCode || g?.chs_code || "");
+      const gChs = selectedGood.chassisCode || "", gHs = hsOf(selectedGood);
+      if (gHs) setHsCode((cur) => (!cur || goodsList.some((g) => hsOf(g) === cur) ? gHs : cur));
       const gBrand = selectedGood.brand || "";
       const gSize = selectedGood.size || "";
       if (gChs) setChassisCode(gChs);
@@ -1653,6 +1659,7 @@ export function LocalPurchaseView({
     setDriverName(g("driver_name", "driverName", ld.driverName || ""));
     setLoadingRoute(String(ld.route || ""));
     setLpReports(readReports(ld));
+    setBillDate(String(ld.billDate || ""));
     {
       // Payment plan saved by the new design; an older Final bill shows its stored payment type as the method.
       const plan = (ld && typeof ld.paymentPlan === "object" && ld.paymentPlan) ? ld.paymentPlan : {};
@@ -1914,6 +1921,7 @@ export function LocalPurchaseView({
       loadingDetails: {
         ...((savedRow?.loading_details && typeof savedRow.loading_details === "object") ? savedRow.loading_details : {}),
         shipmentType, shippingMode: resolvedShippingMode, truckNo: truckNo.trim(), driverName: driverName.trim(),
+        billDate: billDate || null,
         loadingDate, warehouseName: warehouseName.trim(), warehousePlotNo: warehousePlotNo.trim(),
         route: loadingRoute.trim(),
         // Step 3 reports travel with the bill (read-only in Step 4 and after transfer).
@@ -2722,12 +2730,11 @@ export function LocalPurchaseView({
     : v === "Hawala" ? t(lang, "lpw.method_hawala", "Hawala")
     : v;
   // Credit days → due date, counted from the booking date (the date can still be changed by hand).
-  const applyCreditDays = (days: string) => {
+  const enteredDay = savedRow?.created_at ? new Date(savedRow.created_at).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const applyCreditDays = (days: string, from = billDate) => {
     const n = Number(days);
     if (!Number.isFinite(n) || n <= 0) return;
-    const base = savedRow?.created_at ? new Date(savedRow.created_at) : new Date();
-    base.setDate(base.getDate() + n);
-    setCreditDueDate(base.toISOString().slice(0, 10));
+    setCreditDueDate(dayAfter(from || enteredDay, n));
   };
   const goToStep = (n: 1 | 2 | 3 | 4 | 5) => {
     if (n === 5) { if (stage === "posted") setCurrentStep(5); return; }
@@ -2762,7 +2769,8 @@ export function LocalPurchaseView({
     return {
       bookingNo: bookingNumberOf(savedRow) ?? (editingPurchaseId ? bookingNumberOf({ id: editingPurchaseId }) : null),
       billNo: savedRow?.journal_serial_no || savedRow?.manual_bill_no || null,
-      date: (created ? created.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)),
+      billDate: billDate || null,
+      date: enteredDay,
       time: created ? created.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "",
       contractNo: contractNo.trim(),
       condition: condLabel(lpCondition),
@@ -3198,6 +3206,12 @@ export function LocalPurchaseView({
                         placeholder={t(lang, "lp.contract_no_ph", "Contract no.")}
                         className="w-full h-10 rounded-xl border border-slate-300 bg-white px-3 text-[13px] shadow-xs dark:border-slate-700 dark:bg-slate-950 outline-none"
                       />
+                    </div>
+                    {/* The date written on the bill; credit days are counted from it */}
+                    <div>
+                      <label className="block text-[12px] font-semibold text-slate-600 mb-1 dark:text-slate-300">{t(lang, "rv.bill_date", "Bill date")}</label>
+                      <input type="date" value={billDate} data-testid="lpw-bill-date" className={inp}
+                        onChange={e => { setBillDate(e.target.value); setVerifyConfirmed(false); if (lpCondition === "Credit") applyCreditDays(creditDays, e.target.value); }} />
                     </div>
                     {/* Origin Country */}
                     <div>
