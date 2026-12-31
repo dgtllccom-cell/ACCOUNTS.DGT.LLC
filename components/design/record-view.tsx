@@ -26,6 +26,7 @@ const word = (x: string | number | null | undefined) => {
 export function RecordCellView({ v }: { v: RecordCell | React.ReactElement }) {
   if (React.isValidElement(v)) return v;
   if (Array.isArray(v)) return <><b>{word(v[0])}</b>{v.slice(1).filter((x) => x != null && x !== "").map((x, i) => <small key={i}>{word(x)}</small>)}</>;
+  if (v && typeof v === "object" && "pairs" in v) return <span className="prs">{v.pairs.map(([k, x]) => <span key={k}><i>{k}</i><b><bdi>{x}</bdi></b></span>)}</span>;
   if (v && typeof v === "object") return <span className={`tg ${(v as { c?: string }).c ?? ""}`}>{(v as { tag: string }).tag}</span>;
   return v === "" ? null : word(v as string);
 }
@@ -36,7 +37,9 @@ export function RecordTableView({ t, extra, testId }: { t: RecordTable; /** a la
 }
 const Bar = ({ b }: { b: RecordBar }) => <div className="br"><div>{b.map(([l, w, c]) => <i key={l} style={{ width: `${Math.max(0, Math.min(100, w))}%`, background: c }} />)}</div>{b.map(([l, , c, x]) => <span key={l}><u style={{ background: c }} />{l} <b><bdi dir="ltr">{x}</bdi></b></span>)}</div>;
 const Rows = ({ r }: { r: readonly RecordRow[] }) => <>{r.map(([k, x], i) => <div className="kv2" key={k + i}><span>{k}</span><b>{word(x)}</b></div>)}</>;
-export const RecordCards = ({ cards, className }: { cards: readonly RecordCard[]; className?: string }) => <div className={`c3v ${cards.length > 3 ? "c4v" : ""} ${className ?? ""}`} data-testid="record-cards">{cards.map((c) => (
+export const RecordCards = ({ cards, className }: { cards: readonly RecordCard[]; className?: string }) => <div className={`c3v ${cards.filter((c) => !c.wide).length > 3 ? "c4v" : ""} ${className ?? ""}`} data-testid="record-cards">{cards.map((c) => c.wide ? (
+  <div key={c.title} className={`cv wide ${c.c ?? ""}`}><header>{c.title}</header><div className="wtp"><div className="mn1"><b>{word(c.main)}</b><small>{c.under ? <bdi>{c.under}</bdi> : null}</small></div>{c.bar && <Bar b={c.bar} />}</div><div className="wrw">{c.rows.map(([k, x], i) => <div key={k + i}><span>{k}</span><b>{word(x)}</b></div>)}</div></div>
+) : (
   <div key={c.title} className={`cv ${c.c ?? ""}`}><header>{c.tag && <i>{c.tag}</i>}{c.title}</header>{c.main && <div className="mn1"><b>{word(c.main)}</b><small>{c.under ? <bdi>{c.under}</bdi> : null}</small></div>}<div className="rws"><Rows r={c.rows} /></div>{c.bar && <Bar b={c.bar} />}</div>))}</div>;
 const Reports = ({ list }: { list: readonly RecordReport[] }) => <div className="r3v">{list.map((g) => <section key={g.key} className={`rp ${g.ic ?? "stock"}`}><header><RecordIcon name={g.ic ?? "stock"} />{g.title}</header><div className="rb">{g.legs.map(([h, rows], i) => <div key={i} className={h ? "leg" : ""}>{h && <h3>{h}</h3>}<Rows r={rows} /></div>)}{g.bar && <Bar b={g.bar} />}{g.note && <p><b>{g.noteTitle}</b><bdi>{g.note}</bdi></p>}</div></section>)}</div>;
 const SideBox = ({ side, ok, cls, history }: { side: RecordSide; ok?: boolean; cls?: string; history: string }) => <div className={`sdp ${cls ?? ""} ${ok ? "ok" : ""}`}><h2>{side.title}</h2><p>{side.say}</p><section>{side.rows.map(([k, x]) => <div key={k}><span>{k}</span><b>{word(x)}</b></div>)}</section>{side.log && side.log.length > 0 && <><h2 style={{ margin: "14px 0 4px" }}>{history}</h2><section>{side.log.map(([k, x], i) => <div key={i}><b><bdi>{k}</bdi></b><span><bdi>{x}</bdi></span></div>)}</section></>}</div>;
@@ -47,10 +50,10 @@ export function RecordSectionView({ s, extra }: { s: RecordSection; extra?: Reac
   return <section className={`sc ${s.done ? "done" : ""}`} data-testid={`record-${s.key}`}><h2>{s.title}{s.tag && <> <RecordCellView v={s.tag} /></>}</h2>{"text" in s ? <p className="txt"><bdi>{s.text}</bdi></p> : <RecordTableView t={s.table} extra={extra} />}</section>;
 }
 
-export function RecordWindow({ lang, view: v, side, onClose, action, children, extras, scope, formKey, onPrint, busy, notice, testId, closeTestId }: {
+export function RecordWindow({ lang, view: v, side, onClose, action, children, extras, scope, formKey, onPrint, menu, compact, busy, notice, testId, closeTestId }: {
   lang: string; view: RecordView; side?: RecordSide | null; onClose: () => void; /** the button that writes, or a mark that it is done */ action?: React.ReactNode;
   /** under the record, such as an entry form */ children?: React.ReactNode; /** screen-only last column of a table, by section key */ extras?: Record<string, React.ComponentProps<typeof RecordTableView>["extra"]>;
-  scope?: RecordScope | null; formKey: string; /** the screen's own paper instead of this view */ onPrint?: () => void; busy?: boolean; /** on top of the record: errors, what is missing */ notice?: React.ReactNode; testId?: string; closeTestId?: string;
+  scope?: RecordScope | null; formKey: string; /** the screen's own paper instead of this view */ onPrint?: () => void; /** in place of the Print / PDF button, at the end of the bar */ menu?: React.ReactNode; /** smaller letters and closer lines */ compact?: boolean; busy?: boolean; /** on top of the record: errors, what is missing */ notice?: React.ReactNode; testId?: string; closeTestId?: string;
 }) {
   const s = useErpScreen("rv", lang);
   const [off, setOff] = useState<Record<string, boolean>>({}), [short, setShort] = useState(false), [zoom, setZoom] = useState(1), [open, setOpen] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1280);
@@ -69,11 +72,11 @@ export function RecordWindow({ lang, view: v, side, onClose, action, children, e
   const print = onPrint ?? (() => void printRecord({ view: v, sections: shown, lang: s.lang, formKey, scope }));
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div ref={root} className="rv fw print:hidden" role="dialog" aria-modal="true" aria-label={`${v.title} ${v.no}`} dir={s.dir} data-testid={testId ?? "record-window"}>
+    <div ref={root} className={`rv fw print:hidden ${compact ? "cmp" : ""}`} role="dialog" aria-modal="true" aria-label={`${v.title} ${v.no}`} dir={s.dir} data-testid={testId ?? "record-window"}>
       <header>
         <button type="button" className="fk" data-testid={closeTestId} disabled={busy} onClick={onClose} aria-label={s.t("close", "Close")}>✕</button><h1>{v.title} · <bdi dir="ltr">{v.no}</bdi></h1><span style={{ flex: 1 }} />
         <button type="button" className="fk" aria-label={s.t("smaller", "Smaller")} onClick={() => setZoom((x) => Math.max(0.6, +(x - 0.1).toFixed(1)))}>−</button><bdi dir="ltr">{Math.round(zoom * 100)}%</bdi><button type="button" className="fk" aria-label={s.t("larger", "Larger")} onClick={() => setZoom((x) => Math.min(1.6, +(x + 0.1).toFixed(1)))}>+</button>
-        <button type="button" className="fk" aria-expanded={open} onClick={() => setOpen(!open)}>{s.t("show_hide", "Show / hide")}</button><button type="button" className="fk" data-testid="record-print" onClick={print}>{s.t("print_pdf", "Print / PDF")}</button>{action}
+        <button type="button" className="fk" aria-expanded={open} onClick={() => setOpen(!open)}>{s.t("show_hide", "Show / hide")}</button>{!menu && <button type="button" className="fk" data-testid="record-print" onClick={print}>{s.t("print_pdf", "Print / PDF")}</button>}{action}{menu}
       </header>
       <div className={`fb ${open ? "" : "no"}`}><div className="fs"><div className={`sheet ${short ? "sh" : ""}`} style={zoom === 1 ? undefined : { zoom }}>
         <div className="hd"><div><h2>{v.title}</h2><p><bdi dir="ltr">{v.no}</bdi>{v.sub ? <> · <bdi>{v.sub}</bdi></> : null}</p></div><span className={`st ${v.ok ? "ok" : ""}`}>{v.status}</span></div>

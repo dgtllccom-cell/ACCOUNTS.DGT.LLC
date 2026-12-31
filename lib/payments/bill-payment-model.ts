@@ -22,7 +22,20 @@ export type BillPaymentBill = {
   countryId?: string | null;
   /** display only: a short branch code, when the record has one */
   branchCode?: string;
+  /** display only: where and when the goods load and arrive, as saved on the bill */
+  loading?: string; receiving?: string;
 };
+
+/** "Country · port, dd/mm/yyyy" for loading and receiving, from whichever names the bill's own form saved them under. */
+export function billPlaces(form: Record<string, unknown>): { loading: string; receiving: string } {
+  const first = (...keys: string[]) => keys.map((key) => String(form[key] ?? "").trim()).find(Boolean) ?? "";
+  const day = (value: string) => (/^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split("-").reverse().join("/") : value);
+  const place = (country: string, port: string, date: string) => [[country, port].filter((x, i, all) => x && all.indexOf(x) === i).join(" · "), day(date)].filter(Boolean).join(", ");
+  return {
+    loading: place(first("loadingCountry", "originCountry"), first("loadingPort", "loadingBorder", "airportName", "originPort"), first("loadingDate")),
+    receiving: place(first("receivedCountry", "receivingCountry", "destCountry", "destinationCountry"), first("receivedPort", "receivingPort", "destinationPort"), first("receivedDate", "receivingDate", "arrivalDate")),
+  };
+}
 
 export type BillGoodsLine = {
   name: string; size?: string; brand?: string; origin?: string; quantity: number; gross: number; net: number; price?: number | null; per?: string; amount: number; final: number;

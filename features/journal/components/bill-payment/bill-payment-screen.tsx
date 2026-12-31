@@ -2,15 +2,17 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, Eye, MoreVertical, Pencil, Printer, Settings2 } from "lucide-react";
+import { Download, Eye, FileText, MessageCircle, MoreVertical, Pencil, Printer, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { advanceOf, divideTotalOf, statusOf, transferNoOf, typedRate, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
-import { entryColumnLabel, visibleEntryColumns, ENTRY_COLUMNS, type BillPrintInput, type EntryColumn, type EntryView } from "@/lib/reports/bill-payment-prints";
+import { entryColumnLabel, hiddenAtFirst, visibleEntryColumns, ENTRY_COLUMNS, type EntryColumn, type EntryView } from "@/lib/reports/bill-payment-prints";
 import { BillPaymentPrintViewer, type PrintTab } from "./bill-payment-print-viewer";
 import type { PaymentEntryDetails } from "@/lib/payments/entry-details";
-import { PAYMENT_SLOT, PaymentWindow } from "./payment-window";
+import { CurrencySign } from "@/lib/payments/currency-sign";
+import { useAccountCompany, type AccountCompany } from "@/lib/payments/use-account-company";
+import { PaymentWindow } from "./payment-window";
 import { RecordWindow, type RecordCard, type RecordRow, type RecordView } from "@/components/design/record-view";
 
 type Say = (key: string, fallback: string) => string;
@@ -55,8 +57,6 @@ function Line({ label, children, className }: { label: string; children: React.R
   );
 }
 
-const TH = "whitespace-nowrap px-3 py-2.5 text-[12px] font-bold text-slate-800 dark:text-slate-200";
-const TD = "px-3 py-2.5 text-[13px] text-slate-900 dark:text-slate-100 align-top";
 const NUM = "whitespace-nowrap text-end tabular-nums";
 
 function AccountCell({ side, account }: { side: "DR" | "CR"; account: BillAccount }) {
@@ -68,13 +68,13 @@ function AccountCell({ side, account }: { side: "DR" | "CR"; account: BillAccoun
   );
 }
 
-function RowMenu({ label, items }: { label: string; items: Array<{ key: string; label: string; icon: React.ReactNode; tone?: string; run: () => void }> }) {
+function RowMenu({ label, items, testId = "bpe-row-menu", className }: { label: string; testId?: string; className?: string; items: Array<{ key: string; label: string; icon: React.ReactNode; tone?: string; run: () => void }> }) {
   const button = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const place = () => {
     const box = button.current?.getBoundingClientRect();
     if (!box || box.bottom < 0 || box.top > window.innerHeight) return null;
-    return { top: Math.min(box.bottom + 4, window.innerHeight - 48 * items.length - 16), left: Math.max(8, Math.min(box.right - 176, window.innerWidth - 184)) };
+    return { top: Math.min(box.bottom + 4, window.innerHeight - 48 * items.length - 16), left: Math.max(8, Math.min(box.right - 240, window.innerWidth - 248)) };
   };
   const open = Boolean(at);
   useEffect(() => {
@@ -88,8 +88,8 @@ function RowMenu({ label, items }: { label: string; items: Array<{ key: string; 
   }, [open]);
   return (
     <>
-      <button ref={button} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={Boolean(at)} data-testid="bpe-row-menu"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-400 bg-white text-slate-900 hover:bg-blue-50 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+      <button ref={button} type="button" aria-label={label} aria-haspopup="menu" aria-expanded={Boolean(at)} data-testid={testId}
+        className={className ?? "inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-900 hover:bg-blue-50 sm:h-8 sm:w-8"}
         onClick={(event) => {
           event.stopPropagation();
           setAt(at ? null : place());
@@ -97,7 +97,7 @@ function RowMenu({ label, items }: { label: string; items: Array<{ key: string; 
         <MoreVertical className="h-5 w-5" />
       </button>
       {at && createPortal(
-        <div role="menu" style={{ position: "fixed", top: at.top, left: at.left, zIndex: 10000 }} className="w-44 rounded-xl border border-slate-300 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+        <div role="menu" style={{ position: "fixed", top: at.top, left: at.left, zIndex: 10000 }} className="w-60 rounded-xl border border-slate-300 bg-white p-1.5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
           {items.map((item) => (
             <button key={item.key} type="button" role="menuitem" data-testid={`bpe-menu-${item.key}`} onClick={() => { setAt(null); item.run(); }}
               className={cn("flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-start text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800", item.tone || "text-slate-900 dark:text-white")}>
@@ -171,7 +171,26 @@ export function detailsText(say: Say, billNo: string, row: Pick<BillPaymentRow, 
   return [`${say("bill_cap", "Bill")} ${billNo}`, ...bits].filter((x) => x && String(x).trim()).join(" · ");
 }
 
-const COLS_KEY = "bpe.entry-cols.v1";
+/** What the money was for and to whom, one point after the other (owner, 31-Dec-2026): "Advance payment 20%", "Cash paid to: …", "Mobile number: …". */
+export function remarkParts(say: Say, bill: Pick<BillPaymentBill, "side" | "total">, row: Pick<BillPaymentRow, "entry" | "narration" | "kind" | "amount">): string[] {
+  const e = row.entry, with_ = (label: string, value?: string) => (value && value.trim() ? `${label}: ${value.trim()}` : "");
+  const share = row.kind === "advance" && bill.total > 0 ? ` ${Math.round((row.amount / bill.total) * 1000) / 10}%` : "";
+  const what = `${kindText(say, bill.side, row.kind === "advance" || row.kind === "credit" ? row.kind : "remaining")}${share}`;
+  const mobile = say("f_mobile", "Mobile number");
+  const how = !e ? [row.narration]
+    : e.category === "bank" ? [with_(say("rz_bank", "Bank"), e.bankName), with_(transferText(say, e.transferType) || say("n_bank", "Transfer number"), e.number)]
+      : e.category === "cash" ? [with_(bill.side === "sales" ? say("cash_received_from", "Cash received from") : say("cash_paid_to", "Cash paid to"), e.receiverName), with_(mobile, e.receiverMobile)]
+        : e.category === "exchange" ? [with_(say("f_sender", "Sender name"), e.senderName), with_(say("f_receiver", "Receiver name"), e.receiverName), with_(say("f_through", "Through"), e.through), with_(say("n_bank", "Transfer number"), e.number)]
+          : [with_(say("f_invoice_name", "Invoice name"), e.customerName), with_(say("f_invoice_no", "Invoice number"), e.number)];
+  return [what, ...how, e?.remarks ?? ""].map((x) => String(x || "").trim()).filter(Boolean);
+}
+/** 00000007 of AE-AEDU-00000007: the last group is the number people read out; the whole serial is on mouse hover. */
+export const shortRoz = (serial: string) => serial.split("-").pop()?.trim() || serial;
+
+/** "UAE Main" for "United Arab Emirates Main Branch"; the full name is on mouse hover. */
+export const shortBranch = (name: string) => name.replace(/United Arab Emirates/i, "UAE").replace(/(\S)\s+Branch$/i, "$1").trim() || name;
+
+const colsKey = (side: string) => `bpe.entry-cols.v2.${side}`;
 
 function ColumnsChooser({ say, options, hidden, onChange }: { say: Say; options: Array<{ key: EntryColumn; label: string }>; hidden: EntryColumn[]; onChange: (next: EntryColumn[]) => void }) {
   const [open, setOpen] = useState(false);
@@ -185,7 +204,7 @@ function ColumnsChooser({ say, options, hidden, onChange }: { say: Say; options:
   return (
     <div ref={wrap} className="relative">
       <button type="button" data-testid="bpe-columns" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-400 bg-white px-4 text-sm font-bold text-slate-900 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-white"><Settings2 className="h-4 w-4" />{say("columns", "Columns")}</button>
+        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-400 bg-white px-3 font-semibold text-[#12325e] hover:bg-slate-50"><Settings2 className="h-4 w-4" />{say("columns", "Columns")}</button>
       {open && (
         <div className="absolute end-0 top-full z-50 mt-1 w-60 rounded-xl border border-slate-300 bg-white p-2.5 shadow-2xl dark:border-slate-700 dark:bg-slate-900" data-testid="bpe-columns-menu">
           <b className="mb-1 block text-sm text-slate-900 dark:text-white">{say("show_columns", "Show columns")}</b>
@@ -227,12 +246,12 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const role: ViewerRole = viewerRole ?? (scope.isSuperAdmin || scope.mode === "super_admin" ? "super" : scope.mode === "country" ? "country" : scope.mode === "unknown" ? "country" : "branch");
   const showBranch = role !== "branch";
   const [viewing, setViewing] = useState<BillPaymentRow | null>(null);
-  const [printing, setPrinting] = useState<{ tab: PrintTab; index: number } | null>(null);
-  const [hidden, setHidden] = useState<EntryColumn[]>([]);
+  const [printing, setPrinting] = useState<{ tab: PrintTab; index: number; start?: "pdf" | "whatsapp" } | null>(null);
+  const [hidden, setHidden] = useState<EntryColumn[]>(() => hiddenAtFirst(bill.side));
   useEffect(() => {
-    try { const saved = JSON.parse(window.localStorage.getItem(COLS_KEY) || "[]"); if (Array.isArray(saved)) setHidden(ENTRY_COLUMNS.filter((k) => saved.includes(k))); } catch { /* keep all columns */ }
-  }, []);
-  const changeHidden = (next: EntryColumn[]) => { setHidden(next); try { window.localStorage.setItem(COLS_KEY, JSON.stringify(next)); } catch { /* the choice lasts for this window */ } };
+    try { const saved = JSON.parse(window.localStorage.getItem(colsKey(bill.side)) || "null"); if (Array.isArray(saved)) setHidden(ENTRY_COLUMNS.filter((k) => saved.includes(k))); } catch { /* the first choice stays */ }
+  }, [bill.side]);
+  const changeHidden = (next: EntryColumn[]) => { setHidden(next); try { window.localStorage.setItem(colsKey(bill.side), JSON.stringify(next)); } catch { /* the choice lasts for this window */ } };
   const status = statusOf(bill);
   const adv = advanceOf(bill);
   const sales = bill.side === "sales";
@@ -243,7 +262,6 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const totalLabel = sales ? s.t("total_sale", "Total sale") : s.t("total_purchase", "Total purchase");
   const paidLabel = adv ? (sales ? s.t("advance_received", "Advance received") : s.t("advance_paid", "Advance paid")) : s.t("paid", "Paid");
   const finalPaidLabel = sales ? s.t("final_received", "Final amount received") : s.t("final_paid", "Final amount paid");
-  const balanceLabel = sales ? s.t("sale_balance", "Sale balance") : s.t("purchase_balance", "Purchase balance");
   const branchName = (row?: BillPaymentRow) => row?.branch || bill.branch;
   const branchTip = (row?: BillPaymentRow) => [bill.country, branchName(row)].filter((x) => x && x !== "—").join(" › ");
 
@@ -253,69 +271,51 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const mainRows = remainingView && !advanceRows ? rows.filter((row) => !isAdvanceKind(row)) : rows;
   const viewOf = (row: BillPaymentRow, index: number): EntryView => ({
     id: row.id, no: index + 1, date: day(row.date), serial: row.serial || "—", userCode: row.userCode || "—", userName: row.user || "—",
-    branch: role === "super" ? (bill.branchCode && !row.branch ? bill.branchCode : branchName(row)) : branchName(row), branchTip: branchTip(row),
+    branch: role === "super" ? (bill.branchCode && !row.branch ? bill.branchCode : shortBranch(branchName(row))) : branchName(row), branchTip: branchTip(row),
     drNo: row.dr.no || "—", drName: row.dr.name, crNo: row.cr.no || "—", crName: row.cr.name,
     rozType: rozTypeText(s.t, row.category), rozSub: row.category === "bank" ? row.entry?.bankName || "" : "",
     transferNo: transferNoOf(row), transferType: row.entry?.transferType ? transferText(s.t, row.entry.transferType) : "",
-    rozNo: row.rozSerial || "—", details: detailsText(s.t, bill.billNo, row),
+    rozNo: row.rozSerial || "—", rozShort: row.rozSerial ? shortRoz(row.rozSerial) : "—", manualNo: row.entry?.reference || "",
+    details: detailsText(s.t, bill.billNo, row), remarks: remarkParts(s.t, bill, row),
     amount: row.amount, rate: shownRate(row.factor, bill.operator), final: row.final, balance: row.balance,
   });
   const views: EntryView[] = rows.map(viewOf);
   const cols = visibleEntryColumns(bill, showBranch, hidden);
-  const firstNum = cols.findIndex((k) => k === "amount" || k === "rate" || k === "final" || k === "balance");
-  const sumOf = (list: BillPaymentRow[]) => list.reduce((sum, row) => ({ amount: sum.amount + row.amount, final: sum.final + row.final }), { amount: 0, final: 0 });
-
-  const cards: BillPrintInput["cards"] = {
-    branchTitle: s.t("card_branch", "Branch and user"),
-    branch: [[s.t("country", "Country"), bill.country], [s.t("branch", "Branch"), bill.branch], [s.t("user", "User"), bill.user], [s.t("entry_date", "Entry date"), day(bill.date)],
-      [s.t("goods", "Goods"), `${plain(bill.quantity)} ${bill.unit} · ${plain(bill.net)} kg`.trim()]],
-    billTitle: `${s.t("card_purchase", "Purchase account (DR)")} · ${s.t("bill_amount", "Bill amount")}`,
-    bill: [[s.t("s_account_short", "Account"), [bill.purchaseAccount.no, bill.purchaseAccount.name].filter(Boolean).join(" · ")], [totalLabel, cur(bill.total, bill.billCurrency), "o"],
-      ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, cur(adv.amount, bill.billCurrency), "b"] as [string, string, string]] : []),
-      ...(twoCurrencies ? [[s.t("final_amount", "Final amount"), cur(bill.totalFinal, bill.finalCurrency)] as [string, string]] : []),
-      ...(adv && twoCurrencies ? [[`${s.t("advance_final", "Advance final amount")} · ${s.t("rate_short", "Rate")} ${rateText}`, cur(adv.final, bill.finalCurrency), "b"] as [string, string, string]] : [])],
-    payTitle: `${s.t("card_sales", "Sales account (CR)")} · ${s.t("pay_balance", "Payment and balance")}`,
-    pay: [[s.t("s_account_short", "Account"), [bill.salesAccount.no, bill.salesAccount.name].filter(Boolean).join(" · ")], [paidLabel, cur(bill.paid, bill.billCurrency), "g"],
-      ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency), "g"] as [string, string, string]] : []),
-      [balanceLabel, cur(bill.balance, bill.billCurrency), "r"], ...(twoCurrencies ? [[s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency), "r"] as [string, string, string]] : [])],
-  };
 
   const divideHead = bill.goods.find((g) => g.divideType)?.divideType || s.t("divide", "Divide");
   const priceHead = bill.goods.find((g) => g.priceType)?.priceType || s.t("price", "Price");
-  const sub = (text: string) => <small className="block text-[11.5px] font-semibold text-slate-500 dark:text-slate-400">{text}</small>;
-  const headSub = (text: string) => <small className="block text-[11px] font-bold text-slate-600 dark:text-slate-400">{text}</small>;
+  const sub = (text: string) => (text ? <small>{text}</small> : null);
+  const sign = (code: string, value: number) => <bdi dir="ltr"><CurrencySign code={code} /> {money2(value)}</bdi>;
   const cell = (row: BillPaymentRow, v: EntryView, key: EntryColumn) => {
     switch (key) {
-      case "date": return <td key={key} className={cn(TD, "whitespace-nowrap")}><b><bdi>{v.date}</bdi></b>{sub(v.serial)}</td>;
-      case "user": return <td key={key} className={cn(TD, "whitespace-nowrap")}><b><bdi>{v.userCode}</bdi></b>{sub(v.userName)}</td>;
-      case "branch": return <td key={key} className={cn(TD, "whitespace-nowrap")}>{role === "super"
-        ? <b title={v.branchTip} className="cursor-help border-b border-dotted border-slate-500"><bdi>{v.branch}</bdi></b> : <b><bdi>{v.branch}</bdi></b>}</td>;
-      case "dr": return <td key={key} className={cn(TD, "min-w-[140px]")}><b className="whitespace-nowrap"><bdi>{v.drNo}</bdi></b>{sub(v.drName)}</td>;
-      case "cr": return <td key={key} className={cn(TD, "min-w-[140px]")}><b className="whitespace-nowrap"><bdi>{v.crNo}</bdi></b>{sub(v.crName)}</td>;
-      case "roz": return <td key={key} className={cn(TD, "whitespace-nowrap")}><b>{v.rozType}</b>{v.rozSub && sub(v.rozSub)}</td>;
-      case "transfer": return <td key={key} className={cn(TD, "whitespace-nowrap")}>{v.transferNo ? <b><bdi dir="ltr">{v.transferNo}</bdi></b> : "—"}</td>;
-      case "rozno": return <td key={key} className={cn(TD, "whitespace-nowrap")}><b><bdi>{v.rozNo}</bdi></b></td>;
-      case "details": return <td key={key} className={cn(TD, "min-w-[240px] max-w-[330px] whitespace-normal break-words")}><bdi>{v.details || "—"}</bdi></td>;
-      case "amount": return <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(row.amount)}</td>;
-      case "rate": return <td key={key} className={cn(TD, NUM)}><bdi dir="ltr">{v.rate}</bdi></td>;
-      case "final": return <td key={key} className={cn(TD, NUM, "font-extrabold text-emerald-700 dark:text-emerald-300")}>{money2(row.final)}</td>;
-      case "balance": return <td key={key} className={cn(TD, NUM, "font-extrabold text-red-700 dark:text-red-300")}>{money2(row.balance)}</td>;
+      case "date": return <td key={key} className="whitespace-nowrap"><bdi dir="ltr">{v.serial}</bdi>{sub(v.date)}</td>;
+      case "user": return <td key={key} className="whitespace-nowrap"><bdi>{v.userCode}</bdi>{sub(v.userName)}</td>;
+      case "branch": return <td key={key} className="whitespace-nowrap">{role === "super"
+        ? <span title={v.branchTip} className="cursor-help border-b border-dotted border-slate-500"><bdi>{v.branch}</bdi></span> : <bdi>{v.branch}</bdi>}</td>;
+      case "dr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.drNo}</bdi></span>{sub(v.drName)}</td>;
+      case "cr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.crNo}</bdi></span>{sub(v.crName)}</td>;
+      case "roz": return <td key={key} className="whitespace-nowrap">{v.rozType}{sub(v.manualNo)}</td>;
+      case "transfer": return <td key={key} className="whitespace-nowrap">{v.transferNo ? <bdi dir="ltr">{v.transferNo}</bdi> : "—"}</td>;
+      case "rozno": return <td key={key} className="whitespace-nowrap" title={v.rozNo}><bdi dir="ltr">{v.rozShort}</bdi></td>;
+      case "details": return <td key={key} className="rmk"><bdi>{v.remarks.join(", ") || "—"}</bdi></td>;
+      case "amount": return <td key={key} className={cn(NUM, "font-semibold")}>{sign(bill.billCurrency, row.amount)}</td>;
+      case "rate": return <td key={key} className={NUM}><bdi dir="ltr">{v.rate}</bdi></td>;
+      case "final": return <td key={key} className={cn(NUM, "font-semibold")}>{sign(bill.finalCurrency, row.final)}</td>;
+      case "balance": return <td key={key} className={cn(NUM, "font-semibold text-red-700")}>{sign(bill.billCurrency, row.balance)}</td>;
     }
   };
   const entryTable = (list: BillPaymentRow[], testId: string, editable: boolean) => (
         <div className="tw">
           <table data-testid={testId} data-no-cards>
             <thead><tr>
-              <th className={cn(TH, "text-start")}>#</th>
-              {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn(TH, h.num ? "text-end" : "text-start")}>{h.label}{h.sub && headSub(h.sub)}</th>; })}
-              <th className={cn(TH, "text-center")}>{s.t("action", "Action")}</th>
+              {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn("whitespace-nowrap", h.num && "r")}>{h.label}</th>; })}
+              <th><span className="sr-only">{s.t("action", "Action")}</span></th>
             </tr></thead>
             <tbody>
               {list.map((row, index) => (
-                <tr key={row.id} className="border-t border-slate-200 align-top dark:border-slate-700" data-testid={editable ? "bpe-entry-row" : "bpe-advance-row"}>
-                  <td className={TD}>{index + 1}</td>
+                <tr key={row.id} data-testid={editable ? "bpe-entry-row" : "bpe-advance-row"}>
                   {cols.map((key) => cell(row, views[rows.indexOf(row)] ?? viewOf(row, index), key))}
-                  <td className={cn(TD, "text-center")}>
+                  <td className="text-center">
                     <RowMenu label={s.t("action", "Action")} items={!editable ? [
                       { key: "view", label: s.t("view", "View"), icon: <Eye className="h-5 w-5" />, tone: "text-blue-700 dark:text-blue-300", run: () => setViewing(row) },
                     ] : [
@@ -326,48 +326,54 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
                   </td>
                 </tr>
               ))}
-              {!list.length && <tr><td colSpan={cols.length + 2} className={cn(TD, "py-8 text-center text-slate-600 dark:text-slate-400")}>{loading ? s.t("loading", "Loading entries…") : remainingView && editable ? `${s.t("rem_empty", "No remaining payment entered yet. Due now")}: ${money2(bill.balance)} ${bill.billCurrency}${twoCurrencies ? ` (${money2(bill.balanceFinal)} ${bill.finalCurrency})` : ""}` : s.t("empty", "No payment has been entered for this bill yet.")}</td></tr>}
+              {!list.length && <tr><td colSpan={cols.length + 1} className="py-6 text-center text-slate-600">{loading ? s.t("loading", "Loading entries…") : remainingView && editable ? `${s.t("rem_empty", "No remaining payment entered yet. Due now")}: ${money2(bill.balance)} ${bill.billCurrency}${twoCurrencies ? ` (${money2(bill.balanceFinal)} ${bill.finalCurrency})` : ""}` : s.t("empty", "No payment has been entered for this bill yet.")}</td></tr>}
             </tbody>
-            {list.length > 0 && <tfoot><tr className="border-t-2 border-slate-400 bg-slate-100 dark:bg-slate-800">
-              <td colSpan={(firstNum < 0 ? cols.length : firstNum) + 1} className={cn(TD, "font-bold")}>{editable ? s.t("total_paid", "Total paid") : sales ? s.t("total_adv_received", "Total advance received") : s.t("total_adv_paid", "Total advance paid")}</td>
-              {firstNum >= 0 && cols.slice(firstNum).map((key) => key === "amount" ? <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(sumOf(list).amount)}</td>
-                : key === "final" ? <td key={key} className={cn(TD, NUM, "font-bold")}>{money2(sumOf(list).final)}</td>
-                  : key === "balance" ? <td key={key} className={cn(TD, NUM, "font-bold text-red-700 dark:text-red-300")}>{money2(editable ? bill.balance : list[list.length - 1]?.balance ?? 0)}</td> : <td key={key} />)}
-              <td />
-            </tr></tfoot>}
           </table>
         </div>
   );
   const percent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0), whole = (part: number, all: number) => `${Math.round(percent(part, all))}%`;
-  const card = (title: string, c: RecordCard["c"], a: BillAccount, first: RecordRow, tag: "DR" | "CR"): RecordCard => ({ title, c, tag, main: a.name || a.no || "—", under: a.name ? a.no : "", rows: ([first, [s.t("company", "Company"), a.company], [s.t("currency", "Currency"), a.currency || bill.billCurrency], [totalLabel, cur(bill.total, bill.billCurrency)]] as RecordRow[]).filter(([, v]) => v !== "" && v != null) });
+  const both = (...parts: Array<string | null | undefined>) => (parts.some((x) => x) ? parts.map((x) => x || "—").join(" / ") : "");
+  const card = (title: string, c: RecordCard["c"], a: BillAccount, co: AccountCompany | null, tag: "DR" | "CR"): RecordCard => ({ title, c, tag, main: a.name || a.no || "—", under: a.name ? a.no : "", rows: [
+    [s.t("company_name", "Company name"), co?.name || a.company], [s.t("country_currency", "Country / Currency"), [co?.country, a.currency || bill.billCurrency].filter(Boolean).join(" / ")],
+    [s.t("reg_tax", "Reg. / Tax no."), both(co?.registrationNo, co?.taxNo)], [s.t("contact_person", "Contact person"), co?.contactPerson],
+    [s.t("phone_email", "Phone / Email"), both(co?.phone, co?.email)], [s.t("reg_address", "Registered address"), co?.address]] });
   const bar: RecordCard["bar"] = [[s.t("paid", "Paid"), percent(bill.paid, bill.total), "#15803d", whole(bill.paid, bill.total)], [s.t("balance", "Balance"), percent(bill.balance, bill.total), "#e2b48a", whole(bill.balance, bill.total)]];
   const due = `${cur(bill.balance, bill.billCurrency)} ${w("left", "Left")}`, of = `${totalLabel}: ${cur(bill.total, bill.billCurrency)}${twoCurrencies ? `, ${cur(bill.totalFinal, bill.finalCurrency)}` : ""}`;
   const billCard: RecordCard = { title: loadingInfo?.loadingNo ? (sales ? s.t("rem_c1_s", "Sales booking & loading") : s.t("rem_c1", "Purchase booking & loading")) : w("bill_details", "Bill details"), c: "bl", main: bill.billNo.split(" · ")[0], under: `${w("bill_date", "Bill date")} ${day(bill.date)}`, rows: ([
     [s.t("rem_loading_serial", "Loading serial"), loadingInfo?.loadingNo], [s.t("rem_entry_of", "Entry of the bill"), loadingInfo?.entry ? `${loadingInfo.entry[0]} / ${loadingInfo.entry[1]}` : ""], [s.t("rem_bl_vessel", "B/L · vessel"), [loadingInfo?.bl, loadingInfo?.vessel].filter(Boolean).join(" · ")],
-    [s.t("country", "Country"), bill.country], [s.t("branch", "Branch"), bill.branch], [s.t("payment_type", "Payment type"), bill.paymentType], [s.t("user", "User"), bill.user],
-    [s.t("rem_loading", "Loading"), loadingInfo?.loadPlace], [s.t("rem_receiving", "Receiving"), loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : ""], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
+    [s.t("branch", "Branch"), bill.branch], [s.t("payment_type", "Payment type"), bill.paymentType],
+    [s.t("goods_name", "Goods name"), [[...new Set(bill.goods.map((g) => g.name).filter(Boolean))].join(" / "), `${plain(bill.quantity)} ${bill.unit}`.trim()].filter(Boolean).join(" · ")],
+    [s.t("gross_net", "Gross / Net weight"), `${plain(bill.gross)} / ${plain(bill.net)} ${s.t("kgs", "KGs")}`],
+    [s.t("rem_loading", "Loading"), loadingInfo?.loadPlace || bill.loading], [s.t("rem_receiving", "Receiving"), loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : bill.receiving], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
   ] as RecordRow[]).filter(([, v]) => v && v !== "—") };
-  const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", main: due, under: of, rows: [
+  const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", wide: true, main: due, under: of, rows: [
     ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, money2(adv.amount)] as const, [w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []),
     [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText]], bar };
+  const sellerCompany = useAccountCompany(bill.side, bill.salesAccount.no, s.lang), buyerCompany = useAccountCompany(bill.side, bill.purchaseAccount.no, s.lang);
   // the seller first and then the buyer, on a sale and on a purchase alike
-  const accountCards = [card(sales ? w("sales_account", "Sales account") : w("supplier_account", "Supplier account"), "cr", bill.salesAccount, [w("sold_by", "Sold by"), sales ? w("our_company", "Our company") : w("supplier", "Supplier")], "CR"),
-    card(sales ? w("customer_account", "Customer account") : w("purchase_account", "Purchase account"), "dr", bill.purchaseAccount, [w("bought_by", "Bought by"), sales ? w("customer", "Customer") : w("our_company", "Our company")], "DR")];
+  const accountCards = [card(sales ? w("sales_account", "Sales account") : w("supplier_account", "Supplier account"), "cr", bill.salesAccount, sellerCompany, "CR"),
+    card(sales ? w("customer_account", "Customer account") : w("purchase_account", "Purchase account"), "dr", bill.purchaseAccount, buyerCompany, "DR")];
   const view: RecordView = {
     title: kindText(s.t, bill.side, bill.kind), no: bill.billNo, sub: [day(bill.date), bill.country, bill.branch, (sales ? bill.purchaseAccount : bill.salesAccount).name].filter((x) => x && x !== "—").join(" · "), status: statusText, ok: status.state === "paid",
     sections: [
       { key: "cards", title: w("cards", "Bill and accounts"), cards: [billCard, ...accountCards, payCard] },
       { key: "goods", title: remainingView ? (loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")) : s.t("goods", "Goods"), table: {
-        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gross", "Gross weight")}, ${s.t("net", "Net weight")} (kg)`, 1], [divideHead, 1], [priceHead, 1], [`${s.t("amount", "Amount")} (${bill.billCurrency})`, 1], ...(twoCurrencies ? [[`${s.t("final", "Final")} (${bill.finalCurrency})`, 1] as const] : [])],
-        rows: bill.goods.map((g, i) => [String(i + 1), [g.name || "—", [g.brand, g.size].filter(Boolean).join(", "), g.hsCode ? `HS ${g.hsCode}` : ""], g.origin || "—", [plain(g.quantity), g.qtyName || ""], [plain(g.gross), plain(g.net)], [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || ""], [money2(g.amount)], ...(twoCurrencies ? [[money2(g.final)]] : [])]),
-        foot: bill.goods.length ? ["", w("total", "Total"), "", plain(bill.quantity), "", "", "", money2(bill.goods.reduce((t, g) => t + g.amount, 0)), ...(twoCurrencies ? [money2(bill.goods.reduce((t, g) => t + g.final, 0))] : [])] : null, empty: s.t("no_goods", "No goods are saved on this bill."),
+        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("final_amount", "Final amount"), 1] as const] : [])],
+        rows: bill.goods.map((g, i) => [String(i + 1), [g.name || "—", [g.brand, g.size].filter(Boolean).join(", "), g.hsCode ? `HS ${g.hsCode}` : ""], g.origin || "—", [plain(g.quantity), g.qtyName || ""],
+          { pairs: [[s.t("gw", "G.W"), `${plain(g.gross)} ${s.t("kgs", "KGs")}`], [s.t("nw", "N.W"), `${plain(g.net)} ${s.t("kgs", "KGs")}`]] as const }, [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || ""], [cur(g.amount, bill.billCurrency)], ...(twoCurrencies ? [[cur(g.final, bill.finalCurrency)]] : [])]),
+        empty: s.t("no_goods", "No goods are saved on this bill."),
       } },
     ],
   };
   return (
     <>
-      <RecordWindow lang={lang} view={view} onClose={onBack} onPrint={() => setPrinting({ tab: "statement", index: 0 })} formKey="record|bill-payment" testId="bill-payment-screen" closeTestId="bpe-back"
-        action={<button type="button" className="fk pr" data-testid="bpe-new" disabled={!canAdd} onClick={onNew}>+ {s.t("new_entry", "New payment entry")}</button>}
+      <RecordWindow compact lang={lang} view={view} onClose={onBack} formKey="record|bill-payment" testId="bill-payment-screen" closeTestId="bpe-back"
+        action={<button type="button" className="fk pr" data-testid="bpe-new" disabled={!canAdd} onClick={onNew}>+ {sales ? s.t("new_entry_s", "New receipt entry") : s.t("new_entry", "New payment entry")}</button>}
+        menu={<RowMenu testId="bpe-menu" className="fk" label={s.t("more", "PDF, print, WhatsApp")} items={[
+          { key: "pdf", label: s.t("download_pdf", "Download PDF"), icon: <FileText className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0, start: "pdf" }) },
+          { key: "print", label: s.t("print", "Print"), icon: <Printer className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0 }) },
+          { key: "whatsapp", label: s.t("send_whatsapp", "Send PDF on WhatsApp"), icon: <MessageCircle className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0, start: "whatsapp" }) },
+        ]} />}
         notice={notice ? <div className="sc nts">{notice}</div> : null}>
         {remainingView && (
           <section className="sc" data-testid="bpe-advance-section">
@@ -376,25 +382,18 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
           </section>
         )}
         <section className="sc">
-          <div className="hrow"><h2>{remainingView ? (sales ? s.t("rem_entries_s", "Remaining receipt entries") : s.t("rem_entries", "Remaining payment entries")) : sales ? w("payments_received", "Payments received") : w("payments_made", "Payments made")}</h2>
+          <div className="hrow"><h2>{remainingView ? (sales ? s.t("rem_entries_s", "Remaining receipt entries") : s.t("rem_entries", "Remaining payment entries")) : sales ? s.t("payments_received", "Payments received") : s.t("payments_made", "Payments made")}</h2>
             <ColumnsChooser say={s.t} hidden={hidden} onChange={changeHidden} options={visibleEntryColumns(bill, showBranch, []).map((key) => ({ key, label: entryColumnLabel(s.t, bill, key).label }))} /></div>
           {entryTable(mainRows, "bpe-entries", true)}
         </section>
-        {/* New and Edit open here, under the payments (PaymentWindow) */}
-        <div id={PAYMENT_SLOT} />
       </RecordWindow>
       {viewing && <PaymentEntryView lang={lang} bill={bill} row={viewing} onClose={() => setViewing(null)}
         onEdit={() => { const row = viewing; setViewing(null); onEdit(row); }}
         onPrint={() => { const index = rows.findIndex((r) => r.id === viewing.id); setViewing(null); setPrinting({ tab: "entry", index: Math.max(0, index) }); }} />}
-      {printing && <BillPaymentPrintViewer lang={s.lang} dir={s.dir} say={s.t} bill={bill} entries={views} showBranch={showBranch} cards={cards}
-        kindTitle={statementTitle(s.t, bill.side, bill.kind)} rateText={twoCurrencies ? rateText : ""} printedBy={scope.userName || bill.user}
+      {printing && <BillPaymentPrintViewer lang={s.lang} dir={s.dir} say={s.t} bill={bill} entries={views} showBranch={showBranch} cards={{ detail: billCard, accounts: accountCards, pay: payCard }}
+        kindTitle={kindText(s.t, bill.side, bill.kind)} start={printing.start} rateText={twoCurrencies ? rateText : ""} printedBy={scope.userName || bill.user}
         tab={printing.tab} entryIndex={printing.index} orderLabel={sales ? s.t("p_order_s", "Sales order") : s.t("p_order", "Purchase order")}
         onOrder={onPrintBill} onClose={() => setPrinting(null)} />}
     </>
   );
 }
-
-export const statementTitle = (say: Say, side: string, kind: string) =>
-  side === "sales"
-    ? kind === "advance" ? say("st_advance_s", "Advance receipt statement") : kind === "credit" ? say("st_credit_s", "Credit receipt statement") : say("st_remaining_s", "Remaining receipt statement")
-    : kind === "advance" ? say("st_advance", "Advance payment statement") : kind === "credit" ? say("st_credit", "Credit payment statement") : say("st_remaining", "Remaining payment statement");

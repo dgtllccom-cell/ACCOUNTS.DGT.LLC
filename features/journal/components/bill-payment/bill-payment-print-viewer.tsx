@@ -13,24 +13,25 @@ import {
   type BillPrintInput, type BillPrintSettings, type EntryView, type PrintSection, type Say,
 } from "@/lib/reports/bill-payment-prints";
 
-const SETTINGS_KEY = "bpe.print.v1";
+const settingsKey = (side: string) => `bpe.print.v2.${side}`;
 export type PrintTab = "statement" | "entry";
 
-function readSettings(): BillPrintSettings {
-  try { return cleanPrintSettings(JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "{}")); } catch { return cleanPrintSettings({}); }
+function readSettings(side: BillPaymentBill["side"]): BillPrintSettings {
+  try { return cleanPrintSettings(JSON.parse(window.localStorage.getItem(settingsKey(side)) || "{}"), side); } catch { return cleanPrintSettings({}, side); }
 }
 
-/** The bill payment prints: Full payment print (A4 landscape), the bill's own order print, and the Entry voucher (A4 portrait). */
-export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBranch, cards, kindTitle, rateText, printedBy, tab: firstTab, entryIndex, orderLabel, onOrder, onClose }: {
+/** The bill payment prints: Full payment print (A4), the bill's own order print, and the Entry voucher (A4 portrait). */
+export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBranch, cards, kindTitle, rateText, printedBy, tab: firstTab, entryIndex, start, orderLabel, onOrder, onClose }: {
   lang: string; dir: "rtl" | "ltr"; say: Say; bill: BillPaymentBill; entries: EntryView[]; showBranch: boolean;
   cards: BillPrintInput["cards"]; kindTitle: string; rateText: string; printedBy: string;
-  tab: PrintTab; entryIndex: number; orderLabel: string; onOrder: () => void; onClose: () => void;
+  tab: PrintTab; entryIndex: number; /** no viewer: the finished paper goes straight to the PDF download or to WhatsApp */ start?: "pdf" | "whatsapp"; orderLabel: string; onOrder: () => void; onClose: () => void;
 }) {
   const [tab, setTab] = useState<PrintTab>(firstTab);
-  const [settings, setSettings] = useState<BillPrintSettings>(() => (typeof window === "undefined" ? cleanPrintSettings({}) : readSettings()));
+  const [settings, setSettings] = useState<BillPrintSettings>(() => (typeof window === "undefined" ? cleanPrintSettings({}, bill.side) : readSettings(bill.side)));
   const [panel, setPanel] = useState(false);
   const [brand, setBrand] = useState<Branding | null>(null);
-  useEffect(() => { let live = true; fetchBranding(bill.countryId ?? null).then((b) => { if (live) setBrand(b); }).catch(() => {}); return () => { live = false; }; }, [bill.countryId]);
+  const [branded, setBranded] = useState(false);
+  useEffect(() => { let live = true; fetchBranding(bill.countryId ?? null).then((b) => { if (live) setBrand(b); }).catch(() => {}).finally(() => { if (live) setBranded(true); }); return () => { live = false; }; }, [bill.countryId]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", key);
@@ -38,7 +39,7 @@ export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBran
   }, [onClose]);
   const change = (next: Partial<BillPrintSettings>) => setSettings((cur) => {
     const value = { ...cur, ...next };
-    try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(value)); } catch { /* private mode: the choice lasts for this window */ }
+    try { window.localStorage.setItem(settingsKey(bill.side), JSON.stringify(value)); } catch { /* private mode: the choice lasts for this window */ }
     return value;
   });
 
@@ -51,6 +52,15 @@ export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBran
     };
     return tab === "entry" ? buildBillPaymentVoucher(input, Math.min(entryIndex, Math.max(0, entries.length - 1))) : buildBillPaymentStatement(input);
   }, [tab, brand, lang, dir, say, bill, entries, showBranch, cards, kindTitle, rateText, printedBy, settings, entryIndex]);
+
+  const title = `${tab === "entry" ? say("p_entry", "Entry voucher") : kindTitle} · ${bill.billNo}`;
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!start || !branded || sent.current) return;
+    sent.current = true;
+    printStore.openPrint(html, title, { lang, start });
+    onClose();
+  }, [start, branded, html, title, lang, onClose]);
 
   // the A4 sheet is drawn at its real size and scaled to the window width
   const portrait = tab === "entry" || settings.paper === "portrait";
@@ -70,12 +80,12 @@ export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBran
   const button = "inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-400 bg-white px-4 text-sm font-extrabold text-slate-900 hover:bg-slate-50";
   const columns = visibleEntryColumns(bill, showBranch, []);
   const sectionLabel: Record<PrintSection, string> = {
-    header: say("sec_header", "Company header (logo, name, address, TRN)"), branch: say("card_branch", "Branch and user"), bill: say("bill_amount", "Bill amount"),
+    header: say("sec_header", "Company header (logo, name, address, TRN)"), branch: say("bill_details", "Bill details"), bill: say("sec_accounts", "Accounts"),
     pay: say("pay_balance", "Payment and balance"), goods: say("sec_goods", "Goods table"), entries: say("entries", "Payment entries"),
     signatures: say("sec_signatures", "Signatures"), footer: say("sec_footer", "Footer (page no.)"),
   };
   const toggle = <T extends string>(list: T[], key: T, on: boolean) => (on ? list.filter((k) => k !== key) : [...list, key]);
-  if (typeof document === "undefined") return null;
+  if (start || typeof document === "undefined") return null;
   return createPortal(
     <div dir={dir} className={cn("fixed inset-0 z-[9500] overflow-auto bg-slate-700 px-3 py-4 sm:py-6", panel && "sm:pe-[316px]")} data-testid="bpe-print-viewer">
       <div className="mx-auto mb-3 flex max-w-[297mm] flex-wrap items-center gap-2">
@@ -86,7 +96,7 @@ export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBran
         </div>
         <button type="button" data-testid="bpe-print-settings" onClick={() => setPanel(!panel)} className={button}><Settings2 className="h-4 w-4" />{say("p_settings", "Settings")}</button>
         <button type="button" onClick={onClose} className={button}><X className="h-4 w-4" />{say("close", "Close")}</button>
-        <button type="button" data-testid="bpe-print-go" onClick={() => printStore.openPrint(html, `${tab === "entry" ? say("p_entry", "Entry voucher") : kindTitle} · ${bill.billNo}`, { lang })}
+        <button type="button" data-testid="bpe-print-go" onClick={() => printStore.openPrint(html, title, { lang })}
           className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-extrabold text-white hover:bg-blue-800"><Printer className="h-4 w-4" />{say("print", "Print")}</button>
       </div>
       <div ref={box} className="mx-auto w-full" style={{ maxWidth: natural }}>
@@ -102,7 +112,7 @@ export function BillPaymentPrintViewer({ lang, dir, say, bill, entries, showBran
           <h4 className="mb-1.5 mt-3 text-xs font-bold uppercase tracking-wide text-blue-300">{say("paper", "Paper")}</h4>
           {(["landscape", "portrait"] as const).map((p) => (
             <label key={p} className="flex cursor-pointer items-center gap-2 py-1"><input type="radio" name="bpe-paper" className="h-4 w-4" checked={settings.paper === p} onChange={() => change({ paper: p })} />
-              {p === "landscape" ? say("a4_landscape", "A4 landscape (full payment)") : say("a4_portrait", "A4 portrait")}</label>
+              {p === "landscape" ? say("a4_landscape", "A4 landscape") : say("a4_portrait", "A4 portrait")}</label>
           ))}
           <h4 className="mb-1.5 mt-3 text-xs font-bold uppercase tracking-wide text-blue-300">{say("show_sections", "Show sections")}</h4>
           {PRINT_SECTIONS.map((k) => (

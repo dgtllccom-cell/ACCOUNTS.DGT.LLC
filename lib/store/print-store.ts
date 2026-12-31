@@ -15,6 +15,8 @@ type PrintState = {
   drawsDesign?: boolean;
   /** the text that goes with this paper on WhatsApp or by e-mail (lib/reports/customer-message.ts) */
   message?: (lang: string) => string;
+  /** do this as soon as the paper is drawn (the ⋮ menu of a bill): save the PDF, or save it and open WhatsApp */
+  start?: "pdf" | "whatsapp";
   lang?: string;
   documentKind?: "invoice";
   templateKey?: string;
@@ -51,7 +53,7 @@ class PrintStore {
   openPrint = (
     htmlContent: string,
     title: string = "Print Document",
-    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign" | "message">,
+    extra?: Pick<PrintState, "rebuild" | "lang" | "documentKind" | "templateKey" | "defaultTemplate" | "formKey" | "drawsDesign" | "message" | "start">,
   ) => {
     this.setState({
       isOpen: true,
@@ -65,6 +67,7 @@ class PrintStore {
       formKey: extra?.formKey,
       drawsDesign: extra?.drawsDesign,
       message: extra?.message,
+      start: extra?.start,
     });
   };
 
@@ -74,7 +77,7 @@ class PrintStore {
   };
 
   closePrint = () => {
-    this.setState({ isOpen: false, htmlContent: "", title: "Print Document", rebuild: null, message: undefined });
+    this.setState({ isOpen: false, htmlContent: "", title: "Print Document", rebuild: null, message: undefined, start: undefined });
   };
 }
 
