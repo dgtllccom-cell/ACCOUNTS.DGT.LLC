@@ -87,6 +87,19 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [acctSearch, setAcctSearch] = useState<Partial<Record<AccountRole, string>>>({});
+  // Owner 31-Dec-2026: goods are chosen from the Goods master by hand (search, then pick) — the scan does not pick them.
+  const [goodsMaster, setGoodsMaster] = useState<Array<{ id: string; name: string; hs: string }> | null>(null);
+  const [goodsSearch, setGoodsSearch] = useState<Record<number, string>>({});
+  const loadGoodsMaster = useCallback(async () => {
+    if (goodsMaster) return;
+    try {
+      const r = await fetch(`/api/erp/goods?limit=500&lang=${encodeURIComponent(s.lang)}`, { credentials: "same-origin" });
+      const j = await r.json().catch(() => null);
+      const rows = (j?.data?.goods ?? j?.goods ?? []) as Array<Record<string, unknown>>;
+      setGoodsMaster(rows.filter((g) => g.is_active !== false).map((g) => ({ id: String(g.id), name: String(g.goods_name ?? ""), hs: String(g.chs_code ?? "") })));
+    } catch { setGoodsMaster([]); }
+  }, [goodsMaster, s.lang]);
   const [showAllAccounts, setShowAllAccounts] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [page, setPage] = useState<number>(1);
@@ -326,8 +339,11 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
     const value = state.accounts[key];
     const all = ctx?.accountOptions ?? [];
     const pid = state.party.id;
-    const linked = all.filter((a) => pid && a.linkedPartyIds.includes(pid));
-    const rest = all.filter((a) => !linked.includes(a) && (showAllAccounts || accountFitsRole(role, a, pid)));
+    // Owner 31-Dec-2026: Purchase Booking picks the two accounts directly — every account in scope, searchable.
+    const q = (acctSearch[role] ?? "").trim().toLowerCase();
+    const hit = (a: AccountOption) => !q || `${a.code} ${a.name} ${a.currency ?? ""}`.toLowerCase().includes(q) || a.id === value;
+    const linked = mod.accountsOnly ? [] : all.filter((a) => pid && a.linkedPartyIds.includes(pid) && hit(a));
+    const rest = all.filter((a) => !linked.includes(a) && hit(a) && (mod.accountsOnly || showAllAccounts || accountFitsRole(role, a, pid)));
     const known = all.some((a) => a.id === value);
     const picked = all.find((a) => a.id === value);
     const linkedOk = Boolean(picked && pid && picked.linkedPartyIds.includes(pid));
@@ -336,8 +352,17 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
     return (
       <div key={role}>
         <label className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-400">
-          {T(ROLE_LABEL[role][0], ROLE_LABEL[role][1])}{required ? " *" : ""}
+          {mod.accountsOnly && role === "supplier" ? T("role_sales_cr", "Sales account (CR) — seller / supplier") : mod.accountsOnly && role === "purchase" ? T("role_purchase_dr", "Purchase account (DR)") : T(ROLE_LABEL[role][0], ROLE_LABEL[role][1])}{required ? " *" : ""}
         </label>
+        <input
+          type="search"
+          value={acctSearch[role] ?? ""}
+          onChange={(e) => setAcctSearch((p) => ({ ...p, [role]: e.target.value }))}
+          placeholder={T("acct_search", "Search account by code or name…")}
+          className={`${inputCls()} mb-1`}
+          data-testid={`acct-search-${role}`}
+          disabled={readOnly}
+        />
         <select
           value={value}
           disabled={readOnly}
@@ -352,10 +377,11 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
               {linked.map((a) => <option key={a.id} value={a.id}>{fmt(a)}</option>)}
             </optgroup>
           )}
-          <optgroup label={T("other_accounts", "Other accounts in your scope")}>
+          <optgroup label={mod.accountsOnly ? T("all_accounts", "All accounts in your scope") : T("other_accounts", "Other accounts in your scope")}>
             {rest.map((a) => <option key={a.id} value={a.id}>{fmt(a)}</option>)}
           </optgroup>
         </select>
+        {q && linked.length + rest.length === 0 && <p className="mt-1 text-[11px] font-semibold text-amber-700">{T("acct_no_match", "No account matches this search.")}</p>}
         {required && !value && <p className="mt-1 text-[11px] font-semibold text-amber-700">{T("account_required", "Required before the entry can be opened.")}</p>}
         {picked && (
           <p className={`mt-1 text-[11px] font-semibold ${linkedOk || !pid ? "text-slate-500" : "text-amber-700"}`} data-testid={`acct-info-${role}`} dir="auto">
@@ -551,7 +577,7 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
           <fieldset disabled={readOnly} className="space-y-3 p-3">
             {tab === "basic" && (
               <div className="space-y-3" data-testid="panel-basic">
-                {mod.party && (
+                {mod.party && !mod.accountsOnly && (
                   <div className="rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
                     {lbl(`${partyWord} *`, <span className="font-normal text-slate-400">{docRole}</span>)}
                     <p className="mb-1.5 text-xs font-black text-slate-800 dark:text-slate-100" dir="auto" data-testid="doc-party-name">{ctx?.documentPartyName || <span className="text-amber-700">{notFound}</span>}</p>
@@ -570,10 +596,11 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
                 {mod.roles.length > 0 && (
                   <div className="space-y-2.5 rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
                     {mod.roles.filter((r) => r !== "bank").map((r) => accountSelect(r))}
-                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
+                    {mod.accountsOnly && ctx?.documentPartyName && <p className="text-[11px] text-slate-500" data-testid="doc-party-hint">{docRole}: <b dir="auto">{ctx.documentPartyName}</b>{ctx?.documentOwnName ? <> · {T("our_side", "Other party on the document (our side)")}: <b dir="auto">{ctx.documentOwnName}</b></> : null}</p>}
+                    {!mod.accountsOnly && <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                       <input type="checkbox" checked={showAllAccounts} onChange={(e) => setShowAllAccounts(e.target.checked)} />
                       {T("show_all_accounts", "Show every account in my scope (not only the usual kind)")}
-                    </label>
+                    </label>}
                   </div>
                 )}
 
@@ -624,6 +651,26 @@ export function IntakeReviewWorkspace({ s, jobId, moduleId, scope, onBack, onCha
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
                       <span className="text-[11px] font-black text-slate-500">#{i + 1}{it.sourcePage ? ` · ${T("page", "page")} ${it.sourcePage}` : ""}</span>
                       <button type="button" onClick={() => set((p) => ({ ...p, items: p.items.filter((_, x) => x !== i) }))} className="text-rose-500 hover:text-rose-700" aria-label={T("remove", "Remove")}><Trash2 className="h-3.5 w-3.5" /></button>
+                    </div>
+                    <div className="mb-2 rounded-lg border border-blue-200 bg-blue-50/60 p-2 dark:border-blue-900 dark:bg-blue-950/30" data-testid={`item-${i}-master`}>
+                      <p className="mb-1 text-[11px] font-bold text-blue-800 dark:text-blue-200">{T("goods_master_pick", "Choose the goods from the Goods master")}</p>
+                      <input type="search" value={goodsSearch[i] ?? ""} onFocus={() => void loadGoodsMaster()}
+                        onChange={(e) => { void loadGoodsMaster(); setGoodsSearch((p) => ({ ...p, [i]: e.target.value })); }}
+                        placeholder={T("goods_master_search", "Search goods master (name or HS code)…")} className={`${inputCls()} mb-1`} data-testid={`item-${i}-master-search`} />
+                      {(goodsSearch[i] ?? "").trim() !== "" && (() => {
+                        const q = (goodsSearch[i] ?? "").trim().toLowerCase();
+                        const hits = (goodsMaster ?? []).filter((g) => `${g.name} ${g.hs}`.toLowerCase().includes(q)).slice(0, 12);
+                        return goodsMaster === null ? <p className="text-[11px] text-slate-500">{T("loading", "Loading…")}</p>
+                          : hits.length === 0 ? <p className="text-[11px] font-semibold text-amber-700">{T("goods_master_none", "Not in the Goods master — add it there first, or type the description below.")}</p>
+                          : <ul className="max-h-48 overflow-auto rounded-md border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+                              {hits.map((g) => (
+                                <li key={g.id}><button type="button" data-testid={`item-${i}-master-pick`} onClick={() => { setItem(i, { description: g.name, hsCode: g.hs || it.hsCode }); setGoodsSearch((p) => ({ ...p, [i]: "" })); }}
+                                  className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-start text-xs hover:bg-blue-50 dark:hover:bg-slate-800">
+                                  <span className="font-semibold" dir="auto">{g.name}</span>{g.hs && <span dir="ltr" className="font-mono text-slate-500">{g.hs}</span>}
+                                </button></li>
+                              ))}
+                            </ul>;
+                      })()}
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                       <div className="col-span-2 sm:col-span-3"><input value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} placeholder={T("f_goods", "Goods description")} className={inputCls(!it.description)} /></div>

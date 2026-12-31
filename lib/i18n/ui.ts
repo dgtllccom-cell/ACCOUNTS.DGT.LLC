@@ -14927,6 +14927,15 @@ export type UiKey =
   | "dintake.x_fx_confirm_short"
   | "dintake.x_unsaved"
   | "dintake.x_role_supplier"
+  | "dintake.x_role_sales_cr"
+  | "dintake.x_role_purchase_dr"
+  | "dintake.x_acct_search"
+  | "dintake.x_all_accounts"
+  | "dintake.x_acct_no_match"
+  | "dintake.x_goods_master_pick"
+  | "dintake.x_goods_master_search"
+  | "dintake.x_goods_master_none"
+  | "dintake.x_loading"
   | "dintake.x_role_purchase"
   | "dintake.x_role_customer"
   | "dintake.x_role_sales"
@@ -50235,6 +50244,15 @@ const en: Dict = {
   "dintake.x_fx_confirm_short": "Confirm the exchange rate",
   "dintake.x_unsaved": "You have unsaved changes — use Save draft to keep them.",
   "dintake.x_role_supplier": "Supplier account",
+  "dintake.x_role_sales_cr": "Sales account (CR) — seller / supplier",
+  "dintake.x_role_purchase_dr": "Purchase account (DR)",
+  "dintake.x_acct_search": "Search account by code or name…",
+  "dintake.x_all_accounts": "All accounts in your scope",
+  "dintake.x_acct_no_match": "No account matches this search.",
+  "dintake.x_goods_master_pick": "Choose the goods from the Goods master",
+  "dintake.x_goods_master_search": "Search goods master (name or HS code)…",
+  "dintake.x_goods_master_none": "Not in the Goods master — add it there first, or type the description below.",
+  "dintake.x_loading": "Loading…",
   "dintake.x_role_purchase": "Purchase account (optional)",
   "dintake.x_role_customer": "Customer account",
   "dintake.x_role_sales": "Sales account (optional)",
@@ -87065,6 +87083,15 @@ const ur: Dict = {
   "dintake.x_fx_confirm_short": "ایکسچینج ریٹ کی تصدیق کریں",
   "dintake.x_unsaved": "غیر محفوظ تبدیلیاں ہیں — محفوظ رکھنے کے لیے مسودہ محفوظ کریں۔",
   "dintake.x_role_supplier": "سپلائر اکاؤنٹ",
+  "dintake.x_role_sales_cr": "سیلز اکاؤنٹ (CR) — فروخت کنندہ / سپلائر",
+  "dintake.x_role_purchase_dr": "خریداری اکاؤنٹ (DR)",
+  "dintake.x_acct_search": "کوڈ یا نام سے اکاؤنٹ تلاش کریں…",
+  "dintake.x_all_accounts": "آپ کے دائرے کے سارے اکاؤنٹس",
+  "dintake.x_acct_no_match": "اس تلاش سے کوئی اکاؤنٹ نہیں ملا۔",
+  "dintake.x_goods_master_pick": "سامان کو گڈز ماسٹر سے منتخب کریں",
+  "dintake.x_goods_master_search": "گڈز ماسٹر میں تلاش کریں (نام یا HS کوڈ)…",
+  "dintake.x_goods_master_none": "گڈز ماسٹر میں نہیں ہے — پہلے وہاں شامل کریں، یا نیچے تفصیل لکھیں۔",
+  "dintake.x_loading": "لوڈ ہو رہا ہے…",
   "dintake.x_role_purchase": "خریداری اکاؤنٹ (اختیاری)",
   "dintake.x_role_customer": "کسٹمر اکاؤنٹ",
   "dintake.x_role_sales": "فروخت اکاؤنٹ (اختیاری)",
@@ -124053,6 +124080,15 @@ const ar: Dict = {
   "dintake.x_fx_confirm_short": "أكّد سعر الصرف",
   "dintake.x_unsaved": "لديك تغييرات غير محفوظة — استخدم حفظ المسودة للاحتفاظ بها.",
   "dintake.x_role_supplier": "حساب المورّد",
+  "dintake.x_role_sales_cr": "حساب المبيعات (CR) — البائع / المورد",
+  "dintake.x_role_purchase_dr": "حساب المشتريات (DR)",
+  "dintake.x_acct_search": "ابحث عن الحساب بالرمز أو الاسم…",
+  "dintake.x_all_accounts": "جميع الحسابات ضمن نطاقك",
+  "dintake.x_acct_no_match": "لا يوجد حساب يطابق هذا البحث.",
+  "dintake.x_goods_master_pick": "اختر البضاعة من سجل البضائع",
+  "dintake.x_goods_master_search": "ابحث في سجل البضائع (الاسم أو رمز HS)…",
+  "dintake.x_goods_master_none": "غير موجود في سجل البضائع — أضفه هناك أولاً أو اكتب الوصف أدناه.",
+  "dintake.x_loading": "جارٍ التحميل…",
   "dintake.x_role_purchase": "حساب المشتريات (اختياري)",
   "dintake.x_role_customer": "حساب العميل",
   "dintake.x_role_sales": "حساب المبيعات (اختياري)",
@@ -161040,6 +161076,15 @@ const fa: Dict = {
   "dintake.x_fx_confirm_short": "نرخ ارز را تأیید کنید",
   "dintake.x_unsaved": "تغییرات ذخیره‌نشده دارید — برای حفظ از ذخیره پیش‌نویس استفاده کنید.",
   "dintake.x_role_supplier": "حساب تأمین‌کننده",
+  "dintake.x_role_sales_cr": "حساب فروش (CR) — فروشنده / تأمین‌کننده",
+  "dintake.x_role_purchase_dr": "حساب خرید (DR)",
+  "dintake.x_acct_search": "جستجوی حساب با کد یا نام…",
+  "dintake.x_all_accounts": "همه حساب‌های در محدوده شما",
+  "dintake.x_acct_no_match": "هیچ حسابی با این جستجو پیدا نشد.",
+  "dintake.x_goods_master_pick": "کالا را از فهرست اصلی کالا انتخاب کنید",
+  "dintake.x_goods_master_search": "جستجو در فهرست کالا (نام یا کد HS)…",
+  "dintake.x_goods_master_none": "در فهرست کالا نیست — ابتدا آن‌جا اضافه کنید یا شرح را پایین بنویسید.",
+  "dintake.x_loading": "در حال بارگذاری…",
   "dintake.x_role_purchase": "حساب خرید (اختیاری)",
   "dintake.x_role_customer": "حساب مشتری",
   "dintake.x_role_sales": "حساب فروش (اختیاری)",
@@ -198032,6 +198077,15 @@ const ps: Dict = {
   "dintake.x_fx_confirm_short": "د تبادلې نرخ تایید کړئ",
   "dintake.x_unsaved": "ناخوندي بدلونونه لرئ — د ساتلو لپاره مسوده خوندي کړئ.",
   "dintake.x_role_supplier": "د عرضه کوونکي حساب",
+  "dintake.x_role_sales_cr": "د پلور حساب (CR) — پلورونکی / عرضه کوونکی",
+  "dintake.x_role_purchase_dr": "د پېرود حساب (DR)",
+  "dintake.x_acct_search": "حساب د کوډ یا نوم له مخې ولټوئ…",
+  "dintake.x_all_accounts": "ستاسو په ساحه کې ټول حسابونه",
+  "dintake.x_acct_no_match": "له دې لټون سره هېڅ حساب سمون نه خوري.",
+  "dintake.x_goods_master_pick": "توکي د توکو له ماسټر څخه وټاکئ",
+  "dintake.x_goods_master_search": "د توکو ماسټر کې ولټوئ (نوم یا HS کوډ)…",
+  "dintake.x_goods_master_none": "د توکو په ماسټر کې نشته — لومړی هلته یې ورزیات کړئ، یا لاندې تشریح ولیکئ.",
+  "dintake.x_loading": "بارېږي…",
   "dintake.x_role_purchase": "د پیرود حساب (اختیاري)",
   "dintake.x_role_customer": "د پیرودونکي حساب",
   "dintake.x_role_sales": "د پلور حساب (اختیاري)",

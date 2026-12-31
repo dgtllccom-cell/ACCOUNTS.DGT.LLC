@@ -86,11 +86,12 @@ describe("exchange rate review", () => {
     s.exchange = { ...s.exchange, confirmed: true };
     expect(handoffBlockers(getIntakeModule("purchase_booking"), s)).toEqual([]);
   });
-  it("blocks hand-off without a supplier account or a party", () => {
+  it("blocks hand-off without a supplier account or a party (local purchase); Purchase Booking needs only its two accounts", () => {
     const s = dalian();
     s.accounts.supplierAccountId = "";
     s.party = { id: null, kind: null, name: "", documentName: "x" };
-    expect(handoffBlockers(getIntakeModule("purchase_booking"), s)).toEqual(expect.arrayContaining(["account:supplier", "party"]));
+    expect(handoffBlockers(getIntakeModule("local_purchase"), s)).toEqual(expect.arrayContaining(["account:supplier", "party"]));
+    expect(handoffBlockers(getIntakeModule("purchase_booking"), s)).toEqual(["account:supplier"]);
   });
   it("an account-only supplier (no person master) does not block the hand-off", () => {
     const s = dalian();
