@@ -490,3 +490,12 @@ html:lang(ur) .rv :is(.hd h2,.kp b,.big,.way em,.c4 b,.mn1 b,.lr .hi b,.flow b,.
 .rv [data-lp-bill-table] :is(td bdi[dir=ltr],.lnk){white-space:nowrap}
 .rv [data-lp-bill-table] .mini{width:64px}
 .rv [data-testid=lp-reg-list-bar] button{font-size:12px;font-weight:700}
+/* Settings lists inside the loading window look like its other boxes; the phone's own date box must not grow over its neighbour */
+.rv .ms{margin-top:0}
+.rv .ms>div>div{gap:0;margin:0}
+.rv .ms label{margin:0;font-size:14px;font-weight:600;color:#33506f}
+.rv .ms button[data-empty]{min-height:40px;height:auto;margin-top:3px;border:1px solid #b9c7d6;border-radius:9px;padding-inline:12px 6px;font:inherit;background:#fff;color:#0b1f3a;box-shadow:none}
+.rv .in[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}
+.rv .in[type=date]::-webkit-date-and-time-value{text-align:start}
+/* these windows fill the screen: the page's general rule for small dialogs cut 1rem off the end side and the bottom on phones */
+.rv.fw[role=dialog]{max-width:none!important;max-height:none!important;overflow:hidden}

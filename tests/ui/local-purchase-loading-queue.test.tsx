@@ -87,6 +87,19 @@ describe("Local Purchase Loading queue", { timeout: 20000 }, () => {
     expect(postBodies).toHaveLength(0);
   });
 
+  it("takes a new truck's name, type and company from the Settings lists, not from free typing", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    Element.prototype.scrollIntoView ??= () => {};
+    await start();
+    fireEvent.click(screen.getByTestId("loading-kind-truck"));
+    fireEvent.click(await screen.findByRole("button", { name: /New truck/ }));
+    for (const k of ["truck_name", "truck_type", "transport_company"]) expect(screen.getByTestId(`loading-new-${k}`).querySelector("button[data-empty=true]")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("loading-new-truck_name").querySelector("button")!);
+    fireEvent.click(await screen.findByText("Trailer 40FT"));
+    expect(screen.getByTestId("loading-new-truck_name").textContent).toContain("Trailer 40FT");
+    expect(screen.getByTestId("local-loading")).toBeTruthy();
+  });
+
   it("shows the registered truck and the warehouse in the live report and saves one complete entry", async () => {
     const box = await start();
     await byTruck();

@@ -10,6 +10,9 @@ import "@/components/design/record-view.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
+import { OptionMasterSelect } from "@/components/ui/option-master-select";
+import { useTruckTypes } from "@/features/clearing-agent/components/truck-type-select";
+import type { OptionKind } from "@/lib/master-data/option-masters-client";
 import { translateValue } from "@/lib/i18n/table-values";
 import { recordDay, recordQty as fig } from "@/components/design/record-view";
 import { fetchWarehouses, type WarehouseRecord } from "@/features/warehouses/warehouse-api";
@@ -29,6 +32,8 @@ const permanent = (t: Truck) => t.registration_kind !== "temporary";
 const driverOf = (t: Truck) => t.driver_display_name || t.driver_name || "", mobileOf = (t: Truck) => t.driver_display_mobile || t.driver_mobile || "", companyOf = (t: Truck) => t.company_display_name || t.transport_company || "";
 const EMPTY = { truck_number: "", truck_name: "", truck_type: "", transport_company: "", driver_name: "", driver_mobile: "", owner_mobile: "" };
 type W = (key: string, english: string) => string;
+/** picked from Settings → Option Masters, "+ New" saves there (owner 31-Dec-2026) */
+const MASTER: Partial<Record<keyof typeof EMPTY, OptionKind>> = { truck_name: "truck_name", truck_type: "truck_type", transport_company: "transport_company" };
 
 function Warehouse({ w, label, list, value, not, onPick }: { w: W; label: string; list: WarehouseRecord[]; value: string; not?: string; onPick: (id: string) => void }) {
   const chosen = list.find((x) => x.id === value), cities = [...new Set(list.map((x) => x.city_name || x.country_name || ""))];
@@ -36,8 +41,8 @@ function Warehouse({ w, label, list, value, not, onPick }: { w: W; label: string
     {chosen && <div className="pk"><span><b><bdi>{chosen.warehouse_name}</bdi></b><small><bdi>{chosen.full_address || chosen.address || ""}</bdi></small></span>{chosen.city_name && <span className="tg b">{chosen.city_name}</span>}</div>}</>;
 }
 
-function TruckPicker({ w, truck, onPick }: { w: W; truck: Truck | null; onPick: (t: Truck | null) => void }) {
-  const [tab, setTab] = useState<"all" | "perm" | "temp">("all"), [q, setQ] = useState(""), [list, setList] = useState<Truck[]>([]), [add, setAdd] = useState<(typeof EMPTY & { perm: boolean }) | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+function TruckPicker({ w, lang, truck, onPick }: { w: W; lang: string; truck: Truck | null; onPick: (t: Truck | null) => void }) {
+  const [tab, setTab] = useState<"all" | "perm" | "temp">("all"), [q, setQ] = useState(""), [list, setList] = useState<Truck[]>([]), [add, setAdd] = useState<(typeof EMPTY & { perm: boolean }) | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false), { types } = useTruckTypes();
   useEffect(() => {
     if (truck || add) return;
     let live = true;
@@ -45,7 +50,7 @@ function TruckPicker({ w, truck, onPick }: { w: W; truck: Truck | null; onPick: 
     return () => { live = false; clearTimeout(wait); };
   }, [q, truck, add]);
   if (add) {
-    const up = (k: keyof typeof EMPTY, v: string) => setAdd({ ...add, [k]: v });
+    const up = (k: keyof typeof EMPTY, v: string) => setAdd((now) => (now ? { ...now, [k]: v } : now)), registered = types.map((x) => ({ value: x.name_en, label: String(x[`name_${lang}`] || x.name_en) }));
     const FIELDS: Array<[keyof typeof EMPTY, string, boolean]> = [["truck_number", w("truck_no", "Truck no."), true], ["truck_name", w("truck_name", "Truck name"), true], ["truck_type", w("truck_type", "Truck type"), false], ["transport_company", w("transport_company", "Transport company"), false], ["driver_name", w("driver_name", "Driver name"), true], ["driver_mobile", w("driver_mobile", "Driver mobile"), true], ["owner_mobile", w("owner_phone", "Owner's phone"), false]];
     const save = async () => {
       const need = FIELDS.filter(([k, , must]) => must && !add[k].trim()).map(([, l]) => l);
@@ -62,12 +67,12 @@ function TruckPicker({ w, truck, onPick }: { w: W; truck: Truck | null; onPick: 
       } catch { setError(w("not_saved", "It was not saved. Try again.")); } finally { setBusy(false); }
     };
     return <div className="nw" data-testid="loading-new-truck"><h3>{w("new_truck", "New truck")}</h3><div className="sgm" style={{ marginBottom: 10 }}>{([[true, w("permanent", "Permanent")], [false, w("temporary", "Temporary")]] as const).map(([p, l]) => <button type="button" key={l} className={add.perm === p ? "on" : ""} aria-pressed={add.perm === p} onClick={() => setAdd({ ...add, perm: p })}>{l}</button>)}</div>
-      <div className="g2">{FIELDS.map(([k, l, must]) => <label key={k}>{l}{must ? " *" : ""}<input className="in" dir="auto" value={add[k]} onChange={(e) => up(k, e.target.value)} /></label>)}</div>{error && <p className="er" role="alert">{error}</p>}
+      <div className="g2">{FIELDS.map(([k, l, must]) => MASTER[k] ? <div key={k} className="ms"><OptionMasterSelect kind={MASTER[k]!} lang={lang} label={`${l}${must ? " *" : ""}`} value={add[k]} extra={k === "truck_type" ? registered : []} testId={`loading-new-${k}`} onChange={(v) => up(k, v)} /></div> : <label key={k}>{l}{must ? " *" : ""}<input className="in" dir="auto" value={add[k]} onChange={(e) => up(k, e.target.value)} /></label>)}</div>{error && <p className="er" role="alert">{error}</p>}
       <p style={{ margin: "9px 0", color: "#46607f", fontSize: 14.5 }}>{w("truck_saved_in", "It is saved in Truck Registration of the main menu.")}</p><div className="rw"><button type="button" className="add" disabled={busy} onClick={() => void save()}>{w("save_truck", "Save truck and use it")}</button><button type="button" className="plain" onClick={() => setAdd(null)}>{w("cancel", "Cancel")}</button></div></div>;
   }
   if (truck) return <div className="pk" data-testid="loading-truck"><span><b><bdi dir="ltr">{truck.truck_number}</bdi></b><small><bdi>{[truck.truck_name, driverOf(truck)].filter(Boolean).join(", ")}</bdi></small></span><button type="button" className="plain" onClick={() => onPick(null)}>{w("change", "Change")}</button></div>;
   const shown = list.filter((t) => tab === "all" || permanent(t) === (tab === "perm"));
-  return <><div className="rw"><div className="sgm" style={{ flex: "1 1 250px" }}>{([["all", w("all", "All")], ["perm", w("permanent", "Permanent")], ["temp", w("temporary", "Temporary")]] as const).map(([k, l]) => <button type="button" key={k} className={tab === k ? "on" : ""} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div><button type="button" className="add" onClick={() => { setError(""); setAdd({ ...EMPTY, perm: tab !== "temp" }); }}>+ {w("new_truck", "New truck")}</button></div>
+  return <><div className="rw"><div className="sgm" style={{ flex: "1 1 250px" }}>{([["all", w("all", "All")], ["perm", w("permanent", "Permanent")], ["temp", w("temporary", "Temporary")]] as const).map(([k, l]) => <button type="button" key={k} className={tab === k ? "on" : ""} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div><button type="button" className="add" onClick={() => { setError(""); setAdd({ ...EMPTY, truck_number: shown.length ? "" : q.trim(), perm: tab !== "temp" }); }}>+ {w("new_truck", "New truck")}</button></div>
     <input aria-label={w("search_trucks", "Truck no., driver, mobile or company")} placeholder={w("search_trucks", "Truck no., driver, mobile or company")} className="in" style={{ marginTop: 9 }} value={q} onChange={(e) => setQ(e.target.value)} />
     <div className="trl">{shown.map((t) => <button type="button" key={t.id} onClick={() => onPick(t)}><span><b><bdi dir="ltr">{t.truck_number}</bdi>{t.truck_name ? <>, <bdi>{t.truck_name}</bdi></> : null}</b><small><bdi>{[driverOf(t), mobileOf(t)].filter(Boolean).join(", ")}</bdi></small></span><span className={`tg ${permanent(t) ? "g" : "y"}`}>{permanent(t) ? w("permanent", "Permanent") : w("temporary", "Temporary")}</span></button>)}{!shown.length && <p>{w("no_truck", "No truck found. Press New truck.")}</p>}</div></>;
 }
@@ -89,7 +94,7 @@ export function LocalLoadingWindow({ lang, bill, booked, loaded, saved, onClose,
   useEffect(() => { if (!saved?.truckNo) return; let live = true; fetch(`/api/erp/master-data/trucks?selectable=true&limit=5&q=${encodeURIComponent(saved.truckNo)}`, { cache: "no-store", credentials: "include" }).then((r) => r.json()).then((j) => { const t = (j?.trucks ?? []).find((x: Truck) => x.truck_number?.trim().toUpperCase() === saved.truckNo.trim().toUpperCase()); if (live && t) setTruck((now) => (now && !now.id ? t : now)); }).catch(() => {}); return () => { live = false; }; }, [saved?.truckNo]);
   useEffect(() => {
     const before = document.body.style.overflow; document.body.style.overflow = "hidden"; root.current?.querySelector<HTMLElement>("header button")?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closing.current(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !(e.target as HTMLElement | null)?.closest?.(".ms, [data-radix-popper-content-wrapper]")) closing.current(); };
     window.addEventListener("keydown", key); return () => { document.body.style.overflow = before; window.removeEventListener("keydown", key); };
   }, []);
 
@@ -139,7 +144,7 @@ export function LocalLoadingWindow({ lang, bill, booked, loaded, saved, onClose,
       <h2>1. {w("which_loading", "Which loading?")}</h2><div className="kd">{(Object.keys(IC) as LoadingKind[]).map((x) => <button type="button" key={x} data-testid={`loading-kind-${x}`} className={k === x ? "on" : ""} aria-pressed={k === x} onClick={() => set({ kind: x })}><Icon d={IC[x]} /><b>{names[x]}</b></button>)}</div>
       {k && <><h2>2. {w("goods_date", "Goods and date")}</h2><div className="g2"><label>{w("date", "Date")}<input type="date" className="in" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label><label>{unit || w("quantity", "Quantity")}, {w("up_to", "up to")} <bdi dir="ltr">{fig(free)}</bdi><input type="number" min="0" step="any" className="in" data-testid="loading-qty" value={f.qty} onChange={(e) => set({ qty: e.target.value })} /></label><label>{w("gross_kg", "Gross (kg)")}<input className="in" readOnly value={gross ? fig(gross) : "—"} /></label><label>{w("net_kg", "Net (kg)")}<input className="in" readOnly value={net ? fig(net) : "—"} /></label></div></>}
       {k === "warehouse" && <><h2>3. {w("from_which", "From which warehouse?")}</h2><Warehouse w={w} label={w("from", "From")} list={houses} value={f.from} not={f.wh} onPick={(from) => set({ from, fromName: "" })} /><h2>4. {w("to_which", "To which warehouse?")}</h2><Warehouse w={w} label={w("to", "To")} list={houses} value={f.wh} not={f.from} onPick={(wh) => set({ wh })} /></>}
-      {k && k !== "warehouse" && <><h2>3. {w("truck_driver", "Truck and driver")}</h2><TruckPicker w={w} truck={truck} onPick={(t) => { setError(""); setTruck(t); }} /></>}
+      {k && k !== "warehouse" && <><h2>3. {w("truck_driver", "Truck and driver")}</h2><TruckPicker w={w} lang={s.lang} truck={truck} onPick={(t) => { setError(""); setTruck(t); }} /></>}
       {k === "truck" && <><h2>4. {w("to_whom", "Transfer to whom, and where?")}</h2><div className="sgm" style={{ marginBottom: 9 }}>{others.map(([x, l]) => <button type="button" key={x} className={f.to === x ? "on" : ""} aria-pressed={f.to === x} onClick={() => set({ to: x })}>{l}</button>)}</div>
         {f.to === "warehouse" ? <Warehouse w={w} label={w("warehouse", "Warehouse")} list={houses} value={f.wh} onPick={(wh) => set({ wh })} />
           : f.to === "shift" ? <div className="g2"><label>{w("new_truck_no", "The other truck")}<input className="in" value={f.shiftTruck} onChange={(e) => set({ shiftTruck: e.target.value })} /></label><label>{w("driver_mobile", "Driver mobile")}<input className="in" value={f.shiftMobile} onChange={(e) => set({ shiftMobile: e.target.value })} /></label></div>

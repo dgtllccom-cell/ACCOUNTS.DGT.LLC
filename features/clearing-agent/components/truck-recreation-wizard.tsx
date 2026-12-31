@@ -59,6 +59,7 @@ import { t } from "@/lib/i18n/ui";
 import { SavedText } from "@/components/i18n/saved-text";
 import { localizeName } from "@/lib/i18n/transliteration";
 import "./truck-registration.css";
+import { OptionMasterSelect } from "@/components/ui/option-master-select";
 import { PersonPicker } from "@/components/erp/person-picker";
 import { CompanyPicker } from "@/features/companies/components/company-picker";
 import { Party360Modal } from "@/features/customers/components/party-360-modal";
@@ -3075,6 +3076,8 @@ export function TruckRecreationWizard({
                           <option value="Container Truck">{tt("trk.w_container_truck", "Container Truck")}</option>
                           <option value="Flatbed Truck">{tt("trk.w_flatbed_truck", "Flatbed Truck")}</option>
                           <option value="Box Truck">{tt("trk.w_box_truck", "Box Truck")}</option>
+                          {/* a type written from the loading window or another list is shown as it was saved */}
+                          {form.truckType && !["Trailer Truck", "Container Truck", "Flatbed Truck", "Box Truck"].includes(form.truckType) && !truckTypeOptions.some((o) => o.code === form.truckType) && <option value={form.truckType}>{form.truckType}</option>}
                           {truckTypeOptions.map((o) => (
                             <option key={o.id} value={o.code}>
                               {optionLabel(o)}
@@ -3096,17 +3099,9 @@ export function TruckRecreationWizard({
                           <option value="temporary">{tt("trk.kind_temporary", "Temporary")}</option>
                         </select>
                       </label>
-                      <label className="space-y-1 text-xs">
-                        <span className="font-bold text-slate-700 dark:text-slate-300">
-                          {tt("trk.truck_name_label", "Truck Name / Nickname")}
-                        </span>
-                        <input
-                          value={form.truckName}
-                          onChange={(e) => setForm((p) => ({ ...p, truckName: e.target.value }))}
-                          placeholder={tt("trk.w_enter_truck_name_or_nickname", "Enter truck name or nickname")}
-                          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        />
-                      </label>
+                      {/* the Truck Names list of Settings → Option Masters; a name already on a truck stays in the list */}
+                      <OptionMasterSelect kind="truck_name" lang={activeLang} label={tt("trk.truck_name_label", "Truck Name / Nickname")} value={form.truckName} testId="trk-truck-name"
+                        placeholder={tt("trk.w_enter_truck_name_or_nickname", "Enter truck name or nickname")} onChange={(v) => setForm((p) => ({ ...p, truckName: v }))} />
                     </div>
 
                     {/* Row 2: Make, Model, Year, Color */}
