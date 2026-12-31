@@ -5,7 +5,7 @@ import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
 import { PaymentEntryDialog, type PaymentEntryValues } from "@/features/journal/components/bill-payment/payment-entry-dialog";
-import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
+import { billPlaces, billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { findPartyLedger, savedPartyLedger } from "@/lib/payments/bill-party-ledger";
 import type { PaymentCategory } from "@/lib/payments/entry-details";
 import { markFirst } from "@/features/journal/components/marked-bill";
@@ -5612,7 +5612,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 goods: due
                   ? [{ name: goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(" / "), quantity: due.quantity, gross: due.grossWeightKg ?? 0, net: due.netWeightKg ?? 0, amount: due.value, final: due.value * factor }]
                   : goods.map((g: any) => billGoodsLine(g, factor)),
-                advancePercent, countryId: selected.country_id ?? null,
+                advancePercent, countryId: selected.country_id ?? null, ...billPlaces(form),
               };
               const toRow = (p: any): Omit<BillPaymentRow, "balance"> => ({
                 id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""),

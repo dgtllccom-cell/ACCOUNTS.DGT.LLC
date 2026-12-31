@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
       let company: any = null;
       if (companyId) {
         const [co] = await sql`
-          select id, name, address, city_name, state_name, country_name, contacts
+          select id, name, address, city_name, state_name, country_name, contacts, owner_name, registration_number, tax_number
           from public.companies where id = ${companyId}::uuid and deleted_at is null`;
         if (co) {
           let name = co.name as string;
@@ -79,6 +79,10 @@ export async function GET(request: NextRequest) {
             address: joinAddress([co.address, co.city_name, co.state_name, co.country_name]),
             phone: contactOf(co.contacts, ["mobile", "phone", "office", "whatsapp", "landline"]),
             email: contactOf(co.contacts, ["email", "e-mail", "mail"]),
+            country: co.country_name ?? null,
+            contactPerson: co.owner_name ?? null,
+            registrationNo: co.registration_number ?? null,
+            taxNo: co.tax_number ?? null,
           };
         }
       }

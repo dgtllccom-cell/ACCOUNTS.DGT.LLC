@@ -9,10 +9,10 @@ import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
 
 /** a figure or word; [main line, small lines…]; or a coloured mark */
-export type RecordCell = string | number | null | undefined | ReadonlyArray<string | number | null | undefined> | { tag: string; c?: "g" | "y" | "b" | "x" };
+export type RecordCell = string | number | null | undefined | ReadonlyArray<string | number | null | undefined> | { tag: string; c?: "g" | "y" | "b" | "x" } | { pairs: ReadonlyArray<readonly [label: string, value: string]> };
 export type RecordRow = readonly [label: string, value: string | number | null | undefined];
 export type RecordTable = { cols: ReadonlyArray<readonly [label: string, end?: 1]>; rows: ReadonlyArray<readonly RecordCell[]>; foot?: ReadonlyArray<string> | null; empty?: string };
-export type RecordCard = { title: string; tag?: "DR" | "CR"; c?: "bl" | "dr" | "cr" | "am"; main?: string; under?: string; rows: readonly RecordRow[]; bar?: RecordBar };
+export type RecordCard = { title: string; tag?: "DR" | "CR"; c?: "bl" | "dr" | "cr" | "am"; main?: string; under?: string; rows: readonly RecordRow[]; bar?: RecordBar; /** under the other cards, over the whole width */ wide?: boolean };
 export type RecordBar = ReadonlyArray<readonly [label: string, percent: number, colour: string, shown: string]>;
 export type RecordReport = { key: string; ic?: "load" | "pay" | "stock"; title: string; legs: ReadonlyArray<readonly [heading: string, rows: readonly RecordRow[]]>; bar?: RecordBar; noteTitle?: string; note?: string };
 export type RecordSection = { key: string; title: string; /** left out by "Short" */ extra?: boolean; tag?: { tag: string; c?: "g" | "y" | "b" | "x" }; done?: boolean } & (
@@ -20,7 +20,7 @@ export type RecordSection = { key: string; title: string; /** left out by "Short
 export type RecordView = { title: string; no: string; sub?: string; status: string; ok?: boolean; sections: readonly RecordSection[] };
 
 const text = (x: unknown) => (x == null || x === "" ? "—" : String(x));
-const plain = (x: RecordCell): string => (Array.isArray(x) ? x.filter((v) => v != null && v !== "").join("\n") || "—" : x && typeof x === "object" ? (x as { tag: string }).tag : x === "" ? "" : text(x));
+const plain = (x: RecordCell): string => (Array.isArray(x) ? x.filter((v) => v != null && v !== "").join("\n") || "—" : x && typeof x === "object" && "pairs" in x ? x.pairs.map(([k, v]) => `${k} ${v}`).join("\n") : x && typeof x === "object" ? (x as { tag: string }).tag : x === "" ? "" : text(x));
 
 export function recordDocument(v: RecordView, sections: readonly RecordSection[], lang: PrintLang, br: DocumentBranding | null) {
   const cards = sections.flatMap((s) => ("cards" in s ? s.cards : []));

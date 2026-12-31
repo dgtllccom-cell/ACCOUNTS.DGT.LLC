@@ -1408,3 +1408,9 @@ body:has([data-stay-in-view]) { overflow-x: clip !important; overflow-y: visible
 :where([data-fixed-rows] > table > thead) { position: sticky; top: 0; z-index: 20; background-color: #f8fafc; box-shadow: 0 1px 0 #cbd5e1; }
 :where(.dark [data-fixed-rows] > table > thead) { background-color: #1e293b; box-shadow: 0 1px 0 #334155; }
 @media print { [data-fixed-rows] { max-height: none !important; overflow: visible !important; } [data-fixed-rows] > table > thead { position: static !important; } }
+
+/* PDF downloads: html2canvas finds the text baseline with this one-pixel picture on the page. As a block (Tailwind's base rule for img) it lies
+   under the line, and every letter of the PDF was drawn too low and cut by its box. */
+body > div > img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
+  display: inline !important;
+}

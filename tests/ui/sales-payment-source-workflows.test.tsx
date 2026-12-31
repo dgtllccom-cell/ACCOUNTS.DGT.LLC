@@ -326,11 +326,13 @@ it.each(["SB", "LS"] as const)("opens the matching fields for each category and 
   fireEvent.click(form.getByTestId("bpe-account"));
   fireEvent.keyDown(form.getByTestId("bpe-account-search"), { key: "Enter" });
   fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "31" } });
-  fireEvent.click(form.getByTestId("bpe-save"));
+  fireEvent.click(form.getByTestId("bpe-review"));
   expect(form.getByRole("alert").textContent).toContain("30.00 USD"); // only the agreed 30% advance
   expect(posted).toHaveLength(0);
   fireEvent.change(form.getByTestId("bpe-amount"), { target: { value: "30" } });
   expect(form.getByTestId("bpe-final").textContent).toBe("110.10");
+  fireEvent.click(form.getByTestId("bpe-review"));
+  expect(posted).toHaveLength(0); // the entry is looked at first
   fireEvent.click(form.getByTestId("bpe-save"));
   await waitFor(() => expect(posted[0]).toMatchObject({
     kind: "advance", linkedBalanceReceipt: true, receiptInput: { currency: "USD", amount: 30 }, currencyCode: "AED", amount: 110.1, debitLedgerId: ledgerRows[0].ledgerId, creditLedgerId: ledgerRows[1].ledgerId,
@@ -355,10 +357,10 @@ it.each([
   const bill = await screen.findByRole("button", { name: `S#${source}-LEGACY` });
   fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
   fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
-  // the bill opens in the one payment window; New payment entry opens its form under the payments
+  // the bill opens in the one payment window; New receipt entry opens its form in a window over it
   await screen.findByTestId("bill-payment-screen");
   fireEvent.click(screen.getByTestId("bpe-new"));
-  await screen.findByTestId("payment-entry-inline");
+  await screen.findByTestId("payment-entry-window");
   const form = within(screen.getByLabelText("Roznamcha Type").closest("form")!);
   const condition = form.getByLabelText("Payment Condition") as HTMLInputElement;
   const type = form.getByLabelText("Roznamcha Type") as HTMLSelectElement;

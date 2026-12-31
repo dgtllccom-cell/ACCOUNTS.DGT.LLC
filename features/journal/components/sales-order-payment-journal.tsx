@@ -5,7 +5,7 @@ import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
 import { PaymentWindow } from "./bill-payment/payment-window";
 import { PaymentEntryDialog, type PaymentEntryValues, type PickAccount } from "@/features/journal/components/bill-payment/payment-entry-dialog";
-import { billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
+import { billPlaces, billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { findPartyLedger, savedPartyLedger } from "@/lib/payments/bill-party-ledger";
 import { roznamchaCategoryOf, type PaymentCategory } from "@/lib/payments/entry-details";
 import { CurrencyName } from "@/components/i18n/currency-name";
@@ -4049,7 +4049,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       paymentType: /credit/i.test(String(form.paymentType || form.paymentCondition || "")) ? tGlobal(currentLanguage, "bpe.kind_credit_s", "Credit receipt") : translateHeader(currentLanguage, String(form.paymentType || form.paymentCondition || "")),
       billCurrency, finalCurrency, factor, operator, total, totalFinal, paid, paidFinal: Math.max(0, totalFinal - balanceFinal), balance, balanceFinal,
       goods: goods.map((g) => ({ ...billGoodsLine(g, factor * scale), ...(scale === 1 ? {} : { amount: Number(g.totalAmount || 0) * scale }) })),
-      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null,
+      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null, ...billPlaces(form),
     };
     const payments = selectedOrderPayments.filter((p: any) => p.kind !== "booking" && String(p.status || "posted") === "posted");
     const toBill = acceptedSettlement && foreign ? acceptedSettlement.original / acceptedSettlement.final : 1;
