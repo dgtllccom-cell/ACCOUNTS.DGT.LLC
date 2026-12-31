@@ -171,6 +171,16 @@ export function BookingLedgerTransferDialog(props: {
   const drName = preview.debit?.name || preview.debit?.code || "—", crName = preview.credit?.name || preview.credit?.code || "—";
   const side: RecordSide = { title: w("business_roznamcha", "Business Roznamcha"), say: `${posted ? w("side_done", "Transferred. The entry is in Business Roznamcha.") : w("side_wait", "Check the bill, then press Transfer.")} ${posted ? w("side_dr_cr_done", "Written:") : w("side_dr_cr", "Transfer writes:")} DR ${drName} ${drAmount} · CR ${crName} ${drAmount}`,
     rows: [[`DR · ${drName}`, drAmount], [`CR · ${crName}`, drAmount], [s.t("serial_group", "Group"), posted ? p?.superAdminSerial : wait], [s.t("serial_country", "Country"), posted ? p?.countrySerial : wait], [s.t("serial_branch", "Branch"), posted ? p?.branchSerial : wait], [s.t("transferred_on", "Transferred on"), posted ? dayTime(p?.postedAt ?? null) : wait], [s.t("transferred_by", "Transferred by"), posted ? p?.postedBy : wait]],
+    steps: [
+      [w("chk_details", "Booking details completed"), Boolean(billNo)],
+      [w("chk_dr", "Purchase account (DR) matched"), Boolean(preview.debit?.code || preview.debit?.name)],
+      [w("chk_cr", "Seller account (CR) matched"), Boolean(preview.credit?.code || preview.credit?.name)],
+      [w("chk_goods", "Goods and amount checked"), goods.length > 0 && preview.baseAmount > 0],
+      ...(contractGate.documents.length > 0 ? [[w("chk_contract", "Original contract downloaded"), !contractGate.required] as const] : []),
+      [posted ? w("chk_posted", "Posted to Business Roznamcha") : w("chk_ready", "Ready to transfer"), posted || (canGo && !contractGate.required)],
+    ],
+    entries: [{ tag: "DR", name: drName, code: preview.debit?.code, amount: drAmount }, { tag: "CR", name: crName, code: preview.credit?.code, amount: drAmount }],
+    total: { label: w("total_value", "Total transfer amount"), value: drAmount, under: preview.currency && preview.currency !== finalCurrency ? `${money(preview.originalAmount)} ${preview.currency} · ${preview.operator === "/" ? "÷" : "×"} ${preview.rate}` : undefined },
     log: !h ? [[s.t("history_failed", "The history could not be read."), ""]] : [[s.t("ev_saved", "Booking saved"), [h.createdBy, day(h.createdAt)].filter(Boolean).join(", ")], ...(posted ? [[s.t("ev_posted", "Transferred to ledger"), [p?.postedBy, dayTime(p?.postedAt ?? null)].filter(Boolean).join(", ")] as const, [h.editedAfterTransfer ? s.t("ev_edited", "Edited after transfer") : s.t("ev_not_edited", "Not edited after transfer"), ""] as const] : [[s.t("ev_waiting", "Waiting for transfer"), s.t("ev_waiting_note", "Nothing is posted to the ledger yet")] as const])] };
 
   return (

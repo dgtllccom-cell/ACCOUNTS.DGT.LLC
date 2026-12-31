@@ -145,6 +145,7 @@ table{border-collapse:collapse;width:100%}
 ${lang === "ur" ? ".p2{font-size:11.5px}.p2 .rem p{line-height:1.6}.p2 .kv td,.p2 .sig td{line-height:1.4;padding-top:1px;padding-bottom:1px}.p2 .rem h4{font-size:12px;padding:1px 10px;line-height:1.7}.p2 .rem p{min-height:30px;padding:3px 10px}.p2 .narr p{min-height:60px}.p2 .stampbox{height:64px}.p2 .decl{line-height:1.75;padding:4px 14px}.p2 .strip small{line-height:1.6}.p2 .title{padding:4px 20px}" : ""}
 .rx{padding:6px 14px 8px;font-size:12px;line-height:1.55}.rx h5{margin:0 0 4px;font-size:12.5px;color:#0d2c5a;border-bottom:1px solid #eee3c1;padding-bottom:3px}.rx p{margin:0 0 4px}.rx ol{list-style:none;margin:0;padding:0}.rx li{display:grid;grid-template-columns:22px 1fr;gap:6px;margin:0 0 4px;align-items:start}.rx li .n{width:19px;height:19px;border-radius:50%;background:#c9a227;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:700 10px Arial;margin-top:2px}
 .px .box{margin-bottom:7px}
+.page:not(.p2) .goods td.spec div,.page:not(.p2) .party div{line-height:1.4}.page:not(.p2) .terms .row{padding:3px 0}.page:not(.p2) .terms .v{line-height:1.55}.page:not(.p2) .goods td{padding:6px 8px}
 .g2.g3{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
 @media print{html,body{background:#fff}.page{margin:0}}
 @media screen{html[data-erp-fixed-a4-pages]{overflow-y:auto}}
@@ -258,7 +259,9 @@ export function renderBookingContractHtml(
     `<div class="bb party"><b>${val(name)}</b>${lines.map((l) => `<div>${l}</div>`).join("")}${extra}</div>`;
   const delivery =
     `<div><span class="k">${esc(L("place_of_delivery", "Place of Delivery"))}:</span> ${val(data.receiving.toPort)}</div>` +
-    `<div><span class="k">${esc(L("final_destination", "Final Destination"))}:</span> ${val(data.receiving.finalDestination)}</div>`;
+    // the final destination only when it is not the same place as the delivery (page 1 is a fixed A4 sheet)
+    (String(data.receiving.finalDestination ?? "").trim().toLowerCase() === String(data.receiving.toPort ?? "").trim().toLowerCase() ? ""
+      : `<div><span class="k">${esc(L("final_destination", "Final Destination"))}:</span> ${val(data.receiving.finalDestination)}</div>`);
 
   const goodsRows = data.lines.length
     ? data.lines
