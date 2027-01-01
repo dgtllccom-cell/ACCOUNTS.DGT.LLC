@@ -5,6 +5,7 @@ import { CurrencyName } from "@/components/i18n/currency-name";
 import { SavedText } from "@/components/i18n/saved-text";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { mayOpenAccountLedger } from "@/lib/accounts/account-facts";
 import { AccountPaper } from "@/components/accounts/account-paper";
 import { AccountsTable } from "@/components/accounts/accounts-table";
 import { decideWaitingAccount, isWaiting, waitingFirst } from "@/features/accounts/components/account-acceptance";
@@ -1064,7 +1065,7 @@ export function AccountSetupReport({
             ...(isWaiting(r.status) ? [{ label: t(lang, "accw.accept", "Accept"), icon: <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />, strong: true, onSelect: () => void acceptRow(r.accountId) }] : []),
             { label: t(lang, "asr.view", "View"), icon: <Eye className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/accounts/view?accountId=${r.accountId}`) },
             { label: t(lang, "asr.edit", "Edit"), icon: <Edit3 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => { if (onEditAccount) onEditAccount(r.accountId); else router.push(`/dashboard/accounts/setup?accountId=${r.accountId}&mode=edit`); } },
-            { label: t(lang, "roz.ledger", "Ledger"), icon: <BookOpen className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/ledger/detailed?account=${encodeURIComponent(r.accountCode)}`) },
+            ...(mayOpenAccountLedger({ isSuperAdmin: isSuperAdminUser, roles: sessionInfo?.roles }) ? [{ label: t(lang, "roz.ledger", "Ledger"), icon: <BookOpen className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/ledger/detailed?account=${encodeURIComponent(r.accountCode)}`) }] : []),
             { label: t(lang, "asr.print", "Print"), icon: <Printer className="h-3.5 w-3.5" aria-hidden />, onSelect: () => setPaperOf(r.accountId) },
           ]} />}
           tools={

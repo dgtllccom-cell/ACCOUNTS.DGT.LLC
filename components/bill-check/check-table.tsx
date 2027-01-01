@@ -130,8 +130,8 @@ export function RowMenu({ label, items, testId }: { label: string; items: { labe
   </>;
 }
 
-export function CheckTable({ prefs, head, rows, empty, onOpen, actions, testId, rowTestId }: {
-  prefs: Prefs; head: string; rows: Row[]; empty: ReactNode; onOpen?: (r: Row) => void; actions?: (r: Row) => ReactNode; testId?: string; rowTestId?: string;
+export function CheckTable({ prefs, head, rows, empty, onOpen, actions, testId, rowTestId, detail }: {
+  /** what an opened row shows under it */ detail?: (r: Row) => ReactNode; prefs: Prefs; head: string; rows: Row[]; empty: ReactNode; onOpen?: (r: Row) => void; actions?: (r: Row) => ReactNode; testId?: string; rowTestId?: string | ((r: Row) => string);
 }) {
   const s = useErpScreen("jbc");
   const { columns, saved, isOn } = prefs;
@@ -144,12 +144,13 @@ export function CheckTable({ prefs, head, rows, empty, onOpen, actions, testId, 
           {on.map(({ c }) => <th key={c.key} scope="col" className={c.num ? "num" : undefined} style={{ width: `${((w(c) * full) / sum).toFixed(2)}%` }}>{c.label}</th>)}
           {actions ? <th scope="col" className="act" style={{ width: "6%", fontSize: ".86em" }}>{s.t("actions", "Actions")}</th> : null}
         </tr></thead>
-        {rows.length ? <tbody>{rows.map((r, ri) => (
-          <tr key={r.id ?? ri} data-testid={rowTestId}>
+        {rows.length ? <tbody>{rows.map((r, ri) => { const more = detail?.(r); return <Fragment key={r.id ?? ri}>
+          <tr data-testid={typeof rowTestId === "function" ? rowTestId(r) : rowTestId}>
             {on.map(({ c, i }) => <td key={c.key} data-l={c.label} className={c.num ? "num" : undefined} style={r.bg || c.bg ? { background: r.bg || c.bg } : undefined}><div><CellView cell={r.cells[i] ?? []} href={r.href} onOpen={r.id && onOpen ? () => onOpen(r) : undefined} /></div></td>)}
             {actions ? <td className="act" data-l={s.t("actions", "Actions")} style={r.bg ? { background: r.bg } : undefined}><div>{r.id ? actions(r) : null}</div></td> : null}
           </tr>
-        ))}</tbody> : null}
+          {more ? <tr><td colSpan={on.length + (actions ? 1 : 0)} style={{ background: "#eef3fd" }}>{more}</td></tr> : null}
+        </Fragment>; })}</tbody> : null}
       </table>
       {rows.length ? null : <div className="none">{empty}</div>}
     </div>

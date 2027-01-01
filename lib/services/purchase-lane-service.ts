@@ -470,7 +470,8 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
              expense_ev.created_at as expense_routed_at,
              expense_ev.actor_name as expense_routed_by,
              expense_ev.detail->>'billExpenseId' as expense_bill_id,
-             src_view.dr_name, src_view.dr_no, src_view.cr_name, src_view.cr_no, src_view.goods_size, src_view.goods_brand,
+             src_view.dr_name, src_view.dr_no, src_view.cr_name, src_view.cr_no, src_view.goods_size, src_view.goods_brand, src_view.goods_origin, src_view.goods_hs, src_view.made_by, src_view.made_by_code,
+             coalesce(oc.code, ob.code, cb.code, '') as branch_code,
              src_view.sa_serial, src_view.country_serial_no, src_view.branch_serial_no, src_view.entry_serial_no,
              case when expense_route.destination is not null or ${reviewedLaneExpenseSql(sql, sql`l.id`)}
                then 'transferred' else 'pending' end as expense_status,
@@ -528,6 +529,9 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
           coalesce(nullif(po.form_data->'form'->>'salesAccountNo', ''), nullif(lp.sales_account_no, ''), nullif(so.form_data->'form'->>'salesAccountNo', '')) as cr_no,
           coalesce(nullif(po.form_data->'goodsEntries'->0->>'size', ''), nullif(lp.size, ''), nullif(so.form_data->'goodsEntries'->0->>'size', '')) as goods_size,
           coalesce(nullif(po.form_data->'goodsEntries'->0->>'brand', ''), nullif(lp.brand, ''), nullif(so.form_data->'goodsEntries'->0->>'brand', '')) as goods_brand,
+          coalesce(nullif(po.form_data->'goodsEntries'->0->>'origin', ''), nullif(lp.origin_country_name, ''), nullif(so.form_data->'goodsEntries'->0->>'origin', '')) as goods_origin,
+          coalesce(nullif(po.form_data->'goodsEntries'->0->>'hsCode', ''), nullif(so.form_data->'goodsEntries'->0->>'hsCode', '')) as goods_hs,
+          made.full_name as made_by, made.user_code as made_by_code,
           coalesce(nullif(po.super_admin_serial_number, ''), nullif(po.super_admin_serial, ''), nullif(lp.super_admin_serial, ''), nullif(so.super_admin_serial_number, ''), nullif(so.super_admin_serial, '')) as sa_serial,
           coalesce(nullif(po.country_transaction_serial_number, ''), nullif(po.country_serial, ''), nullif(lp.country_serial, ''), nullif(so.country_transaction_serial_number, ''), nullif(so.country_serial, '')) as country_serial_no,
           coalesce(nullif(po.branch_transaction_serial_number, ''), nullif(po.branch_serial, ''), nullif(lp.branch_serial, ''), nullif(so.branch_transaction_serial_number, ''), nullif(so.branch_serial, '')) as branch_serial_no,
@@ -536,6 +540,7 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
         left join public.purchase_orders po on po.id = po_scope.id
         left join public.local_purchases lp on lp.id = lp_scope.id
         left join public.sales_orders so on so.id = so_scope.id
+        left join public.profiles made on made.id = coalesce(po.created_by, lp.created_by, so.created_by)
         left join lateral (select ea.name from public.enterprise_accounts ea
           where nullif(lp.purchase_account_no, '') is not null and (ea.code = lp.purchase_account_no or ea.account_number = lp.purchase_account_no) limit 1) lp_dr on true
         left join lateral (select ea.name from public.enterprise_accounts ea
