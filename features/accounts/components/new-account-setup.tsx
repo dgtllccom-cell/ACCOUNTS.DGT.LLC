@@ -1923,7 +1923,7 @@ export function NewAccountSetup({
   }
 
   return (
-    <div className="space-y-6" dir={isRtl ? "rtl" : "ltr"}>
+    <div className="mx-auto w-full max-w-[1200px] space-y-6" dir={isRtl ? "rtl" : "ltr"}>
       {addressLocationEditor && (
         <LocationQuickCreateModal
           key={addressLocationEditor}
