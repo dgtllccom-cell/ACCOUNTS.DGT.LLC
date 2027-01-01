@@ -15,7 +15,7 @@ export type LocalPaymentRow = {
   loading: LocalPlace; receiving: LocalPlace;
 };
 
-const text = (...values: unknown[]) => { for (const v of values) { const s = String(v ?? "").trim(); if (s && !["-", "—", "null", "undefined", "n/a"].includes(s.toLowerCase())) return s; } return ""; };
+const text = (...values: unknown[]) => { for (const v of values) { const s = String(v ?? "").trim(); if (s && !["-", "—", "null", "undefined", "false", "n/a"].includes(s.toLowerCase())) return s; } return ""; };
 const num = (...values: unknown[]) => { for (const v of values) { const n = Number(String(v ?? "").replace(/,/g, "")); if (Number.isFinite(n) && n !== 0) return n; } return 0; };
 const iso = (...values: unknown[]) => text(...values).slice(0, 10);
 const list = (goods: Row[], ...keys: string[]) => [...new Set(goods.map((g) => text(...keys.map((k) => g[k]))).filter(Boolean))].join(", ");

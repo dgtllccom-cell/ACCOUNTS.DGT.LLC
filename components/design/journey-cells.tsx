@@ -73,3 +73,15 @@ export function LocalPlaceCell({ row, part, lang }: { row: Record<string, any>; 
     </div>
   );
 }
+
+/** On a phone the wide registers scroll sideways: the state and the route stand under the bill number, so they are read without scrolling. */
+export function JourneyPhoneNote({ journey, lang }: { journey: BillJourney; lang: string }) {
+  const text = useJourneyText(lang), from = text.loadingLine(journey), to = text.receivingLine(journey);
+  return (
+    <div className="mt-1 max-w-[170px] whitespace-normal md:hidden" data-testid="journey-phone">
+      <span className={`${CHIP} ${journey.state === "arrived" ? TONE.yes : journey.state === "on_the_way" ? TONE.way : TONE.no}`}>{text.state(journey)}</span>
+      {from && <RgSub>{text.s.t("col_loading", "Loading")}: <bdi>{from}</bdi></RgSub>}
+      {to && <RgSub>{text.s.t("col_receiving", "Receiving")}: <bdi>{to}</bdi></RgSub>}
+    </div>
+  );
+}

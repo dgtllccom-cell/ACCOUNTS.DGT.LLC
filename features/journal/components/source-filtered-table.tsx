@@ -12,7 +12,7 @@ import { resolveAgreedDueDate } from "@/lib/services/payment-due-tracking";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { localizeUom } from "@/lib/i18n/uom";
-import { JourneyLoadingCell, JourneyReceivingCell, LocalPlaceCell } from "@/components/design/journey-cells";
+import { JourneyLoadingCell, JourneyPhoneNote, JourneyReceivingCell, LocalPlaceCell } from "@/components/design/journey-cells";
 import { purchaseJourney } from "@/lib/journal/bill-journey";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
@@ -1457,7 +1457,7 @@ export function SourceFilteredTable({
           /* Owner demo 26-Dec-2026: one line per loading — loading serial · booking no. with "Entry n / N" (hover = four serials) ·
              role-wise branch / user · goods (size · brand · HS · origin) · B/L (vessel · containers) · loaded qty / weight ·
              this loading's purchase / advance / remaining · route · remaining date · status. Importer / exporter / notify stay in View. */
-          <table data-no-cards className="w-max min-w-full border-collapse text-xs" data-testid="remaining-register">
+          <table data-no-cards className="w-full min-w-[1180px] border-collapse text-xs [&_th]:!whitespace-normal [&_td]:!whitespace-normal [&_td]:!px-1.5 [&_th]:!px-1.5" data-testid="remaining-register">
             <thead>
               <tr>
                 <th colSpan={3} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")} />
@@ -1514,11 +1514,12 @@ export function SourceFilteredTable({
                   return (
                     <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}>
                       <td className={rgTd}><b>{String(i + 1).padStart(2, "0")}</b></td>
-                      <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono text-[#7c3aed]" dir="ltr">{r.loadingNo}</b><RgSub><span dir="ltr">{loadedDate ? displayDate(loadedDate) : "—"}</span></RgSub></td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}><b className="whitespace-nowrap font-mono text-[#7c3aed]" dir="ltr">{r.loadingNo}</b><RgSub><span dir="ltr" className="whitespace-nowrap">{loadedDate ? displayDate(loadedDate) : "—"}</span></RgSub></td>
                       <td className={cn(rgTd, "whitespace-nowrap")}>
                         <RgSerial no={r.billNo} serials={[`${rl("rg.serial_super", "Super admin serial")}: ${sup}`, `${rl("rg.serial_city", "City serial")}: ${cty}`, `${rl("rg.serial_branch", "Branch serial")}: ${brs}`, `${rl("rg.col_purchase_code", "Purchase code")}: ${r.billNo}`]}
                           extra={ent ? <span className="ms-1 rounded-md bg-[#4f46e5] px-1.5 py-px text-[10.5px] font-black text-white" dir="ltr">{rl("rp.entry", "Entry")} {ent[0]} / {ent[1]}</span> : null}
                           date={displayDate(r.billDate)} />
+                        {r.source !== "local_purchase" && <JourneyPhoneNote journey={journey} lang={lang} />}
                       </td>
                       <td className={cn(rgTd, "whitespace-nowrap")}>
                         <RgBranchOrUser level={rgLevel} code={String(po.city_branch_code || po.branch_code || r.cityBranch || r.branch || "")} name={r.cityBranch || r.mainBranch || r.branch}

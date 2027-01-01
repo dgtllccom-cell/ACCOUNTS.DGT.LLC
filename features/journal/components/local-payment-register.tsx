@@ -60,7 +60,7 @@ export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKe
   const account = (label: string, name: string, no: string) => <span className="block [&+span]:mt-1"><small className="block text-[10.5px] font-semibold text-slate-500">{label}</small><b><bdi>{name || no || "—"}</bdi></b>{name && no && <RgSub><bdi dir="ltr">{no}</bdi></RgSub>}</span>;
   const columns = 14;
   return (
-    <table data-no-cards data-testid="local-payment-register" dir={s.dir} className="w-full min-w-[1240px] border-collapse text-xs">
+    <table data-no-cards data-testid="local-payment-register" dir={s.dir} className="w-full min-w-[1180px] border-collapse text-xs [&_th]:!whitespace-normal [&_td]:!whitespace-normal [&_td]:!px-1.5 [&_th]:!px-1.5">
       <thead>
         <tr>
           <th colSpan={4} className={cn(rgGroupTh, BLUE)}>{g("rg.g_general", "General")}</th>
@@ -102,9 +102,10 @@ export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKe
               <tr data-testid="local-payment-row" onClick={onRow ? () => onRow(row) : undefined} data-marked-bill={marked || undefined} className={marked ? MARKED_ROW : "bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/40"}>
                 <td className={rgTd}><b>{String(firstNumber + index).padStart(2, "0")}</b></td>
                 <td className={cn(rgTd, "whitespace-nowrap")}>
-                  <button type="button" dir="ltr" onClick={(e) => { e.stopPropagation(); onOpen(row); }} className="font-extrabold text-[#1d4ed8] hover:underline dark:text-blue-300"
+                  <button type="button" dir="ltr" onClick={(e) => { e.stopPropagation(); onOpen(row); }} className="whitespace-nowrap !px-0 font-extrabold text-[#1d4ed8] hover:underline dark:text-blue-300"
                     title={[[g("rg.serial_super", "Super admin serial"), r.serials[0]], [g("rg.serial_city", "City serial"), r.serials[1]], [g("rg.serial_branch", "Branch serial"), r.serials[2]], [s.t("bill_no", "Bill no."), r.billNo]].map(([a, b]) => `${a}: ${b || "—"}`).join("\n")}>{r.billNo ? (sales ? `S#${r.billNo}` : r.billNo) : "—"}</button>
                   <RgSub><bdi dir="ltr">{day(r.date)}</bdi></RgSub>
+                  <div className="mt-1 md:hidden"><LocalLoadedChip value={localLoaded(row, side, loadings)} lang={s.lang} />{loadingPlace(r.loading)}</div>
                 </td>
                 <td className={rgTd}><RgBranchOrUser level={level} {...branch} /></td>
                 <td className={cn(rgTd, "min-w-[140px]")}>{account(sales ? s.t("customer", "Customer") : s.t("supplier", "Supplier"), r.partyName, r.partyNo)}{(r.ownName || r.ownNo) && account(sales ? s.t("sales_account", "Sales account") : s.t("purchase_account", "Purchase account"), r.ownName, r.ownNo)}</td>
@@ -122,8 +123,8 @@ export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKe
                   <span data-testid="local-payment-status" className={cn("mt-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold", state === "y" ? "bg-[#d1fae5] text-[#047857]" : state === "p" ? "bg-[#fef3c7] text-[#92400e]" : "bg-[#fee2e2] text-[#b91c1c]")}>{state === "y" ? s.t("st_paid", "Fully paid") : state === "p" ? s.t("st_part", "Partly paid") : s.t("st_unpaid", "Not paid yet")}</span>
                 </td>
                 <td className={cn(rgTd, "whitespace-nowrap text-center")} onClick={(e) => e.stopPropagation()}>
-                  {pay && !settled && <button type="button" onClick={pay} data-testid="local-payment-add" aria-label={`${s.t("new_payment", "New payment")} ${r.billNo}`} className="me-1 inline-flex h-8 w-8 items-center justify-center rounded-md border border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"><Plus className="h-4 w-4" aria-hidden /></button>}
-                  {actions(row)}
+                  <span className="inline-flex items-center gap-1">{pay && !settled && <button type="button" onClick={pay} data-testid="local-payment-add" aria-label={`${s.t("new_payment", "New payment")} ${r.billNo}`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-emerald-600 !p-0 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"><Plus className="h-4 w-4 shrink-0" style={{ color: "#047857", minWidth: 16 }} aria-hidden /></button>}
+                  {actions(row)}</span>
                 </td>
               </tr>
               {more && <tr className="bg-slate-50 dark:bg-slate-950"><td colSpan={columns} className="border border-slate-300 p-2 dark:border-slate-700">{more}</td></tr>}

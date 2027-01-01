@@ -36,7 +36,7 @@ it("transfers one loading to Remaining Payment under Sales scope and returns the
   expect(mocks.transfer).toHaveBeenCalledWith(expect.anything(), id, expect.objectContaining({ type: "remaining_payment" }));
   const link = new URL((await res.json()).data.destinationRoute, "http://x");
   expect(link.pathname).toBe("/dashboard/journal/sales-order-payment/remaining");
-  expect(Object.fromEntries(link.searchParams)).toEqual({ orderId, salesOrderNo: "SO-1", fromLoading: "true", loadingRecordId: id });
+  expect(Object.fromEntries(link.searchParams)).toEqual({ orderId, salesOrderNo: "SO-1", source: "booking", fromLoading: "true", loadingRecordId: id });
 });
 
 it("is 404 for a loading outside the user's sales scope, before any lane write", async () => {
@@ -52,5 +52,5 @@ it("rejects an unknown destination", async () => {
 
 it("keeps the old Sales route when no booking id is given (lane screen), and the new one with it", () => {
   expect(destinationRoute("remaining_payment", "sales_booking")).toBe("/dashboard/sales/sales-order");
-  expect(destinationRoute("remaining_payment", "sales_booking", "SO-1", id, orderId)).toBe(`/dashboard/journal/sales-order-payment/remaining?orderId=${orderId}&salesOrderNo=SO-1&fromLoading=true&loadingRecordId=${id}`);
+  expect(destinationRoute("remaining_payment", "sales_booking", "SO-1", id, orderId)).toBe(`/dashboard/journal/sales-order-payment/remaining?orderId=${orderId}&salesOrderNo=SO-1&source=booking&fromLoading=true&loadingRecordId=${id}`);
 });
