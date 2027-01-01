@@ -2910,6 +2910,20 @@ export type UiKey =
   | "lgdet.debit_only"
   | "lgdet.open_by_no"
   | "lgdet.open_btn"
+  | "bankled.title"
+  | "bankled.note"
+  | "bankled.col_no"
+  | "bankled.col_name"
+  | "bankled.col_branch"
+  | "bankled.col_currency"
+  | "bankled.col_dates"
+  | "bankled.col_dr"
+  | "bankled.col_cr"
+  | "bankled.col_balance"
+  | "bankled.loading"
+  | "bankled.empty"
+  | "pis.adv_paid_hidden"
+  | "pis.adv_show_paid"
   | "lgdet.access_ask"
   | "lgdet.access_sent"
   | "lgdet.access_reason"
@@ -32460,6 +32474,20 @@ const en: Dict = {
   "lgdet.debit_only": "Debit only",
   "lgdet.open_by_no": "Open any account by its number",
   "lgdet.open_btn": "Open",
+  "bankled.title": "Bank accounts in the ledger",
+  "bankled.note": "From the Roznamcha entries, in each account's own currency.",
+  "bankled.col_no": "Account No.",
+  "bankled.col_name": "Account Name",
+  "bankled.col_branch": "Branch / Country",
+  "bankled.col_currency": "Currency",
+  "bankled.col_dates": "First / last entry",
+  "bankled.col_dr": "DR",
+  "bankled.col_cr": "CR",
+  "bankled.col_balance": "Balance",
+  "bankled.loading": "Loading the bank accounts…",
+  "bankled.empty": "No bank account has entries yet.",
+  "pis.adv_paid_hidden": "Bills whose advance is already paid are not in this list: {n}",
+  "pis.adv_show_paid": "Show paid advances",
   "lgdet.access_ask": "Ask to see the whole ledger",
   "lgdet.access_sent": "Request sent. It waits in the Transfer & Handover Center.",
   "lgdet.access_reason": "Why do you need the whole ledger? (optional)",
@@ -70799,6 +70827,20 @@ const ur: Dict = {
   "lgdet.debit_only": "صرف ڈیبٹ",
   "lgdet.open_by_no": "اکاؤنٹ نمبر لکھ کر کوئی بھی اکاؤنٹ کھولیں",
   "lgdet.open_btn": "کھولیں",
+  "bankled.title": "لیجر میں بینک اکاؤنٹ",
+  "bankled.note": "روزنامچہ کی انٹریوں سے، ہر اکاؤنٹ کی اپنی کرنسی میں۔",
+  "bankled.col_no": "اکاؤنٹ نمبر",
+  "bankled.col_name": "اکاؤنٹ کا نام",
+  "bankled.col_branch": "برانچ / ملک",
+  "bankled.col_currency": "کرنسی",
+  "bankled.col_dates": "پہلی / آخری انٹری",
+  "bankled.col_dr": "ڈیبٹ",
+  "bankled.col_cr": "کریڈٹ",
+  "bankled.col_balance": "بیلنس",
+  "bankled.loading": "بینک اکاؤنٹ لوڈ ہو رہے ہیں…",
+  "bankled.empty": "ابھی کسی بینک اکاؤنٹ میں انٹری نہیں ہے۔",
+  "pis.adv_paid_hidden": "جن بلوں کا ایڈوانس ادا ہو چکا ہے وہ اس فہرست میں نہیں ہیں: {n}",
+  "pis.adv_show_paid": "ادا شدہ ایڈوانس دکھائیں",
   "lgdet.access_ask": "پورا لیجر دیکھنے کی درخواست",
   "lgdet.access_sent": "درخواست بھیج دی گئی۔ یہ Transfer & Handover Center میں منظوری کا انتظار کر رہی ہے۔",
   "lgdet.access_reason": "پورا لیجر کیوں چاہیے؟ (اختیاری)",
@@ -108704,6 +108746,20 @@ const ar: Dict = {
   "lgdet.debit_only": "المدين فقط",
   "lgdet.open_by_no": "افتح أي حساب برقمه",
   "lgdet.open_btn": "فتح",
+  "bankled.title": "الحسابات البنكية في دفتر الأستاذ",
+  "bankled.note": "من قيود الروزنامچة، بعملة كل حساب.",
+  "bankled.col_no": "رقم الحساب",
+  "bankled.col_name": "اسم الحساب",
+  "bankled.col_branch": "الفرع / الدولة",
+  "bankled.col_currency": "العملة",
+  "bankled.col_dates": "أول / آخر قيد",
+  "bankled.col_dr": "مدين",
+  "bankled.col_cr": "دائن",
+  "bankled.col_balance": "الرصيد",
+  "bankled.loading": "جارٍ تحميل الحسابات البنكية…",
+  "bankled.empty": "لا توجد قيود في أي حساب بنكي بعد.",
+  "pis.adv_paid_hidden": "الفواتير التي دُفعت دفعتها المقدمة ليست في هذه القائمة: {n}",
+  "pis.adv_show_paid": "عرض الدفعات المقدمة المدفوعة",
   "lgdet.access_ask": "طلب عرض دفتر الأستاذ كاملاً",
   "lgdet.access_sent": "تم إرسال الطلب. وهو بانتظار الموافقة في مركز التحويل والتسليم.",
   "lgdet.access_reason": "لماذا تحتاج دفتر الأستاذ كاملاً؟ (اختياري)",
@@ -146599,6 +146655,20 @@ const fa: Dict = {
   "lgdet.debit_only": "فقط بدهکار",
   "lgdet.open_by_no": "هر حسابی را با شماره‌اش باز کنید",
   "lgdet.open_btn": "باز کردن",
+  "bankled.title": "حساب‌های بانکی در دفتر کل",
+  "bankled.note": "از ثبت‌های روزنامچه، به ارز خود هر حساب.",
+  "bankled.col_no": "شماره حساب",
+  "bankled.col_name": "نام حساب",
+  "bankled.col_branch": "شعبه / کشور",
+  "bankled.col_currency": "ارز",
+  "bankled.col_dates": "نخستین / آخرین ثبت",
+  "bankled.col_dr": "بدهکار",
+  "bankled.col_cr": "بستانکار",
+  "bankled.col_balance": "مانده",
+  "bankled.loading": "در حال بارگذاری حساب‌های بانکی…",
+  "bankled.empty": "هنوز هیچ حساب بانکی ثبتی ندارد.",
+  "pis.adv_paid_hidden": "صورتحساب‌هایی که پیش‌پرداختشان پرداخت شده در این فهرست نیستند: {n}",
+  "pis.adv_show_paid": "نمایش پیش‌پرداخت‌های پرداخت‌شده",
   "lgdet.access_ask": "درخواست دیدن کل دفتر",
   "lgdet.access_sent": "درخواست ارسال شد. در مرکز انتقال و تحویل منتظر تأیید است.",
   "lgdet.access_reason": "چرا کل دفتر را نیاز دارید؟ (اختیاری)",
@@ -184532,6 +184602,20 @@ const ps: Dict = {
   "lgdet.debit_only": "یوازې ډیبټ",
   "lgdet.open_by_no": "هر حساب د شمېرې په لیکلو پرانیزئ",
   "lgdet.open_btn": "پرانیزئ",
+  "bankled.title": "په لیجر کې بانکي حسابونه",
+  "bankled.note": "د روزنامچې له ثبتونو، د هر حساب په خپله اسعارو کې.",
+  "bankled.col_no": "د حساب شمېره",
+  "bankled.col_name": "د حساب نوم",
+  "bankled.col_branch": "څانګه / هېواد",
+  "bankled.col_currency": "اسعار",
+  "bankled.col_dates": "لومړی / وروستی ثبت",
+  "bankled.col_dr": "ډیبټ",
+  "bankled.col_cr": "کرېډټ",
+  "bankled.col_balance": "بیلانس",
+  "bankled.loading": "بانکي حسابونه بارېږي…",
+  "bankled.empty": "تر اوسه په هیڅ بانکي حساب کې ثبت نشته.",
+  "pis.adv_paid_hidden": "هغه بیلونه چې مخکېنۍ پیسې یې ورکړل شوې په دې لړ کې نه دي: {n}",
+  "pis.adv_show_paid": "ورکړل شوې مخکېنۍ پیسې وښایاست",
   "lgdet.access_ask": "د ټول لیجر د لیدو غوښتنه",
   "lgdet.access_sent": "غوښتنه ولېږل شوه. د لېږد او سپارلو په مرکز کې د تایید انتظار کوي.",
   "lgdet.access_reason": "ټول لیجر ولې غواړئ؟ (اختیاري)",
