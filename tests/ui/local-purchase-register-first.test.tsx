@@ -94,6 +94,16 @@ describe("Local Purchase register entry", () => {
     Object.assign(bill, plain);
   });
 
+  it("counts the bill's tax in what is still owed", async () => {
+    const plain = { ...bill };
+    Object.assign(bill, { purchase_currency: "AED", local_currency: "AED", exchange_rate: 1, purchase_cost: 1000000, final_cost: 1050000, payment_mode: "Final Payment" });
+    openPurchase();
+    await screen.findByText(bill.journal_serial_no);
+    expect(screen.getByTestId("lp-terms").textContent).toContain("1,050,000.00");
+    for (const k of Object.keys(bill)) if (!(k in plain)) delete (bill as Record<string, unknown>)[k];
+    Object.assign(bill, plain);
+  });
+
   it("opens a working Reports menu in the voucher top bar", async () => {
     openPurchase();
     await screen.findByText(bill.journal_serial_no);

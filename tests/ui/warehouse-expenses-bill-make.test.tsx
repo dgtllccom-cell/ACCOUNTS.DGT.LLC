@@ -40,9 +40,9 @@ const registerRow = {
 
 describe("Warehouse Expenses Bill — register, + New modal, Back", () => {
   beforeEach(() => {
+    // the stock below is of December 2026 and a new bill opens on the current month
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T12:00:00Z") });
     vi.stubGlobal("React", React);
-    // the sample stock is of December 2026 and a new bill starts on the current month
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T08:00:00Z") });
     params.value = new URLSearchParams();
     apiGet.mockReset(); apiPost.mockReset(); apiFetch.mockReset(); router.back.mockReset(); router.push.mockReset(); openSaved.mockReset();
     apiGet.mockImplementation((url: string) => {
@@ -54,7 +54,7 @@ describe("Warehouse Expenses Bill — register, + New modal, Back", () => {
       return Promise.resolve(billData);
     });
   });
-  afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
   it("main screen is the bill register: one serial + date, all four serials on hover, accounts, amounts, Roznamcha entry", async () => {
     render(<WarehouseExpensesBillView lang="en" role="super_admin" />);

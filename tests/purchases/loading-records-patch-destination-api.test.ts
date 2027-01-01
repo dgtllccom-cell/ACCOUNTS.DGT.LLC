@@ -23,6 +23,7 @@ vi.mock("@/lib/db/local-postgres", () => ({
       }
       return Promise.resolve([]);
     };
+    sql.begin = (run: (tx: unknown) => unknown) => run(sql);
     return fn(sql);
   },
 }));

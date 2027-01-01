@@ -1,5 +1,6 @@
 "use client";
 
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { contractLines, loadingGoodsValue } from "@/lib/purchases/loading-value";
 import { goodsEntriesPayload, lineQuantity, linesQuantity, linesWeights, loadedByGoods, overloadedGoods, type LoadingGoodsLine } from "@/lib/purchases/loading-goods-lines";
 import { loadingGoodsOf, loadingPartiesOf } from "@/lib/reports/trade-documents/loading-documents";
@@ -1142,7 +1143,7 @@ export function LoadDetailsModal({
   // It counts what the server counts: every non-cancelled loading of THIS bill. The history table above only keeps "loaded" rows of the
   // latest 150 across ALL bills, so it under-counts once rows are received.
   const billLoadingRows = billRows ?? history;
-  const rowQuantity = (r: LoadingRecord) => Number(r.loaded_quantity || r.report_payload?.loadedQuantity || r.report_payload?.loadingQuantity || 0);
+  const rowQuantity = (r: LoadingRecord) => originalLoadedQuantity(r);
   const panelLoaded = billRows ? billRows.reduce((sum, r) => sum + rowQuantity(r), 0) : previousLoadedQuantity;
   const panelRemaining = remainingOf(totalQuantity, panelLoaded);
   const goodsLineName = (g: any) => String(g?.itemName || g?.goodsName || g?.item || "").trim();

@@ -7,6 +7,7 @@
  * Pure: rows in, numbers out. Returns null when the bill is not an Advance / Endorsement bill or the loading carries no quantity — the
  * caller then keeps the whole-bill rule.
  */
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { buildBillPayment, type BillPaymentRow, type LoadingRow } from "@/lib/services/purchase-loading-payment-service";
 import { isLedgerPosted, verifiedPaid, type PaymentRowLike } from "@/lib/purchases/loaded-payable";
 
@@ -20,7 +21,7 @@ export function loadingTransferPayment(input: {
   billNo: string;
 }): { billNo: string; currency: string; total: number; paid: number } | null {
   const { po, payments, loadings, loadingId } = input;
-  if (!loadings.some((l) => String(l.id) === String(loadingId) && Number(l.loaded_quantity || 0) > 0)) return null;
+  if (!loadings.some((l) => String(l.id) === String(loadingId) && originalLoadedQuantity(l) > 0)) return null;
   const currency = String(po.currency_code || po.purchase_currency || "USD").toUpperCase();
   const baseCcy = String(po.country_currency || po.base_currency || currency).toUpperCase();
   const rateToBase = currency === baseCcy ? 1 : Number(po.exchange_rate) > 0 ? Number(po.exchange_rate) : 1;

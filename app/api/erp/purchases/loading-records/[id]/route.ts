@@ -7,6 +7,8 @@ import { writeAuditLog } from "@/lib/api/supabase";
 import { requireErpSession } from "@/lib/auth/session";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { sanitizeLoadingPartyPayload } from "@/lib/purchases/loading-party-links-server";
+import { editedLoadedColumn, originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
+import { resolvePurchaseAmounts, resolvePurchaseLoadingSummary } from "@/lib/services/purchase-calculation-service";
 import { parseJsonish } from "@/lib/stock-journal/model";
 
 const updateSchema = z.object({
@@ -109,7 +111,49 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     for (const [k, col] of opCols) if (body[k] !== undefined) payload[col] = body[k];
     if (Object.keys(payload).length === 0) return apiOk({ loadingRecordId: id, loadingRecordNo: existing.loading_record_no });
 
-    const updated = await withLocalPg(async (sql) => {
+    const updated = await withLocalPg((pg) => pg.begin(async (sql) => {
+      // The quantity is stock and money, not only text in the report: saved under the booking's row lock (the one a new loading takes),
+      // within what was booked, together with the booking's own loaded / remaining figures.
+      if (body.loadedQuantity !== undefined && existing.purchase_order_id) {
+        const quantity = body.loadedQuantity;
+        const [po] = await sql`
+          select currency_code, purchase_currency, exchange_rate, order_total, total_goods_original, advance_paid, remaining_paid, credit_amount, remaining_due, form_data
+          from purchase_orders where id = ${existing.purchase_order_id}::uuid and deleted_at is null for update`;
+        const loadings = await sql`
+          select id::text as id, loaded_quantity, total_quantity, report_payload from purchase_loading_records
+          where purchase_order_id = ${existing.purchase_order_id}::uuid and deleted_at is null`;
+        const mine = loadings.find((row) => row.id === id);
+        if (po && mine) {
+          const formData = parseJsonish(po.form_data) || {};
+          const order = { ...po, form_data: formData } as any;
+          const amounts = resolvePurchaseAmounts(order);
+          const others = loadings.filter((row) => row.id !== id).reduce((sum, row) => sum + originalLoadedQuantity(row), 0);
+          const all = others + quantity;
+          if (amounts.totalQuantity > 0 && all > amounts.totalQuantity + 0.0001 && quantity > originalLoadedQuantity(mine)) {
+            throw new ApiClientError("Loaded quantity exceeds the remaining purchase quantity.", { status: 409, code: "LOADING_OVER_BOOKED" });
+          }
+          const column = editedLoadedColumn(mine, quantity);
+          if (column === null) {
+            throw new ApiClientError("Part of this loading is already sold. The quantity cannot be less than what was sold.", { status: 409, code: "LOADING_ALREADY_SOLD" });
+          }
+          const summary = resolvePurchaseLoadingSummary(order, others, quantity);
+          Object.assign(payload, {
+            loaded_quantity: column,
+            total_quantity: amounts.totalQuantity,
+            loading_percentage: amounts.totalQuantity > 0 ? Math.min(100, (all / amounts.totalQuantity) * 100) : 0,
+            loaded_purchase_amount: summary.loadedPurchaseFC, loaded_advance_amount: summary.loadedAdvanceFC,
+            loaded_purchase_local: summary.loadedPurchaseLC, loaded_advance_local: summary.loadedAdvanceLC,
+            remaining_loading_balance: summary.remainingLoadingFC,
+          });
+          const workflow = { ...(formData.workflow || {}) } as Record<string, any>;
+          const containers = loadings.filter((row) => (row.id === id ? quantity : originalLoadedQuantity(row)) > 0).length;
+          const left = Math.max(0, amounts.totalQuantity - all);
+          Object.assign(workflow, { totalQuantity: amounts.totalQuantity, loadedQuantity: all, remainingQuantity: left });
+          workflow.loadedContainers = Math.max(containers, Number(workflow.loadedContainers || 0));
+          if (all > 0) workflow.containerStatus = left > 0 ? "Partially Loaded" : "Fully Loaded";
+          await sql`update purchase_orders set form_data = ${sql.json({ ...formData, workflow })} where id = ${existing.purchase_order_id}::uuid`;
+        }
+      }
       const rows = await sql`
         update purchase_loading_records
         set ${sql(payload as any)}
@@ -127,7 +171,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           where plr.id = ${id}::uuid and l.source_type = 'purchase_booking' and l.source_id = plr.id and l.deleted_at is null and l.lane_status = 'loaded'`;
       }
       return rows[0] || null;
-    });
+    }));
 
     if (!updated) {
       return apiError("UPDATE_FAILED", "Failed to update purchase loading record", 500);
