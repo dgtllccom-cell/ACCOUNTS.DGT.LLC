@@ -265,3 +265,16 @@ it.each([["credit", "Credit", "Purchase Booking Credit"], ["endorsement", "Endor
     expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
   }
 );
+
+it("View of a local purchase opens the new bill page from Credit and from Final, and Final takes no payment", async () => {
+  localRecords = [{ id: "44444444-4444-4444-8444-444444444444", journal_serial_no: "LP-JRN-TEST-1", status: "posted", posting_status: "posted", final_cost: 1000, purchase_cost: 1000, purchase_currency: "AED", payment_mode: "Credit", goods_name: "Walnuts", origin_country_name: "China", loading_date: "2026-12-31", country_name: "United Arab Emirates", sales_account_no: "CR-1", purchase_account_no: "DR-1", resolved_cr_account_name: "Payable Supplier",
+    line_items: [{ goodsName: "Walnuts", brand: "DGT", size: "34-36", hsCode: "080232", origin: "China", quantityCount: 20, quantityName: "Boxes", totalGrossWeight: 205, netWeight: 200, finalCost: 1000 }] }];
+  for (const mode of ["credit", "final"] as const) {
+    render(<PurchaseOrderPaymentJournal mode={mode} source="local" paymentPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "LP-JRN-TEST-1" }));
+    const bill = await screen.findByTestId("bill-payment-screen");
+    for (const text of ["Local Purchase, Credit payment", "Payable Supplier", "34-36", "080232", "China · 31/12/2026"]) expect(bill.textContent).toContain(text);
+    if (mode === "final") expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+  }
+});

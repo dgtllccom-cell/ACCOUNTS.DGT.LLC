@@ -148,7 +148,7 @@ export function SalesBookingTransferReport({
     // verification panel (owner 31-Dec-2026): the checks, the DR / CR the transfer writes and the total
     steps: [
       [w("chk_details", "Booking details completed"), Boolean(booking)],
-      [w("chk_dr_customer", "Customer account (DR) matched"), Boolean(debit || debitCode)],
+      [w("chk_dr_customer", "Customer account (DR) matched"), Boolean(debit || debitCode) && !(readiness && readiness.sameAccount)],
       [w("chk_cr_sales", "Sales account (CR) matched"), Boolean(credit || creditCode)],
       [w("chk_goods", "Goods and amount checked"), goods.length > 0 && Number(finalTotal) > 0],
       [posted ? w("chk_posted", "Posted to Business Roznamcha") : w("chk_ready", "Ready to transfer"), posted || Boolean(readiness ? readiness.ready : onPost)],
@@ -187,6 +187,7 @@ export function SalesBookingTransferReport({
           <b>{readiness.ready ? tr("Ready to transfer") : tr("Complete the checklist first.")}</b>
           <span className="cks">{[["Customer Account (DR)", readiness.accounts], ["Sales Account (CR)", readiness.accounts], ["Goods selected", readiness.goods], ["Final Amount", readiness.amount], ["Bill report written", readiness.bill], ["Stock available", readiness.stock]]
             .map(([label, ok]) => <i key={label} className={ok ? "" : "no"}>{ok ? "✓" : "✗"} {tr(label)}</i>)}</span>
+          {readiness.sameAccount && <span data-testid="sbtr-same-account">{t(lang, "jbc.same_account", "Customer account (DR) and sales account (CR) are the same account. Choose the customer, then transfer.")}</span>}
         </div>}
         {!confirmation && !transferred && onPost && goods.length > 0 && <div className="nte y">
           <b>{tr("On Transfer / Post:")}</b>

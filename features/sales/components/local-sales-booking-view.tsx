@@ -31,6 +31,7 @@ import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { rtlLanguages } from "@/lib/i18n/languages";
 import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } from "@/lib/sales/ledger-scope";
+import { autoLocalSalesReports, reportOrAuto } from "@/lib/sales/local-sales-auto-reports";
 import {
   AlertTriangle, ArrowLeftRight, BookOpen, Boxes, Building2, Calculator, Check, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Eye, FileCheck2, FileText,
   Layers, Loader2, MapPin, NotebookPen, Package, Plus, Printer, Save, Search, Truck, UserRound, Users, X
@@ -661,6 +662,24 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
 
   const langForApi = (["en", "ur", "ar", "fa", "ps"].includes(lang) ? lang : "en") as "en" | "ur" | "ar" | "fa" | "ps";
 
+  // The four reports write themselves from the bill (as in Purchase Booking); what the user writes or picks from the
+  // Bill Report Details master always wins over the automatic text.
+  const autoReports = useMemo(() => autoLocalSalesReports({
+    billNo: posted?.salesOrderNo || draftSavedNo || "", billDate: bookingDate,
+    customerName: customerAcc?.accountName || "", customerCode: customerAcc?.accountCode || "",
+    salesName: salesAcc?.accountName || "", salesCode: salesAcc?.accountCode || "",
+    goods: items.map((it) => ({ name: it.name, qty: it.qty, unit: it.unit, lotNo: it.lotNo })),
+    netKg: totals.netKg, grossKg: totals.grossKg, total: totals.grand, currency: branchCurrency,
+    deliveryType: tt(`ls.dt_${deliveryType === "warehouse_transfer" ? "warehouse" : deliveryType}`, deliveryType),
+    deliveryDate, deliverTo: tt(`ls.dto_${deliverTo}`, deliverTo), costPaidBy: tt(`ls.cp_${costPaidBy}`, costPaidBy),
+    paymentCondition: tt(`ls.pc_${paymentCondition}`, paymentCondition), payBy: tt(`ls.pb_${payBy}`, payBy),
+    creditDays, payByDate: creditToDate, advanceAmount, remainingAmount,
+  }, tt), [posted, draftSavedNo, bookingDate, customerAcc, salesAcc, items, totals, branchCurrency, deliveryType, deliveryDate, deliverTo, costPaidBy, paymentCondition, payBy, creditDays, creditToDate, advanceAmount, remainingAmount, tt]);
+  const deliveryReportShown = reportOrAuto(deliveryReport, autoReports.delivery);
+  const paymentReportShown = reportOrAuto(paymentReport, autoReports.payment);
+  const goodsReportShown = reportOrAuto(goodsReport, autoReports.goods);
+  const billReportShown = reportOrAuto(billReport, autoReports.bill);
+
   const buildFormData = useCallback(() => {
     const goodsEntries = items.map((it, i) => ({
       rowNo: i + 1, goodsId: it.goodsId, goodsName: it.name, productName: it.name,
@@ -689,14 +708,14 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         creditDays, creditFrom, creditToDate, advancePercent: advancePct, advanceAmount, remainingAmount,
         brokerUsed: brokerYes, broker: brokerYes ? (brokerAcc?.accountName || "") : "",
         brokerAccountNo: brokerYes ? (brokerAcc?.accountCode || "") : "",
-        remarks, billReport, billReportRequired: true, goodsName: items.map((i) => i.name).join(", "),
+        remarks, billReport: billReportShown, billReportRequired: true, goodsName: items.map((i) => i.name).join(", "),
       },
       goodsEntries,
       totals: { grandFinal: totals.grand, grandPrimaryFinal: totals.grand, subtotal: totals.sub, tax: totals.tax, totalNet: totals.netKg, totalGross: totals.grossKg },
-      reports: { delivery: deliveryReport, payment: paymentReport, goods: goodsReport, bill: billReport },
+      reports: { delivery: deliveryReportShown, payment: paymentReportShown, goods: goodsReportShown, bill: billReportShown },
       saleSource: "local", saleMode: "local",
     };
-  }, [items, customerAcc, salesAcc, paymentCondition, payBy, payBankName, payRef, chequeNo, chequeDate, chequeBank, deliveryType, deliveryDate, deliverTo, costPaidBy, creditDays, creditFrom, creditToDate, advancePct, advanceAmount, remainingAmount, brokerYes, brokerAcc, remarks, billReport, totals, deliveryReport, paymentReport, goodsReport]);
+  }, [items, customerAcc, salesAcc, paymentCondition, payBy, payBankName, payRef, chequeNo, chequeDate, chequeBank, deliveryType, deliveryDate, deliverTo, costPaidBy, creditDays, creditFrom, creditToDate, advancePct, advanceAmount, remainingAmount, brokerYes, brokerAcc, remarks, totals, deliveryReportShown, paymentReportShown, goodsReportShown, billReportShown]);
 
   const buildOrderPayload = useCallback((forPost: boolean) => ({
     ...((!editLoaded?.order || (!editLoaded.order.country_id && !editLoaded.order.country_branch_id && !editLoaded.order.city_branch_id)) ? {
@@ -719,9 +738,9 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
     originalLanguage: langForApi,
   }), [customerAcc, totals, branchCurrency, items, buildFormData, langForApi, bookingDate, sellingScope, editLoaded]);
 
-  const postDisabled = !billReport.trim() || items.length === 0 || !customerAcc || !debitAccountEligible || !salesAcc || posting || Boolean(posted) || editLocked;
+  const postDisabled = !billReportShown.trim() || items.length === 0 || !customerAcc || !debitAccountEligible || !salesAcc || posting || Boolean(posted) || editLocked;
 
-  const reportForm: Record<string, string> = { loadingReport: deliveryReport, paymentReport, orderReportRemarks: goodsReport, finalBookingReport: billReport };
+  const reportForm: Record<string, string> = { loadingReport: deliveryReportShown, paymentReport: paymentReportShown, orderReportRemarks: goodsReportShown, finalBookingReport: billReportShown };
   const setReport = (field: string, value: string) => {
     ({ loadingReport: setDeliveryReport, paymentReport: setPaymentReport, orderReportRemarks: setGoodsReport, finalBookingReport: setBillReport } as Record<string, (v: string) => void>)[field]?.(value);
   };
@@ -973,7 +992,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       </div>
       {showReports && (
         <SbkCard testId="ls-report-bill" title={reportNames.finalBookingReport.title} icon={FileText}>
-          <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{inLang("final_report", billReport, savedReports.finalBookingReport) || "—"}</p>
+          <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{inLang("final_report", billReportShown, savedReports.finalBookingReport) || "—"}</p>
           {brokerYes && brokerAcc && (
             <p className="-mx-4 border-t border-slate-100 px-4 pt-2 text-xs font-semibold dark:border-slate-800">
               {tt("ls.broker_details", "Broker details")}: {[brokerAcc.companyName, brokerAcc.accountCode, brokerAcc.accountName, brokerAcc.trn && `TRN ${brokerAcc.trn}`, brokerAcc.mobile, brokerAcc.email].filter(Boolean).join(" · ")}
@@ -1027,10 +1046,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         ...(brokerYes && brokerAcc ? [[tt("ls.broker", "Broker"), `${brokerAcc.accountCode} · ${brokerAcc.accountName}`] as [string, string]] : []),
       ]}
       reports={[
-        [tt("ls.bill_report", "Bill report"), inLang("final_report", billReport, savedReports.finalBookingReport)],
-        [tt("ls.delivery_report", "Delivery report"), inLang("loading_report", deliveryReport, savedReports.loadingReport)],
-        [tt("ls.payment_report", "Payment report"), inLang("payment_report", paymentReport, savedReports.paymentReport)],
-        [tt("ls.goods_report", "Goods report"), inLang("quantity_report", goodsReport, savedReports.orderReportRemarks)],
+        [tt("ls.bill_report", "Bill report"), inLang("final_report", billReportShown, savedReports.finalBookingReport)],
+        [tt("ls.delivery_report", "Delivery report"), inLang("loading_report", deliveryReportShown, savedReports.loadingReport)],
+        [tt("ls.payment_report", "Payment report"), inLang("payment_report", paymentReportShown, savedReports.paymentReport)],
+        [tt("ls.goods_report", "Goods report"), inLang("quantity_report", goodsReportShown, savedReports.orderReportRemarks)],
         [tt("ls.booking_remarks", "Booking remarks / terms"), remarks],
       ]} />
   );
@@ -1073,7 +1092,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const checks: Array<[string, boolean, string]> = [
     [tt("sbk.chk_accounts", "Accounts (DR / CR)"), Boolean(customerAcc && salesAcc && debitAccountEligible), "accounts"],
     [tt("sbk.chk_goods", "Goods & quantity"), items.length > 0, "goods"],
-    [tt("ls.bill_report", "Bill report"), Boolean(billReport.trim()), "report"],
+    [tt("ls.bill_report", "Bill report"), Boolean(billReportShown.trim()), "report"],
   ];
 
   let left: React.ReactNode = null;
