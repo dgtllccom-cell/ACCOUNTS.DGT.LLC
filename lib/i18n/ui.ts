@@ -359,6 +359,7 @@ export type UiKey =
   | "stm.first_date"
   | "stm.last_date"
   | "stm.list_title"
+  | "stm.hidden_no_entries"
   | "stm.loading"
   | "stm.list_none"
   | "stm.usd_note"
@@ -23755,6 +23756,7 @@ const en: Dict = {
   "stm.first_date": "Start date",
   "stm.last_date": "Last date",
   "stm.list_title": "Accounts",
+  "stm.hidden_no_entries": "{n} accounts without entries are not listed — search the account to open it.",
   "stm.loading": "Loading the accounts…",
   "stm.list_none": "No account found.",
   "stm.usd_note": "Dollar columns use the latest daily rate.",
@@ -61628,6 +61630,7 @@ const ur: Dict = {
   "stm.first_date": "شروع کی تاریخ",
   "stm.last_date": "آخری تاریخ",
   "stm.list_title": "اکاؤنٹس",
+  "stm.hidden_no_entries": "{n} اکاؤنٹ جن میں کوئی انٹری نہیں، فہرست میں نہیں دکھائے گئے — کھولنے کے لیے اکاؤنٹ سرچ کریں۔",
   "stm.loading": "اکاؤنٹس لوڈ ہو رہے ہیں…",
   "stm.list_none": "کوئی اکاؤنٹ نہیں ملا۔",
   "stm.usd_note": "ڈالر کے کالم تازہ ترین روزانہ ریٹ پر ہیں۔",
@@ -99468,6 +99471,7 @@ const ar: Dict = {
   "stm.first_date": "تاريخ البداية",
   "stm.last_date": "آخر تاريخ",
   "stm.list_title": "الحسابات",
+  "stm.hidden_no_entries": "{n} حسابات بلا قيود غير معروضة في القائمة — ابحث عن الحساب لفتحه.",
   "stm.loading": "جارٍ تحميل الحسابات…",
   "stm.list_none": "لم يُعثر على حساب.",
   "stm.usd_note": "أعمدة الدولار بأحدث سعر يومي.",
@@ -137309,6 +137313,7 @@ const fa: Dict = {
   "stm.first_date": "تاریخ شروع",
   "stm.last_date": "آخرین تاریخ",
   "stm.list_title": "حساب‌ها",
+  "stm.hidden_no_entries": "{n} حساب بدون ثبت در فهرست نشان داده نشده است — برای باز کردن، حساب را جستجو کنید.",
   "stm.loading": "در حال بارگذاری حساب‌ها…",
   "stm.list_none": "حسابی یافت نشد.",
   "stm.usd_note": "ستون‌های دلار با آخرین نرخ روزانه است.",
@@ -175149,6 +175154,7 @@ const ps: Dict = {
   "stm.first_date": "د پیل نېټه",
   "stm.last_date": "وروستۍ نېټه",
   "stm.list_title": "حسابونه",
+  "stm.hidden_no_entries": "{n} حسابونه چې هېڅ ثبت نه لري په لېست کې نه ښودل کېږي — د پرانیستلو لپاره حساب ولټوئ.",
   "stm.loading": "حسابونه راوړل کېږي…",
   "stm.list_none": "حساب ونه موندل شو.",
   "stm.usd_note": "د ډالر ستنې د وروستي ورځني نرخ له مخې دي.",

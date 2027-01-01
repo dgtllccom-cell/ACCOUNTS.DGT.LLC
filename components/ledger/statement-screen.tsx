@@ -62,7 +62,7 @@ export function StatementPaper({ data, onClose }: { data: StatementData; onClose
 }
 
 /** The accounts of the chosen country / branch, before one is opened. */
-export function LedgerList({ rows, usd, rates, loading, onOpen }: { rows: AccountLedger[]; usd: boolean; rates: Record<string, number>; loading: boolean; onOpen: (value: string) => void }) {
+export function LedgerList({ rows, usd, rates, loading, onOpen, hidden = 0 }: { rows: AccountLedger[]; usd: boolean; rates: Record<string, number>; loading: boolean; onOpen: (value: string) => void; hidden?: number }) {
   const s = useErpScreen("stm");
   const columns = useMemo<Column[]>(() => [
     { key: "code", label: s.t("account_manual", "Account No. / Manual No."), w: 11 }, { key: "name", label: s.t("account_name", "Account Name"), w: 19 }, { key: "type", label: s.t("account_type", "Account Type"), w: 10 }, { key: "branch", label: s.t("branch_country", "Branch / Country"), w: 13 }, { key: "currency", label: s.t("currency", "Currency"), w: 7.5 },
@@ -78,7 +78,7 @@ export function LedgerList({ rows, usd, rates, loading, onOpen }: { rows: Accoun
   return (
     <section dir={s.dir} className="jbc space-y-2" data-testid="ledger-list">
       <style dangerouslySetInnerHTML={{ __html: CHECK_CSS + CHECK_PHONE_CSS }} />
-      <div className="flex items-center gap-2.5"><h3 className="flex-1">{s.t("list_title", "Accounts")}<em>{rows.length}</em></h3><TableSettings prefs={prefs} title={s.t("list_title", "Accounts")} /></div>
+      <div className="flex items-center gap-2.5"><h3 className="flex-1">{s.t("list_title", "Accounts")}<em>{rows.length}</em></h3>{hidden > 0 ? <span data-testid="ledger-list-hidden" className="text-xs font-semibold text-slate-500">{s.t("hidden_no_entries", "{n} accounts without entries are not listed — search the account to open it.").replace("{n}", String(hidden))}</span> : null}<TableSettings prefs={prefs} title={s.t("list_title", "Accounts")} /></div>
       <CheckTable prefs={prefs} head="#1b2f7a" rows={body} onOpen={(r) => onOpen(r.id!)} empty={loading ? s.t("loading", "Loading the accounts…") : s.t("list_none", "No account found.")} rowTestId="ledger-list-row" />
       {usd ? <p className="m-0 text-xs text-slate-700 dark:text-slate-200">{s.t("usd_note", "Dollar columns use the latest daily rate.")}</p> : null}
       {rows.length ? <div className="flex justify-end px-1"><GmailPagination total={rows.length} {...gp.pager} /></div> : null}

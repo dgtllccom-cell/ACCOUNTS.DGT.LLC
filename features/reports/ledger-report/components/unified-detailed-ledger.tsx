@@ -5,7 +5,7 @@ import { LedgerList, StatementHead, StatementPaper, useAccountFacts } from "@/co
 import type { Cell, Column, Row } from "@/lib/bill-check/sections";
 import { CHECK_CSS, CHECK_PHONE_CSS } from "@/lib/bill-check/style";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
-import type { AccountLedger } from "@/lib/reports/ledger-list";
+import { orderLedgerList, type AccountLedger } from "@/lib/reports/ledger-list";
 import { sideOf, type StatementData } from "@/lib/reports/ledger-paper";
 import { localizeGoods, localizeName } from "@/lib/i18n/transliteration";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
@@ -501,6 +501,10 @@ export function UnifiedDetailedLedgerView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tv only depends on the language
   }, [visibleOptions, ledgerRows, facts, lang]);
 
+  // Owner rule 1-Jan-2027: accounts with a DR / CR balance on top, accounts that had entries but now stand at zero below,
+  // accounts without any entry left out of the list (still found and opened from the account search above).
+  const listShown = useMemo(() => orderLedgerList(accountList), [accountList]);
+
   // ── Head of the statement: customer, logo and dates, company of the account's branch ──
   const [brand, setBrand] = useState<Awaited<ReturnType<typeof resolveLedgerBranding>> | null>(null);
   useEffect(() => {
@@ -910,7 +914,7 @@ export function UnifiedDetailedLedgerView() {
       </div>
 
       {!selectedLedgerId ? (
-        <LedgerList rows={accountList} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} />
+        <LedgerList rows={listShown.rows} hidden={listShown.hidden} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} />
       ) : (
         <>
           {statement ? <StatementHead data={statement} count={calculatedTotals.lines.length} /> : null}
