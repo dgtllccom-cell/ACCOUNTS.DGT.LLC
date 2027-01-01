@@ -356,6 +356,8 @@ const nextConfig: NextConfig = {
     // validated against the actual VPS build environment.
     preloadEntriesOnStart: true,
     webpackBuildWorker: false,
+    // the build grew past the memory of the server (1-Jan-2027: killed there, fine on GitHub): webpack lets go of what it has already written
+    webpackMemoryOptimizations: true,
     workerThreads: false,
     serverActions: {
       bodySizeLimit: "100mb",
@@ -389,6 +391,8 @@ const nextConfig: NextConfig = {
       config.cache = { type: "memory" };
     } else {
       config.devtool = false;
+      // every release builds into a new folder, so a cache is never read again and only costs memory
+      config.cache = false;
     }
 
     config.infrastructureLogging = {

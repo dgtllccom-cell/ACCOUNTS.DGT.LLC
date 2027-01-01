@@ -3,7 +3,7 @@ import { beforeAll, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
 const state = vi.hoisted(() => ({ sql: null as any }));
-vi.mock("@/lib/db/local-postgres", () => ({ withLocalPg: async (fn: any) => fn(state.sql) }));
+vi.mock("@/lib/db/local-postgres", () => ({ withLocalPg: async (fn: any) => fn(state.sql), withReadPg: async (fn: any) => fn(state.sql) }));
 vi.mock("@/lib/services/ledger-report-service", () => ({ ledgerReportService: { listLedgers: async () => [{ ledgerId: "d", accountCode: "ACC-44", accountPhone: "+971", ledgerCurrency: "AED" }] } }));
 import { loadBookingTransferHistory } from "@/lib/services/booking-transfer-history-service";
 

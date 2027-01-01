@@ -37,6 +37,26 @@ describe.skipIf(!local)("parties and lists of a transport entry", () => {
     login({ roles: ["country_admin"], permissions: ["purchases:read"], operationalDomains: ["business"] });
     expect(numbers(await get("accountQuery=TST-EP"))).toEqual(["TST-EP-1", "TST-EP-2"]);
   }, 60_000);
+  it("an account without a company takes one: linked once, audited, listed from then on; another country's company is refused", async () => {
+    const { NextRequest } = await import("next/server"), route = await import("@/app/api/erp/purchases/loading-parties/route");
+    const C1 = id(955), C2 = id(956);
+    await sql`alter table companies add column if not exists country_branch_id uuid, add column if not exists city_branch_id uuid`;
+    await sql`create unique index if not exists account_companies_pair on account_companies (account_id, company_id)`;
+    await sql`delete from account_companies where account_id = ${B}`;
+    await sql`set session_replication_role = replica`;
+    await sql`insert into profiles ${sql({ id: id(7), full_name: "Sample User" })} on conflict do nothing`;
+    await sql`delete from companies where id in (${C1}, ${C2})`;
+    for (const [c, country] of [[C1, CO], [C2, id(957)]] as const) await sql`insert into companies ${sql({ id: c, name: `Sample Company ${c.slice(-3)}`, country_id: country })}`;
+    await sql`set session_replication_role = origin`;
+    const link = async (companyId: string) => { const res = await route.POST(new NextRequest("http://localhost/api", { method: "POST", body: JSON.stringify({ accountId: B, companyId }) })); return { status: res.status, body: await res.json() as any }; };
+    login({ roles: ["country_admin"], permissions: ["purchases:read"], operationalDomains: ["business"] });
+    expect((await link(C1)).status).toBe(403);
+    login({ roles: ["country_admin"], permissions: ["purchases:read", "purchases:update"], operationalDomains: ["business"] });
+    const first = await link(C1); expect(first.status, JSON.stringify(first.body)).toBe(201); expect(first.body.data.companies.map((c: any) => c.id)).toEqual([C1]);
+    expect((await link(C1)).status).toBe(201);
+    expect((await sql`select 1 from account_companies where account_id = ${B}`).length).toBe(1);
+    expect((await link(C2)).status).toBe(404);
+  }, 60_000);
   it("the new lists of Settings can be stored", async () => {
     await sql.begin(async (tx: any) => { for (const kind of ["booking_company_type", "booking_company", "vessel_name", "transport_company", "airline", "rail_operator", "truck_type", "quantity_name", "truck_name"]) await tx`insert into erp_option_masters (kind, code, name) values (${kind}, 'TST-X', 'TST-X')`; throw new Error("undo"); }).catch((e: Error) => expect(e.message).toBe("undo"));
   });

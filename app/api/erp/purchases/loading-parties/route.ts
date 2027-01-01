@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
-import { apiOk, ApiClientError, handleApiError } from "@/lib/api/response";
-import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
+import { apiCreated, apiOk, ApiClientError, handleApiError } from "@/lib/api/response";
+import { authorizeApiScope, recordInHierarchyScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { hasRolePermission } from "@/lib/permissions/middleware";
 import { isShippingDomainOnly } from "@/lib/permissions/shipping-explicit-gate";
-import { allowedRowDomains } from "@/lib/permissions/domain-scope";
-import { withReadPg } from "@/lib/db/local-postgres";
+import { allowedRowDomains, rowInSessionDomain } from "@/lib/permissions/domain-scope";
+import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import { bookingAccountNumbers } from "@/lib/purchases/loading-party-links";
 import { accountByNumber, accountCompanies, type CompanyLite, type LinkedAccount } from "@/lib/accounts/account-companies";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -14,14 +14,60 @@ import { localizeRecordNames } from "@/lib/i18n/localize-records";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 /**
- * Purchase Loading — parties (Issue #672). Read only; the choices are saved per loading entry by
- * /api/erp/purchases/loading-records, which checks every company against its account again.
+ * Loading parties (Issue #672) of Purchase, Sales and Shipping. The choices are saved per loading entry by the loading
+ * routes, which check every company against its account again.
  *   GET ?purchaseOrderId=…  → the booking's DR (purchase) and CR (sales) accounts with their linked companies
  *   GET ?accountQuery=…     → accounts in the user's scope matching a name or code, each with its linked companies
  *                             (Notify Party / Importer / Exporter)
  *   GET ?customerId=…       → the account number of a customer (transport entries of the Shipping side)
+ *   POST { accountId, companyId } → links an existing company to an account that lacks it (owner 1-Jan-2027: an account
+ *                             without a company could not be used as a party at all)
  */
 export const dynamic = "force-dynamic";
+
+type Session = Awaited<ReturnType<typeof requireErpSession>>;
+/** The side this login works for: a purchase or sales loading, else the transport entries of Shipping. */
+const sideOf = (session: Session, action: "read" | "update") =>
+  hasRolePermission(session, "purchases", action) ? "purchases" : hasRolePermission(session, "sales", action) ? "sales" : "shipping_records";
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await requireErpSession();
+    const side = sideOf(session, "update");
+    authorizeApiScope(session, { resource: side, action: "update" });
+    const body = z.object({ accountId: z.string().uuid(), companyId: z.string().uuid() }).parse(await req.json());
+    const domains = side !== "shipping_records" && !isShippingDomainOnly(session) ? null : allowedRowDomains(session);
+    const scope = sessionSqlScope(session);
+    const result = await withLocalPg((db) => db.begin(async (sql) => {
+      const [account] = await sql`
+        select ea.id::text as id from public.enterprise_accounts ea
+        where ea.id = ${body.accountId}::uuid and ea.deleted_at is null and (${sqlScopeCondition(sql, scope, "ea")})
+          ${domains ? sql`and ea.operational_domain in ${sql(domains)}` : sql``}`;
+      if (!account) throw new ApiClientError("This account is not available.", { status: 404, code: "ACCOUNT_NOT_FOUND" });
+      const [company] = await sql`
+        select c.id::text as id, c.country_id::text as country_id, c.country_branch_id::text as country_branch_id, c.city_branch_id::text as city_branch_id,
+          cb.operational_domain as domain
+        from public.companies c left join public.city_branches cb on cb.id = c.city_branch_id
+        where c.id = ${body.companyId}::uuid and c.deleted_at is null`;
+      // the same companies the company list offers this login: its country's, and a branch's company only inside its own branches
+      const visible = company && (session.isSuperAdmin || ((!session.countryIds.length || session.countryIds.includes(company.country_id))
+        && (!company.city_branch_id || (rowInSessionDomain(session, company.domain ?? "business") && recordInHierarchyScope(session, company as never)))));
+      if (!visible) throw new ApiClientError("This company is not available.", { status: 404, code: "COMPANY_NOT_FOUND" });
+      const before = (await accountCompanies(sql, [body.accountId]))[body.accountId] ?? [];
+      if (!before.some((c) => c.id === body.companyId)) {
+        await sql`insert into public.account_companies (account_id, company_id, created_at) values (${body.accountId}::uuid, ${body.companyId}::uuid, now())
+          on conflict (account_id, company_id) do nothing`;
+        await sql`insert into public.audit_logs (actor_id, action, entity_table, entity_id, before, after)
+          values (${session.userId}::uuid, 'loading_parties.company_link', 'enterprise_accounts', ${body.accountId}::uuid, null, ${sql.json({ companyId: body.companyId } as never)})`;
+      }
+      return { companies: (await accountCompanies(sql, [body.accountId]))[body.accountId] ?? [] };
+    }));
+    if (!result) throw new ApiClientError("Loading storage is not configured.", { status: 503, code: "STORAGE_UNAVAILABLE" });
+    return apiCreated(result);
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,8 +76,9 @@ export async function GET(req: NextRequest) {
     const accountQuery = (params.get("accountQuery") ?? "").trim().slice(0, 80);
     const customerId = params.get("customerId");
     // the account search serves the transport entries of the Shipping side too; a purchase order stays with Purchase
-    const own = accountQuery || customerId ? hasRolePermission(session, "purchases", "read") : true;
-    authorizeApiScope(session, { resource: own ? "purchases" : "shipping_records", action: "read" });
+    const side = accountQuery || customerId ? sideOf(session, "read") : "purchases";
+    const own = side !== "shipping_records";
+    authorizeApiScope(session, { resource: side, action: "read" });
     // a Shipping login finds the accounts of its own side only, as in the account list
     const domains = own && !isShippingDomainOnly(session) ? null : allowedRowDomains(session);
     const purchaseOrderId = params.get("purchaseOrderId");

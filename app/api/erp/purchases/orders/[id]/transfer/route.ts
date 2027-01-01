@@ -7,7 +7,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createApiSupabaseClient, requireSupabaseData, writeAuditLog } from "@/lib/api/supabase";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getDbUrl, withLocalPg } from "@/lib/db/local-postgres";
+import { getDbUrl, withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import type { LedgerTransferPreview } from "@/lib/purchases/ledger-transfer-preview";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields } from "@/lib/i18n/localize-records";
@@ -612,7 +612,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       throw new ApiClientError("Ledger Transfer preview needs the database connection.", { status: 503, code: "DB_UNAVAILABLE" });
     }
     // Scope check on the bill's own country and branch, before anything is read for preview.
-    const scopeRows = await withLocalPg((sql) => sql`
+    const scopeRows = await withReadPg((sql) => sql`
       select country_id, country_branch_id, city_branch_id
       from purchase_orders
       where id = ${params.id}::uuid and deleted_at is null

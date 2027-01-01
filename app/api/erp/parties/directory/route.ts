@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
       query,
       limit,
       offset,
-      lang
+      lang,
+      session
     });
 
     return apiOk(result);

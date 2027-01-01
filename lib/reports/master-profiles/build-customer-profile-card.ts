@@ -13,8 +13,9 @@ import type { MasterProfileConfig, ProfileCardField } from "@/lib/reports/open-m
 import type { DocumentBranding } from "@/lib/reports/resolve-document-branding";
 import type { PartyAffiliationSummary } from "@/lib/services/party-360-service";
 import { buildAccountProfileCardConfig } from "./build-account-profile-card";
+import { accountCardExtras } from "./account-card-record";
 import { makeT, fmtDate, type Lang } from "./shared";
-import { translateOptionLabel } from "@/lib/i18n/option-labels";
+import { customerWord } from "@/lib/customers/customer-words";
 
 export type CustomerProfileCardRecord = {
   customer: {
@@ -55,6 +56,8 @@ export type CustomerProfileCardRecord = {
   };
   /** GET /api/erp/parties/360-summary?customerId=… (null when unavailable) */
   summary: PartyAffiliationSummary | null;
+  /** GET /api/erp/accounting/accounts/[id]?usage=1 of the person's first account (null when unavailable) */
+  account?: Record<string, unknown> | null;
 };
 
 const clean = (value: unknown): string | null => {
@@ -77,6 +80,7 @@ export function buildCustomerProfileCardConfig(
   const m = r.meta || {};
   const s = r.summary;
   const account = s?.accounts?.[0];
+  const extra = r.account ? accountCardExtras(r.account) : null;
   const company = s?.companies?.[0];
   const customerNumber = clean(c.person_code) || clean(m.customerAccountNumber);
   const status = clean(m.status) || (c.is_active === false ? "Inactive" : "Active");
@@ -92,13 +96,14 @@ export function buildCustomerProfileCardConfig(
     new Set([clean(m.companyBusinessType), ...(s?.companies || []).map((co) => clean(co.businessType))].filter((x): x is string => Boolean(x))),
   );
 
+  const opt = (value: unknown) => (clean(value) ? customerWord(lang, clean(value)) : null);
   const config = buildAccountProfileCardConfig(
     {
       accountId: account?.id || c.id,
       accountCode: clean(account?.code) || customerNumber || c.id.slice(0, 8).toUpperCase(),
       accountName: clean(account?.name) || c.customer_name,
-      accountType: clean(account?.domain),
-      accountCategory: clean(account?.scope),
+      accountType: opt(account?.domain),
+      accountCategory: opt(account?.scope),
       status,
       currency: clean(account?.currency),
       createdAt: c.created_at,
@@ -125,13 +130,14 @@ export function buildCustomerProfileCardConfig(
       })),
       remarks,
       activities,
+      hidden: [],
+      ...(extra ? { manualNo: extra.manualNo, company: extra.company, usage: extra.usage } : {}),
     },
     branding,
     lang,
   );
 
   const pc = config.profileCard!;
-  const opt = (value: unknown) => (clean(value) ? translateOptionLabel(lang, clean(value)) : null);
   const field = (label: string, value: unknown): ProfileCardField => ({ label, value: clean(value) });
   const docs = m.documents || [];
 
@@ -161,8 +167,7 @@ export function buildCustomerProfileCardConfig(
   contactRows.push(field(tt("acctprof.f_city_country", "City / Country"), location));
   pc.contact = contactRows;
 
-  pc.business = [
-    field(tt("acctprof.f_company", "Company Name"), clean(company?.legalName) || clean(company?.name) || m.companyName || c.company_name),
+  if (!extra?.company) pc.business = [
     field(tt("acctprof.f_business_type", "Business Type"), clean(company?.businessType) || m.companyBusinessType),
     field(tt("acctprof.f_owner", "Owner"), clean(company?.ownerName) || c.contact_person),
     field(tt("acctprof.f_trade_license", "Trade License No."), m.companyRegNo),
@@ -181,8 +186,9 @@ export function buildCustomerProfileCardConfig(
     [tt("acctprof.e_clearing", "Clearing Agents"), s?.clearingAgents?.length, null],
   ];
 
+  const used = extra?.usage?.length ? config.profileCard?.extraTables?.[0] : undefined;
   pc.extraTables = [
-    {
+    used ?? {
       title: tt("acctprof.sec_erp", "ERP Connections / Usage"),
       columns: [tt("acctprof.b_no", "No."), tt("acctprof.e_module", "Module (ERP)"), tt("acctprof.e_records", "Records"), tt("acctprof.e_last_used", "Last Used")],
       rows: erpRows.map(([label, n, last], i) => [String(i + 1), label, count(n), last ? fmtDate(last) : null]),
