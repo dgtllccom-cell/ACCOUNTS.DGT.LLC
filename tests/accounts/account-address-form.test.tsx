@@ -105,6 +105,23 @@ it("opens a kept form with every field and keeps it again without making an acco
   const [url, sent] = vi.mocked(apiPost).mock.calls[0] as [string, any];
   expect(url).toBe("/api/erp/accounting/account-drafts"); expect(sent.id).toBe("D1");
   expect(sent.body).toMatchObject({ name: "Sample Agent", category: "AG", categoryId: "cat-ag", cityBranchId: "dubai", addressCityId: "mum", fullAddress: "Office 5", companyId: "co", contacts: form.contacts });
+  // the message that it is kept is not shown as an error, the address says what is empty, and there is a way back beside Save
+  await waitFor(() => expect(screen.getAllByText(/pending table/i).every((el) => !/rose|ffc9c4/.test(el.className))).toBe(true));
+  expect(screen.queryByTestId("address-gaps")).toBeNull();
+  expect(screen.getByTestId("save-box-back")).toBeTruthy(); expect(screen.getByTestId("form-back")).toBeTruthy();
   const { accountNameNames: _names, ...fields } = form; // the name box may add its own suggestions meanwhile
   expect(sent.form).toMatchObject(fields);
+});
+
+it("says which parts of the address are empty, and still lets the form be kept", async () => {
+  const form = { primaryType: "customers_trade", operationalDomain: "business", ownershipLevel: "city_branch", country: "ae", branchType: "City", branch: "dubai", tradeKind: "customer", accountTitle: "Customer", subType: "Business Account", category: "AG", selectedCategoryId: "cat-ag", accountName: "Sample Agent", contacts: [], addressCountryId: "in", fullAddress: "Office 5" };
+  vi.stubGlobal("React", React);
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => ({ ok: true, json: async () => input.includes("/account-drafts/D2") ? { ok: true, data: { form } }
+    : input.includes("/branches/city") ? { data: { cityBranches: [{ id: "dubai", name: "Dubai City Branch", code: "ARE-AEDU-001", country_branch_id: "cb", local_currency: "AED", city_name: "Dubai" }] } } : { ok: true, data: {} } })));
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const onBack = vi.fn();
+  render(<NewAccountSetup initialDraftId="D2" initialCountryId="ae" onBack={onBack} />);
+  await waitFor(() => expect(screen.getByTestId("address-gaps").textContent).toMatch(/State.*City.*ZIP/));
+  expect((screen.getByTestId("draft-keep") as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(screen.getByTestId("save-box-back")); expect(onBack).toHaveBeenCalledTimes(1);
 });

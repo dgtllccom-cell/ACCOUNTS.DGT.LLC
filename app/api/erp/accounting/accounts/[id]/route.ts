@@ -146,9 +146,13 @@ async function loadAccount(id: string) {
       if (companyIds.length > 0) {
         const { data: compRows } = await admin
           .from("companies")
-          .select("id, name, legal_name, company_code, country_id, registration_number, tax_number, incorporation_date, license_expiry_date, legal_structure, company_type, nature_of_business, company_status, countries(name)")
+          .select("id, name, legal_name, company_code, country_id, registration_number, tax_number, incorporation_date, license_expiry_date, legal_structure, company_type, nature_of_business, company_status, address_country_id, country_name")
           .in("id", companyIds);
 
+        // a company's own country and its address country are two fields; the one that is saved is shown
+        const landIds = [...new Set((compRows || []).map((c: any) => c.country_id || c.address_country_id).filter(Boolean))];
+        const { data: lands } = landIds.length ? await admin.from("countries").select("id, name").in("id", landIds) : { data: [] as any[] };
+        const landName = new Map((lands || []).map((c: any) => [c.id, c.name]));
         const compMap = new Map((compRows || []).map((c: any) => [c.id, c]));
 
         companies = companyIds.map((cid, idx) => {
@@ -160,7 +164,7 @@ async function loadAccount(id: string) {
             companyId: cid,
             name: comp?.name || comp?.legal_name || rawItem?.name || "Company",
             code: comp?.company_code || rawItem?.code || "",
-            country: comp?.countries?.name || rawItem?.country || "",
+            country: landName.get(comp?.country_id || comp?.address_country_id) || comp?.country_name || rawItem?.country || "",
             countryId: comp?.country_id || rawItem?.countryId || null,
             registrationNumber: comp?.registration_number ?? null, taxNumber: comp?.tax_number ?? null, incorporationDate: comp?.incorporation_date ?? null, licenseExpiry: comp?.license_expiry_date ?? null,
             legalType: comp?.legal_structure || comp?.company_type || null, activity: comp?.nature_of_business ?? null, companyStatus: comp?.company_status ?? null,

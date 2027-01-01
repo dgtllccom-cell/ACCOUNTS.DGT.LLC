@@ -11,6 +11,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import {
+  ArrowLeft,
   Calculator,
   BookOpen,
   CheckCircle2,
@@ -589,7 +590,7 @@ export function NewAccountSetup({
   const countryLocked = !initialAccountId && !erpScope.isSuperAdmin && Boolean(erpScope.lockedCountryId);
   const branchLocked = !initialAccountId && !erpScope.isSuperAdmin && erpScope.mode === "city_branch" && Boolean(erpScope.lockedCityBranchId);
   const [savedEntries, setSavedEntries] = useState<SavedEntry[]>([]);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(""), [savedText, setSavedText] = useState("");
   const [saving, setSaving] = useState(false);
   const [lastCreated, setLastCreated] = useState<AccountCreateResponse | null>(null);
   const [loadingAccount, setLoadingAccount] = useState(false);
@@ -1535,7 +1536,11 @@ export function NewAccountSetup({
     category &&
     accountName
   );
-  const saved = message?.startsWith("Saved") ?? false;
+  const saved = Boolean(message) && message === savedText;
+  const tellSaved = (text: string) => { setSavedText(text); setMessage(text); };
+  // said, not demanded: an address may be saved with what is known
+  const addressGaps = !addressCountryId ? [] : ([[addressStateId, "stateProvince"], [addressCityId, "city"], [addressPostalCode.trim(), "zipPostalCode"], [fullAddress.trim(), "fullFinalAddress"]] as [string, string][]).filter(([v]) => !v).map(([, k]) => getLabel(k, lang));
+  const goBack = onBack ?? (() => router.push("/dashboard/accounts"));
   const missing = [[country, "country"], [ownershipLevel === "country" || branch, "selectBranch"], [accountTitle, "accountTitle"], [subType, "subType"], [category, "category"], [accountName, "accountName"]].filter(([v]) => !v).map(([, k]) => getLabel(k as string, lang));
   const partDone: Record<number, boolean> = { 1: readyToSave, 2: Boolean(linkedCustomerId), 3: linkedCompanies.length > 0, 4: linkedBanks.length > 0, 5: linkedWarehouses.length > 0, 6: saved };
 
@@ -1564,7 +1569,7 @@ export function NewAccountSetup({
   async function keepForm(body: Record<string, unknown>, accept: boolean) {
     const kept = await apiPost<{ id: string }>("/api/erp/accounting/account-drafts", { id: initialDraftId ?? null, body, form: formState() });
     if (accept) await apiPost(`/api/erp/accounting/account-drafts/${kept.id}`, { action: "accept" });
-    setMessage(accept ? t(lang, "accw.accepted", "Accepted. The account is active.") : t(lang, "accw.sent", "It is in the pending table. Check it there and accept it."));
+    tellSaved(accept ? t(lang, "accw.accepted", "Accepted. The account is active.") : t(lang, "accw.sent", "It is in the pending table. Check it there and accept it."));
     setTimeout(() => window.location.assign("/dashboard/accounts/setup"), 1200);
   }
 
@@ -1698,7 +1703,7 @@ export function NewAccountSetup({
             if (accountCode) localStorage.setItem(`account_warehouse_${accountCode}`, whData);
           } catch (e) {}
         }
-        setMessage(getLabel("updatedAccountSuccess", lang));
+        tellSaved(getLabel("updatedAccountSuccess", lang));
         void fetchReport();
         setTimeout(() => {
           // a waiting account that was corrected goes back to its check page, where it is accepted
@@ -1797,7 +1802,7 @@ export function NewAccountSetup({
             localStorage.setItem(`account_warehouse_${response.accountNumber}`, whData);
           } catch (e) {}
         }
-        setMessage(
+        tellSaved(
           response.status === "pending_approval"
             ? `${getLabel("savedAccountPrefix", lang)} ${response.accountNumber} — ${t(lang, "accw.sent", "It is in the pending table. Check it there and accept it.")}`
             : `${getLabel("savedAccountPrefix", lang)} ${response.accountNumber}`
@@ -1948,7 +1953,7 @@ export function NewAccountSetup({
       )}
       {/* ── One thin bar ── */}
       <style dangerouslySetInnerHTML={{ __html: FORM_CSS }} />
-      <DemoTopBar icon={<Calculator />} title={initialAccountId ? getLabel("editAccountSetup", lang) : getLabel("newAccountReport", lang)} chips={[getLabel("draft", lang)]} onBack={onBack ?? (() => router.push("/dashboard/accounts"))} backLabel={getLabel("backToAccounts", lang) || "Back to Accounts"} testId="account-form-bar">
+      <DemoTopBar icon={<Calculator />} title={initialAccountId ? getLabel("editAccountSetup", lang) : getLabel("newAccountReport", lang)} chips={[getLabel("draft", lang)]} onBack={goBack} backLabel={getLabel("backToAccounts", lang) || "Back to Accounts"} testId="account-form-bar">
         {onBulkImport && !initialAccountId && <button type="button" onClick={onBulkImport} className={demoGhostBtn}><FileText className="h-3.5 w-3.5" aria-hidden />{t(lang, "act.bulk", "Bulk import")}</button>}
       </DemoTopBar>
 
@@ -2940,7 +2945,10 @@ export function NewAccountSetup({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <Button type="button" variant="outline" size="sm" onClick={goBack} data-testid="form-back" className="h-10 rounded-xl px-4 text-xs font-bold">
+                  <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{t(lang, "common.back", "Back")}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -3820,7 +3828,7 @@ export function NewAccountSetup({
                   ) : (
                     <>
                       <Save className="h-4 w-4" />
-                      <span>{initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</span>
+                      <span>{initialDraftId ? t(lang, "accw.correct", "Correct, accept") : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</span>
                     </>
                   )}
                 </Button>
@@ -3839,6 +3847,7 @@ export function NewAccountSetup({
               {[[getLabel("country", lang), selectedCountry ? localizeTerm(selectedCountry.name, lang) : ""], [getLabel("branchName", lang), ownershipLevel === "country" ? getLabel("countryLevel", lang) : branchInfo?.city || (branchType === "Main" ? selectedBranchName(mainBranches, branch) : "")], [getLabel("currency", lang), branchInfo?.currency || selectedCountry?.currency_code || ""], [getLabel("manualReference", lang), manualReferenceNumber]].map(([a, b]) => <div key={a} className="flex justify-between gap-3 border-b border-[#24457a] py-1"><span className="text-[#c9d5e8]">{a}</span><b className="text-end font-semibold [overflow-wrap:anywhere]"><bdi>{b || "—"}</bdi></b></div>)}
             </div>
             <p className="m-0 mt-2.5 text-xs text-[#fdeeb0]" data-testid="account-missing">{missing.length ? `${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}` : t(lang, "act.ready", "Ready to save.")}</p>
+            {addressGaps.length ? <p className="m-0 mt-1 text-xs text-[#fdeeb0]" data-testid="address-gaps">{t(lang, "accw.address_gaps", "Not filled in the address")}: {addressGaps.join(", ")}</p> : null}
             {message ? <p className={cn("m-0 mt-1 text-xs font-semibold", saved ? "text-[#a7f0c4]" : "text-[#ffc9c4]")}>{message}</p> : null}
             {initialDraftId ? <>
               <button type="button" data-testid="draft-accept" onClick={() => void saveEntry(false, true, true)} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : t(lang, "accw.correct", "Correct, accept")}</button>
@@ -3847,6 +3856,7 @@ export function NewAccountSetup({
             <button type="button" onClick={() => void saveEntry()} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</button>
             {initialAccountId ? null : <button type="button" data-testid="save-for-acceptance" onClick={() => void saveEntry(true)} disabled={!readyToSave || saving} className="mt-2 h-10 w-full rounded-lg border border-[#ffb4ad] bg-[#b42318] text-sm font-bold text-white hover:bg-[#8f1c13] disabled:cursor-default disabled:border-transparent disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{t(lang, "accw.send", "Save for acceptance (red)")}</button>}
             </>}
+            <button type="button" data-testid="save-box-back" onClick={goBack} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-white text-sm font-bold text-[#0b2a57] hover:bg-slate-100"><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />{t(lang, "common.back", "Back")}</button>
           </section>
           <AccountLiveReportPanel
             accountName={accountName}
