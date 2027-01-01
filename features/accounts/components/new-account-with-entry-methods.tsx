@@ -26,10 +26,12 @@ import { ArrowLeft, LayoutList, Plus, FileText } from "lucide-react";
 export function NewAccountWithEntryMethods({
   lang: initialLang,
   initialAccountId,
+  initialDraftId,
   initialMode,
 }: {
   lang: SupportedLanguage;
   initialAccountId?: string;
+  initialDraftId?: string;
   initialMode?: "table" | "form" | "bulk";
 }) {
   const activeLang = (useActiveLanguage() || initialLang) as SupportedLanguage;
@@ -256,6 +258,7 @@ export function NewAccountWithEntryMethods({
             <NewAccountSetup
               lang={activeLang}
               initialAccountId={currentAccountId}
+              initialDraftId={currentAccountId ? undefined : initialDraftId}
               initialCountryId={countryId || erpScope.lockedCountryId || erpScope.countryIds[0] || undefined}
               initialBranchType={scopeLevel === "main_branch" ? "Main" : "City"}
               initialBranchId={branchId || undefined}

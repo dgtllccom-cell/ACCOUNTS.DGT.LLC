@@ -21,22 +21,39 @@ export async function decideWaitingAccount(accountId: string, action: "accept" |
 }
 
 type Info = { waiting: boolean; inChain: boolean; canDecide: boolean; preparedBy: string | null; code: string; name: string; preparedAt?: string | null; country?: string | null; branch?: string | null; domain?: string | null; category?: string | null; contacts?: Array<{ type: string; value: string }>; address?: string | null };
-type Waiting = { accountId: string; accountCode: string; accountName: string; status?: string | null; countryName?: string | null; branchName?: string | null; cityBranchName?: string | null; mobile?: string | null; contacts?: Array<{ type: string; value: string }> | null; accountCategory?: string | null; creatorName?: string | null; createdAt?: string | null };
+type Waiting = { accountId: string; accountCode: string; accountName: string; status?: string | null; countryName?: string | null; branchName?: string | null; cityBranchName?: string | null; mobile?: string | null; contacts?: Array<{ type: string; value: string }> | null; accountCategory?: string | null; creatorName?: string | null; createdAt?: string | null; /** a filled form, not an account yet */ draft?: boolean };
+
+/** A filled form becomes an account only here, when a person accepts it. */
+async function acceptDraft(id: string, failed: string): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/erp/accounting/account-drafts/${id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "accept" }) });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.ok ? null : [failed, json?.error?.message].filter(Boolean).join(" ");
+  } catch (e) {
+    return e instanceof Error ? `${failed} ${e.message}` : failed;
+  }
+}
 
 /**
  * "New accounts waiting" (owner, 1 Jan 2027): a table of its own on top of Account Setup. Every new account comes here first; the accepted ones
  * leave it and stand in the register below. Each row: open and check, or tick and accept several together.
  */
-export function WaitingAccountsPanel({ rows, loading = false, onView, onChanged }: { rows: Waiting[]; loading?: boolean; onView: (accountId: string) => void; onChanged: () => void | Promise<void> }) {
-  const s = useErpScreen("accw"), waiting = rows.filter((r) => isWaiting(r.status)).sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
+export function WaitingAccountsPanel({ rows, loading = false, onView, onChanged }: { rows: Waiting[]; loading?: boolean; onView: (accountId: string, draft?: boolean) => void; onChanged: () => void | Promise<void> }) {
+  const s = useErpScreen("accw"), [drafts, setDrafts] = useState<Waiting[]>([]);
+  const loadDrafts = useCallback(async () => {
+    const json = await fetch(`/api/erp/accounting/account-drafts?lang=${s.lang}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    setDrafts((json?.data?.rows ?? []).map((d: any) => ({ accountId: d.id, accountCode: "", accountName: d.name, draft: true, countryName: d.country_name, branchName: d.branch_name, contacts: d.contacts, accountCategory: d.category, creatorName: d.created_by_name, createdAt: d.createdAt })));
+  }, [s.lang]);
+  useEffect(() => { void loadDrafts(); }, [loadDrafts]);
+  const waiting = [...drafts, ...rows.filter((r) => isWaiting(r.status))].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
   const [ticked, setTicked] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState(false), [errors, setErrors] = useState<string[]>([]);
   const picked = waiting.filter((r) => ticked[r.accountId]), allTicked = waiting.length > 0 && picked.length === waiting.length;
   const place = (r: Waiting) => [r.countryName, r.cityBranchName || r.branchName].filter(Boolean).join(" · ");
   const accept = async (list: Waiting[]) => {
     if (!window.confirm(`${s.t("confirm_all", "Accept these accounts? They become active.")}\n\n${list.map((r) => `• ${r.accountName} (${place(r)})`).join("\n")}`)) return;
     setBusy(true); const wrong: string[] = [];
-    for (const r of list) { const w = await decideWaitingAccount(r.accountId, "accept", s.t("failed", "It was not saved.")); if (w) wrong.push(`${r.accountName}: ${w}`); }
-    setErrors(wrong); setTicked({}); setBusy(false); await onChanged();
+    for (const r of list) { const failed = s.t("failed", "It was not saved."), w = r.draft ? await acceptDraft(r.accountId, failed) : await decideWaitingAccount(r.accountId, "accept", failed); if (w) wrong.push(`${r.accountName}: ${w}`); }
+    setErrors(wrong); setTicked({}); setBusy(false); await Promise.all([loadDrafts(), onChanged()]);
   };
   const th = "px-3 py-2 text-start text-xs font-bold whitespace-nowrap", td = "px-3 py-2 align-middle";
   return (
@@ -58,13 +75,13 @@ export function WaitingAccountsPanel({ rows, loading = false, onView, onChanged 
               {waiting.map((r) => (
                 <tr key={r.accountId} className="border-t border-red-200 bg-[#fdeceb]">
                   <td className={td}><input type="checkbox" checked={Boolean(ticked[r.accountId])} onChange={(e) => setTicked((o) => ({ ...o, [r.accountId]: e.target.checked }))} aria-label={r.accountName} className="h-4 w-4" /></td>
-                  <td className={`${td} min-w-[150px]`}><b><bdi>{r.accountName}</bdi></b><br /><bdi dir="ltr" className="text-xs text-slate-600">{r.accountCode}</bdi></td>
-                  <td className={td}><button type="button" onClick={() => onView(r.accountId)} data-testid="waiting-view" className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1b2f7a] px-4 text-sm font-bold text-white hover:bg-[#142459]"><Eye className="h-4 w-4" aria-hidden />{s.t("view", "View and check")}</button></td>
+                  <td className={`${td} min-w-[150px]`}><b><bdi>{r.accountName}</bdi></b><br />{r.draft ? <span className="text-xs text-slate-600">{s.t("filled_form", "Filled form, no account number yet")}</span> : <bdi dir="ltr" className="text-xs text-slate-600">{r.accountCode}</bdi>}</td>
+                  <td className={td}><button type="button" onClick={() => onView(r.accountId, r.draft)} data-testid="waiting-view" className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1b2f7a] px-4 text-sm font-bold text-white hover:bg-[#142459]"><Eye className="h-4 w-4" aria-hidden />{s.t("view", "View and check")}</button></td>
                   <td className={td}><bdi>{place(r) || "-"}</bdi></td>
                   <td className={td}>{r.accountCategory ? translateValue(s.lang, r.accountCategory) : "-"}</td>
                   <td className={`${td} whitespace-nowrap`}><bdi dir="ltr">{r.mobile || r.contacts?.find((c) => /mobile|whatsapp|phone/i.test(c.type))?.value || "-"}</bdi></td>
                   <td className={td}><bdi>{r.creatorName || "-"}</bdi></td>
-                  <td className={`${td} whitespace-nowrap`}>{r.createdAt ? dateText(r.createdAt.slice(0, 10), s.lang) : "-"}</td>
+                  <td className={`${td} whitespace-nowrap`}>{r.createdAt ? dateText(String(r.createdAt).slice(0, 10), s.lang) : "-"}</td>
                 </tr>
               ))}
             </tbody>

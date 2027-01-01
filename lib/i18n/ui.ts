@@ -13191,7 +13191,7 @@ export type UiKey =
   | "asr.col_branch_serial" | "asr.col_category" | "asr.col_country_serial" | "asr.col_current_balance"
   | "asr.col_customer_account" | "asr.col_manual_ref" | "asr.col_opening_credit" | "asr.col_opening_debit"
   | "asr.col_owner" | "asr.col_parent_account" | "asr.col_sad_code" | "asr.countries" | "asr.country"
-  | "accw.waiting" | "accw.hint" | "accw.prepared_by" | "accw.accept" | "accw.reject" | "accw.edit" | "accw.accepted" | "accw.rejected" | "accw.confirm_reject" | "accw.in_chain" | "accw.no_right" | "accw.send" | "accw.failed" | "accw.table_title" | "accw.none" | "accw.tick_all" | "accw.name" | "accw.check" | "accw.place" | "accw.mobile" | "accw.date" | "accw.sent" | "shipq.title" | "shipq.business" | "shipq.business_note" | "shipq.shipping" | "shipq.shipping_note" | "shipq.cancel" | "accw.view" | "accw.accept_all" | "accw.confirm_all" | "accw.correct" | "accw.fix" | "accw.next" | "accw.country" | "accw.branch" | "accw.section" | "accw.category" | "accw.address" | "accw.business" | "accw.shipping" | "act.waiting"
+  | "accw.waiting" | "accw.hint" | "accw.prepared_by" | "accw.accept" | "accw.reject" | "accw.edit" | "accw.accepted" | "accw.rejected" | "accw.confirm_reject" | "accw.in_chain" | "accw.no_right" | "accw.send" | "accw.failed" | "accw.keep" | "accw.filled_form" | "accw.table_title" | "accw.none" | "accw.tick_all" | "accw.name" | "accw.check" | "accw.place" | "accw.mobile" | "accw.date" | "accw.sent" | "shipq.title" | "shipq.business" | "shipq.business_note" | "shipq.shipping" | "shipq.shipping_note" | "shipq.cancel" | "accw.view" | "accw.accept_all" | "accw.confirm_all" | "accw.correct" | "accw.fix" | "accw.next" | "accw.country" | "accw.branch" | "accw.section" | "accw.category" | "accw.address" | "accw.business" | "accw.shipping" | "act.waiting"
   | "asr.currency" | "asr.customers" | "asr.dashboard" | "asr.edit" | "asr.excel" | "asr.expense_accounts"
   | "asr.finance" | "asr.generated_on" | "asr.loading" | "asr.new_account" | "asr.new_account_entry"
   | "asr.new_this_month" | "asr.no_accounts" | "asr.of" | "asr.pdf" | "asr.print" | "asr.print_title"
@@ -38158,6 +38158,8 @@ const en: Dict = {
   "accw.no_right": "Your login cannot accept accounts.",
   "accw.send": "Save for acceptance (red)",
   "accw.failed": "It was not saved.",
+  "accw.keep": "Keep the changes, accept later",
+  "accw.filled_form": "Filled form, no account number yet",
   "accw.table_title": "New accounts: pending table",
   "accw.none": "No new account is waiting.",
   "accw.tick_all": "Tick all",
@@ -75971,6 +75973,8 @@ const ur: Dict = {
   "accw.no_right": "آپ کے لاگ اِن کو اکاؤنٹ قبول کرنے کی اجازت نہیں۔",
   "accw.send": "قبولیت کے لیے محفوظ کریں (لال)",
   "accw.failed": "یہ محفوظ نہیں ہوا۔",
+  "accw.keep": "تبدیلی رکھیں، بعد میں قبول کریں",
+  "accw.filled_form": "بھرا ہوا فارم، اکاؤنٹ نمبر ابھی نہیں بنا",
   "accw.table_title": "نئے اکاؤنٹ: پینڈنگ ٹیبل",
   "accw.none": "کوئی نیا اکاؤنٹ انتظار میں نہیں۔",
   "accw.tick_all": "سب پر نشان لگائیں",
@@ -113798,6 +113802,8 @@ const ar: Dict = {
   "accw.no_right": "لا يملك حسابك صلاحية قبول الحسابات.",
   "accw.send": "حفظ بانتظار القبول (أحمر)",
   "accw.failed": "لم يتم الحفظ.",
+  "accw.keep": "احتفظ بالتغييرات، والقبول لاحقًا",
+  "accw.filled_form": "نموذج معبأ، لا يوجد رقم حساب بعد",
   "accw.table_title": "حسابات جديدة: جدول الانتظار",
   "accw.none": "لا يوجد حساب جديد في الانتظار.",
   "accw.tick_all": "تحديد الكل",
@@ -151675,6 +151681,8 @@ const fa: Dict = {
   "accw.no_right": "ورود شما اجازه پذیرش حساب را ندارد.",
   "accw.send": "ذخیره برای پذیرش (قرمز)",
   "accw.failed": "ذخیره نشد.",
+  "accw.keep": "تغییرات بماند، پذیرش بعداً",
+  "accw.filled_form": "فرم پرشده، هنوز شماره حساب ندارد",
   "accw.table_title": "حساب‌های جدید: جدول انتظار",
   "accw.none": "هیچ حساب جدیدی در انتظار نیست.",
   "accw.tick_all": "انتخاب همه",
@@ -189550,6 +189558,8 @@ const ps: Dict = {
   "accw.no_right": "ستاسو ننوتل د حساب منلو اجازه نه لري.",
   "accw.send": "د منلو لپاره خوندي کړئ (سور)",
   "accw.failed": "خوندي نه شو.",
+  "accw.keep": "بدلونونه وساتئ، وروسته یې ومنئ",
+  "accw.filled_form": "ډک شوی فورم، د حساب شمېره لا نشته",
   "accw.table_title": "نوي حسابونه: د انتظار جدول",
   "accw.none": "هېڅ نوی حساب په انتظار کې نشته.",
   "accw.tick_all": "ټول نښه کړئ",

@@ -346,6 +346,7 @@ const FORM_CSS = `.acct-part{display:grid;gap:12px;min-width:0;padding:10px 16px
 export function NewAccountSetup({
   lang: propLang,
   initialAccountId,
+  initialDraftId,
   initialCountryId,
   initialBranchType,
   initialBranchId,
@@ -354,6 +355,8 @@ export function NewAccountSetup({
 }: {
   lang?: SupportedLanguage;
   initialAccountId?: string;
+  /** a filled form that waits in the pending table */
+  initialDraftId?: string;
   initialCountryId?: string;
   initialBranchType?: "Main" | "City";
   initialBranchId?: string;
@@ -601,9 +604,9 @@ export function NewAccountSetup({
   // A private person (Personal Account / Personal Bank) has no company entity behind it — don't require or show one by default.
   // New accounts only: an existing account keeps the links it was saved with.
   useEffect(() => {
-    if (initialAccountId) return;
+    if (initialAccountId || initialDraftId) return;
     setCompanyRequired(!isWarehouseAccount && !isPersonalSubType(subType));
-  }, [subType, initialAccountId, isWarehouseAccount]);
+  }, [subType, initialAccountId, initialDraftId, isWarehouseAccount]);
   // which account the editable form fields were filled from: a later language switch must not overwrite what the user typed
   const formLoadedForRef = useRef<string | null>(null);
 
@@ -1281,7 +1284,7 @@ export function NewAccountSetup({
 
   // Pre-select + lock country / branch from the authenticated scope or passed initial props (create mode only).
   useEffect(() => {
-    if (initialAccountId || erpScope.loading || scopePrefilled) return;
+    if (initialAccountId || initialDraftId || erpScope.loading || scopePrefilled) return;
     if (!erpScope.isSuperAdmin) {
       if (erpScope.lockedCountryId) setCountry(erpScope.lockedCountryId);
       else if (initialCountryId) setCountry(initialCountryId);
@@ -1553,9 +1556,40 @@ export function NewAccountSetup({
     setBranchType(value); setBranch(""); setLastBranchCode(""); setAccountCode(""); setLastCreated(null); setMessage("");
   }
 
+  /** Every field of the form, so that a kept form opens again exactly as it was filled. */
+  const formState = () => ({ primaryType, operationalDomain, ownershipLevel, country, branchType, branch, tradeKind, accountTitle, subType, category, selectedCategoryId, manualReferenceNumber, accountClass, accountName, accountNameNames, contacts,
+    addressCountryId, addressStateId, addressCityId, addressPostalCode, fullAddress, companyRequired, bankRequired, warehouseLinkRequested, linkedCustomerId, linkedCustomerName, linkedCompanyId, linkedCompanyName, linkedCompanies, linkedBankId, linkedBankName, linkedBanks, linkedWarehouseId, linkedWarehouses, linkedShippingLineId, linkedShippingLineName, linkedCountries });
+
+  /** Keep the filled form in the pending table (no account is made); with accept, make and accept the account from it. */
+  async function keepForm(body: Record<string, unknown>, accept: boolean) {
+    const kept = await apiPost<{ id: string }>("/api/erp/accounting/account-drafts", { id: initialDraftId ?? null, body, form: formState() });
+    if (accept) await apiPost(`/api/erp/accounting/account-drafts/${kept.id}`, { action: "accept" });
+    setMessage(accept ? t(lang, "accw.accepted", "Accepted. The account is active.") : t(lang, "accw.sent", "It is in the pending table. Check it there and accept it."));
+    setTimeout(() => window.location.assign("/dashboard/accounts/setup"), 1200);
+  }
+
+  useEffect(() => {
+    if (!initialDraftId) return;
+    let cancelled = false;
+    setLoadingAccount(true);
+    fetch(`/api/erp/accounting/account-drafts/${initialDraftId}?raw=1`, { cache: "no-store" }).then((r) => r.json()).then((json) => {
+      if (cancelled) return;
+      const f = json?.data?.form;
+      if (!f) { setMessage(json?.error?.message || getLabel("failedLoadAccount", lang)); return; }
+      const put: Array<[string, (v: any) => void]> = [["primaryType", setPrimaryType], ["operationalDomain", setOperationalDomain], ["ownershipLevel", setOwnershipLevel], ["country", setCountry], ["branchType", setBranchType], ["branch", setBranch], ["tradeKind", setTradeKind], ["accountTitle", setAccountTitle], ["subType", setSubType], ["category", setCategory], ["selectedCategoryId", setSelectedCategoryId],
+        ["manualReferenceNumber", setManualReferenceNumber], ["accountClass", setAccountClass], ["accountName", setAccountName], ["accountNameNames", setAccountNameNames], ["contacts", setContacts], ["addressCountryId", setAddressCountryId], ["addressStateId", setAddressStateId], ["addressCityId", setAddressCityId], ["addressPostalCode", setAddressPostalCode], ["fullAddress", setFullAddress],
+        ["companyRequired", setCompanyRequired], ["bankRequired", setBankRequired], ["warehouseLinkRequested", setWarehouseRequired], ["linkedCustomerId", setLinkedCustomerId], ["linkedCustomerName", setLinkedCustomerName], ["linkedCompanyId", setLinkedCompanyId], ["linkedCompanyName", setLinkedCompanyName], ["linkedCompanies", setLinkedCompanies], ["linkedBankId", setLinkedBankId], ["linkedBankName", setLinkedBankName], ["linkedBanks", setLinkedBanks],
+        ["linkedWarehouseId", setLinkedWarehouseId], ["linkedWarehouses", setLinkedWarehouses], ["linkedShippingLineId", setLinkedShippingLineId], ["linkedShippingLineName", setLinkedShippingLineName], ["linkedCountries", setLinkedCountries]];
+      for (const [key, set] of put) if (f[key] !== undefined) set(f[key]);
+    }).catch(() => { if (!cancelled) setMessage(getLabel("failedLoadAccount", lang)); }).finally(() => { if (!cancelled) setLoadingAccount(false); });
+    return () => { cancelled = true; };
+    // the form is filled once; a language switch must not overwrite what the user typed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDraftId]);
+
   // Create and save account on Step 6
   /** forAcceptance: the account is saved in red and becomes active only when it is accepted */
-  async function saveEntry(forAcceptance = false) {
+  async function saveEntry(forAcceptance = false, asDraft = false, acceptDraft = false) {
     if (saving) return; // guard against double-submit
     // Name the missing field instead of a generic "incomplete" — the mandate
     // explicitly forbids hiding the real problem behind "please review steps".
@@ -1676,7 +1710,7 @@ export function NewAccountSetup({
         const effectiveWhId = linkedWarehouses.find((w) => w.isPrimary)?.id || linkedWarehouses[0]?.id || linkedWarehouseId || null;
         const effectiveCompanyId = linkedCompanies.find((c) => c.isPrimary)?.id || linkedCompanies[0]?.id || linkedCompanyId || null;
         const effectiveBankId = linkedBanks.find((b) => b.isPrimary)?.id || linkedBanks[0]?.id || linkedBankId || null;
-        const response = await apiPost<AccountCreateResponse>("/api/erp/accounting/accounts", {
+        const body = {
           scope,
           operationalDomain,
           countryId: country,
@@ -1730,7 +1764,9 @@ export function NewAccountSetup({
           category,
           categoryId: selectedCategoryId || null,
           contacts
-        });
+        };
+        if (asDraft) { await keepForm(body, acceptDraft); return; }
+        const response = await apiPost<AccountCreateResponse>("/api/erp/accounting/accounts", body);
         setLastCreated(response);
         setJournalCounter((current) => current + 1);
         setSavedEntries((current) => [
@@ -2909,31 +2945,9 @@ export function NewAccountSetup({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    try {
-                      const draftPayload = {
-                        primaryType,
-                        operationalDomain,
-                        ownershipLevel,
-                        country,
-                        branchType,
-                        branch,
-                        tradeKind,
-                        accountTitle,
-                        subType,
-                        category,
-                        accountCode,
-                        manualReferenceNumber,
-                        accountName,
-                        contacts,
-                        savedAt: new Date().toISOString()
-                      };
-                      localStorage.setItem("new_account_setup_draft", JSON.stringify(draftPayload));
-                      setMessage(lang === "ur" ? "ڈرافٹ کامیابی کے ساتھ محفوظ ہو گیا!" : "Account draft saved successfully!");
-                    } catch (e) {
-                      setMessage("Draft saved locally.");
-                    }
-                  }}
+                  onClick={() => void saveEntry(false, true)}
+                  disabled={saving || Boolean(initialAccountId)}
+                  data-testid="save-as-draft"
                   className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
@@ -3794,7 +3808,7 @@ export function NewAccountSetup({
                 <Button
                   type="button"
                   size="default"
-                  onClick={() => void saveEntry()}
+                  onClick={() => void saveEntry(false, Boolean(initialDraftId), Boolean(initialDraftId))}
                   disabled={saving}
                   className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-6 h-10 font-bold tracking-wide rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
@@ -3826,8 +3840,13 @@ export function NewAccountSetup({
             </div>
             <p className="m-0 mt-2.5 text-xs text-[#fdeeb0]" data-testid="account-missing">{missing.length ? `${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}` : t(lang, "act.ready", "Ready to save.")}</p>
             {message ? <p className={cn("m-0 mt-1 text-xs font-semibold", saved ? "text-[#a7f0c4]" : "text-[#ffc9c4]")}>{message}</p> : null}
+            {initialDraftId ? <>
+              <button type="button" data-testid="draft-accept" onClick={() => void saveEntry(false, true, true)} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : t(lang, "accw.correct", "Correct, accept")}</button>
+              <button type="button" data-testid="draft-keep" onClick={() => void saveEntry(false, true)} disabled={!readyToSave || saving} className="mt-2 h-10 w-full rounded-lg border border-[#7f9ac4] text-sm font-bold text-white hover:bg-[#1a3f75] disabled:cursor-default disabled:text-[#c9d5e8]">{t(lang, "accw.keep", "Keep the changes, accept later")}</button>
+            </> : <>
             <button type="button" onClick={() => void saveEntry()} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</button>
             {initialAccountId ? null : <button type="button" data-testid="save-for-acceptance" onClick={() => void saveEntry(true)} disabled={!readyToSave || saving} className="mt-2 h-10 w-full rounded-lg border border-[#ffb4ad] bg-[#b42318] text-sm font-bold text-white hover:bg-[#8f1c13] disabled:cursor-default disabled:border-transparent disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{t(lang, "accw.send", "Save for acceptance (red)")}</button>}
+            </>}
           </section>
           <AccountLiveReportPanel
             accountName={accountName}

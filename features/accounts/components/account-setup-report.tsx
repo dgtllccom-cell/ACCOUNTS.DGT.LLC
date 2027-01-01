@@ -946,7 +946,7 @@ export function AccountSetupReport({
       </PageStrip>
 
       {/* New accounts wait here, apart from the register; no filter hides them */}
-      <WaitingAccountsPanel rows={rows} loading={loading} onView={(id) => router.push(`/dashboard/accounts/view?accountId=${id}`)} onChanged={() => fetchReport()} />
+      <WaitingAccountsPanel rows={rows} loading={loading} onView={(id, draft) => { if (draft) window.location.assign(`/dashboard/accounts/setup?draft=${id}`); else router.push(`/dashboard/accounts/view?accountId=${id}`); }} onChanged={() => fetchReport()} />
 
       {/* ── 3 SUMMARY CARDS — short & equal; third card depends on the role (owner rule) ── */}
       {(() => {
