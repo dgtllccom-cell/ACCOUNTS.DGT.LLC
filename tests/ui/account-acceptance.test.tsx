@@ -2,16 +2,13 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AccountsTable } from "@/components/accounts/accounts-table";
-import { AccountAcceptanceBar, waitingFirst } from "@/features/accounts/components/account-acceptance";
+import { AccountAcceptanceBar, WaitingAccountsPanel } from "@/features/accounts/components/account-acceptance";
 
 (globalThis as any).React = React;
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const reply = (data: any) => ({ ok: true, json: async () => ({ ok: true, data }) });
 
 describe("accounts that wait to be accepted", () => {
-  it("come first, the others keep their order", () => {
-    expect(waitingFirst([{ id: 1, status: "active" }, { id: 2, status: "pending_approval" }, { id: 3, status: null }, { id: 4, status: "pending_approval" }] as any[]).map((r: any) => r.id)).toEqual([2, 4, 1, 3]);
-  });
   it("are red in the list, the active ones are not", () => {
     const row = (accountId: string, status: string) => ({ accountId, accountCode: accountId, accountName: accountId, status });
     render(<AccountsTable kind="setup" role="super" rows={[row("W-1", "pending_approval"), row("A-1", "active")]} total={2} title="t" loading={false} empty="" onOpen={() => undefined} actions={() => null} testId="list" />);
@@ -31,5 +28,26 @@ describe("accounts that wait to be accepted", () => {
     const f = vi.fn(async () => reply({ waiting: false })); vi.stubGlobal("fetch", f);
     const { container } = render(<AccountAcceptanceBar accountId="x" />);
     await waitFor(() => expect(f).toHaveBeenCalled()); expect(container.textContent).toBe("");
+  });
+  it("the opened account shows country, branch, section and numbers before it is accepted", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ waiting: true, inChain: false, canDecide: true, preparedBy: "N", code: "W-1", name: "Sample", country: "Pakistan", branch: "Chaman", domain: "shipping", contacts: [{ type: "Mobile", value: "+971500000000" }] })));
+    render(<AccountAcceptanceBar accountId="x" />);
+    const facts = await screen.findByTestId("acceptance-facts");
+    for (const text of ["Pakistan", "Chaman", "Shipping Line", "+971500000000"]) expect(facts.textContent).toContain(text);
+  });
+  it("accept all sends only the ticked waiting accounts, after a question", async () => {
+    const urls: string[] = [], changed = vi.fn(), view = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return reply({ status: "active" }); }));
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    const row = (accountId: string, status: string) => ({ accountId, accountCode: accountId, accountName: `Name ${accountId}`, status, countryName: "Pakistan" });
+    render(<WaitingAccountsPanel rows={[row("W1", "pending_approval"), row("W2", "pending_approval"), row("A1", "active")]} onView={view} onChanged={changed} />);
+    fireEvent.click(screen.getAllByTestId("waiting-view")[1]); expect(view).toHaveBeenCalledWith("W2");
+    expect(screen.getByTestId("waiting-accounts").textContent).not.toContain("Name A1");
+    fireEvent.click(screen.getByLabelText("Tick all")); fireEvent.click(screen.getByLabelText("Name W2"));
+    fireEvent.click(screen.getByTestId("accept-all")); expect(urls).toEqual([]);
+    fireEvent.click(screen.getByTestId("accept-all"));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(urls).toEqual(["/api/erp/accounting/accounts/W1/acceptance"]); expect(ask.mock.calls[1][0]).toContain("Name W1");
+    ask.mockRestore();
   });
 });

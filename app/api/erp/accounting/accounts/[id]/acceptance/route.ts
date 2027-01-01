@@ -31,7 +31,8 @@ export async function GET(request: NextRequest, context: Ctx) {
       { idField: "id", nameField: "name", table: "enterprise_accounts", field: "name" },
       { idField: "requested_by", nameField: "requested_by_name", table: "profiles", field: "full_name" }
     ]).catch(() => [names]);
-    return apiOk({ accountId: a.id, code: a.code, name: shown.name, waiting: a.status === "pending_approval", inChain: inTwoStageChain(a), canDecide: mayAcceptAccount(session, a), preparedBy: shown.requested_by_name, preparedAt: a.created_at });
+    return apiOk({ accountId: a.id, code: a.code, name: shown.name, waiting: a.status === "pending_approval", inChain: inTwoStageChain(a), canDecide: mayAcceptAccount(session, a), preparedBy: shown.requested_by_name, preparedAt: a.created_at,
+      country: a.country_name ?? null, branch: a.branch_name ?? null, domain: a.operational_domain ?? null, category: a.category ?? null, contacts: Array.isArray(a.contacts) ? a.contacts : [], address: a.full_address ?? null });
   } catch (error) {
     return handleApiError(error);
   }
