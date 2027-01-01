@@ -111,6 +111,24 @@ describe("posted register real SQL fixture (four sources / historical rates / sc
     expect(local.rows[0]).toMatchObject({id:LS,total:1000,paid:100,due:900,totalUsd:200,paidUsd:20,dueUsd:180});
     expect(local.rows[0].payments[0].usd).toBe(25); // receipt's own DR rate
   });
+  it("recognises a local purchase payment whose voucher carries no type, but never an unlinked or wrongly typed one",async()=>{
+    const pay=async(n:number,type:string|null,amount:number,linked:boolean)=>{
+      await seedEntry(payJ(n),null as any,AE,DUBAI,type as any,amount,"AED");
+      await fixture.db.query("insert into purchase_order_payments(id,local_purchase_id,roznamcha_entry_id,kind,amount,currency_code,posted_to_journal,status) values($1,$2,$3,'credit',$4,'AED',$5,'posted')",[payId(n),LP,payJ(n),amount,linked]);
+    };
+    const clear=async()=>{ for (const n of [41,42]) { await fixture.db.query("delete from purchase_order_payments where id=$1",[payId(n)]); await fixture.db.query("delete from roznamcha_lines where roznamcha_entry_id=$1",[payJ(n)]); await fixture.db.query("delete from roznamcha_entries where id=$1",[payJ(n)]); } };
+    try {
+      await pay(41,null,150,true);
+      const data=await read("purchase","local");
+      expect(data.rows[0]).toMatchObject({id:LP,total:400,paid:150,due:250});
+      expect(data.rows[0].issues.join()).not.toContain("Unverified");
+      expect(data.rows[0].payments).toHaveLength(1);
+      await pay(42,"expense",50,true);
+      expect((await read("purchase","local")).rows[0]).toMatchObject({paid:null,due:null});
+      await clear(); await pay(41,null,150,false);
+      expect((await read("purchase","local")).rows[0]).toMatchObject({paid:null,due:null});
+    } finally { await clear(); }
+  });
   it("country admin gets only the country's posted bills with branch-card mode and no USD",async()=>{
     fixture.session={...fixture.session,isSuperAdmin:false,roles:["country_admin"],countryIds:[AE],cityBranchIds:[DUBAI]};
     try { const data=await read("purchase","booking");expect(data.scopeCard).toBe("branches");expect(data.showUsd).toBe(false);expect(data.rows).toHaveLength(1);expect(data.rows[0]).toMatchObject({id:PB,branchId:DUBAI,total:100,totalUsd:null}); }
