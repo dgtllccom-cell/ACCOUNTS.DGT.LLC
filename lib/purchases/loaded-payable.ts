@@ -261,13 +261,3 @@ export function loadingPaymentStates(input: {
   }
   return states;
 }
-
-/**
- * What a loading was loaded with. Selling its goods lowers loaded_quantity (stock still in hand), down to "0.0000" when all is sold; what was
- * loaded, and is owed to the supplier, stays the quantity in the loading's own report. The Remaining list reads it the same way.
- */
-export function originalLoadedQuantity(row: { loaded_quantity?: unknown; report_payload?: unknown }): number {
-  let report: any = row.report_payload;
-  if (typeof report === "string") { try { report = JSON.parse(report); } catch { report = null; } }
-  return Math.max(Number(row.loaded_quantity) || 0, Number(report?.loadedQuantity) || 0);
-}

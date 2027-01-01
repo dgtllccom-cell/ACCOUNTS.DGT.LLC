@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { originalLoadedQuantity } from "@/lib/purchases/loaded-payable";
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { billGoodsLine, billPlaces, loadedGoodsLines, withBalances, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { currencySignHtml } from "@/lib/payments/currency-sign";
 import { cleanPrintSettings, hiddenAtFirst } from "@/lib/reports/bill-payment-prints";

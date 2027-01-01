@@ -1,3 +1,4 @@
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { TransactionSql } from "postgres";
@@ -234,10 +235,7 @@ export async function editPurchaseBooking({ session, orderId, body, ipAddress }:
         or exists (select 1 from public.sales_orders where purchase_order_id = ${orderId}::uuid)
         or exists (select 1 from public.journal_stock_transfers where purchase_order_id = ${orderId}::uuid) as downstream
     `;
-    const loadedQuantity = (row: Row) => {
-      const report = object(row.report_payload);
-      return Number(row.loaded_quantity || report.loadedQuantity || report.loadingQuantity || 0);
-    };
+    const loadedQuantity = (row: Row) => originalLoadedQuantity(row);
     const loaded = roundBookingAmount(loading.reduce((total, row) => total + loadedQuantity(row), 0));
     const oldGoods = Array.isArray(previousData.goodsEntries) ? previousData.goodsEntries : [];
     const incomingGoods = inputData.goodsEntries;

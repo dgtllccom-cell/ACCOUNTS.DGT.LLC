@@ -13,6 +13,7 @@ const mock = vi.hoisted(() => ({
   auditAttempts: 0,
   auditFails: false,
   fx: false,
+  columnEmpty: false,
   rollbackCount: 0,
 }));
 const order = "11111111-1111-4111-8111-111111111111";
@@ -73,7 +74,8 @@ vi.mock("@/lib/db/local-postgres", () => ({
         if (query.includes("from ledgers where id")) return [{ id: values[0], country_id: country, name: "QA Ledger", code: "QA" }];
         if (query.startsWith("select upper(currency_code)")) return [{ c: "AED" }];
         if (query.startsWith("select id::text as id, loaded_quantity")) {
-          return [{ id: loading, loaded_quantity: 10, report_payload: { totalPurchase: 100 } }];
+          return [mock.columnEmpty ? { id: loading, loaded_quantity: "0.0000", report_payload: { totalPurchase: 100, loadedQuantity: 10 } }
+            : { id: loading, loaded_quantity: 10, report_payload: { totalPurchase: 100 } }];
         }
         if (query.startsWith("select amount, currency_code, exchange_rate, base_currency_amount")) return snapshot.payments.map(p => ({
           amount: p.amount, currency_code: "AED", exchange_rate: 1, base_currency_amount: p.amount, loading_record_id: p.loadingId,
@@ -186,6 +188,7 @@ beforeEach(() => {
   mock.auditAttempts = 0;
   mock.auditFails = false;
   mock.fx = false;
+  mock.columnEmpty = false;
   mock.rollbackCount = 0;
 });
 
@@ -222,6 +225,12 @@ describe("Purchase Booking payment atomic retries", () => {
     expect(mock.committed.form.lastPaymentTrace).toMatchObject({ appliedPurchaseAmount: 100, appliedPurchaseCurrency: "USD" });
     expect((await pay(args)).headers.get("X-Idempotent-Replayed")).toBe("true");
     expect(mock.postAttempts).toBe(1);
+  });
+
+  it("pays a loading whose quantity column is still empty (0.0000) but which is written as loaded", async () => {
+    mock.columnEmpty = true;
+    expect((await pay()).status).toBe(201);
+    expect(mock.committed).toMatchObject({ due: 60, payments: [{ amount: 40, loadingId: loading }] });
   });
 
   it("replays the one committed payment despite losing the response after the commit, and refuses mismatched payloads", async () => {
