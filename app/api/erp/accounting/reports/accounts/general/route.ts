@@ -11,6 +11,7 @@ import { requireErpSession, sessionInDomain } from "@/lib/auth/session";
 import { DOMAIN_SUPER_ADMIN_ROLES } from "@/lib/permissions/enterprise-roles";
 import { ledgerScopeSchema, supportedLanguageSchema, uuidSchema } from "@/lib/api/erp-validation";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
 import { localizeRecordNames, getPhraseTranslator, translationMatchSet } from "@/lib/i18n/localize-records";
 import { getAppEnvironment } from "@/lib/env/environment";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -1136,24 +1137,27 @@ export async function GET(request: NextRequest) {
     // prefetch needed here anymore.
     // These four reads are independent HTTP requests (unlike the single-connection local-pg path above), so they run together:
     // the register waited ~20s for ~18 sequential round trips. Same queries, same results.
-    const [ledgerRes, postingRes, roznamchaLineRes, auditRes] = await Promise.all([
-      fetchInChunks(accountIds, 150, async (chunk) => {
-        return supabase
-          .from("ledgers")
-          .select("id, enterprise_account_id, parent_ledger_id, code, name, currency, opening_balance, current_balance, debit_total, credit_total, normal_balance, is_active, created_at, updated_at")
-          .is("deleted_at", null)
-          .or(`enterprise_account_id.in.(${chunk.join(",")}),id.in.(${chunk.join(",")})`);
-      }),
-      fetchInChunks(accountIds, 150, async (chunk) => {
+    // Ledgers first: a journal line often carries only its ledger_id (never the account id), so the
+    // line reads below must look for the linked ledger ids too — otherwise the register shows 0.00.
+    const ledgerRes = await fetchInChunks(accountIds, 150, async (chunk) => {
+      return supabase
+        .from("ledgers")
+        .select("id, enterprise_account_id, parent_ledger_id, code, name, currency, opening_balance, current_balance, debit_total, credit_total, normal_balance, is_active, created_at, updated_at")
+        .is("deleted_at", null)
+        .or(`enterprise_account_id.in.(${chunk.join(",")}),id.in.(${chunk.join(",")})`);
+    });
+    const lineOwnerIds = [...new Set([...accountIds, ...(((ledgerRes.data ?? []) as Array<{ id: string }>).map((l) => l.id))])];
+    const [postingRes, roznamchaLineRes, auditRes, reversedPairIds] = await Promise.all([
+      fetchInChunks(lineOwnerIds, 150, async (chunk) => {
         return supabase
           .from("ledger_posting_lines")
-          .select("enterprise_account_id, ledger_id, batch_id, debit, credit, currency, usd_rate, usd_amount, created_at")
+          .select("id, enterprise_account_id, ledger_id, batch_id, debit, credit, currency, usd_rate, usd_amount, created_at")
           .or(`enterprise_account_id.in.(${chunk.join(",")}),ledger_id.in.(${chunk.join(",")})`);
       }),
-      fetchInChunks(accountIds, 150, async (chunk) => {
+      fetchInChunks(lineOwnerIds, 150, async (chunk) => {
         return supabase
           .from("roznamcha_lines")
-          .select("enterprise_account_id, ledger_id, roznamcha_entry_id, debit, credit, currency, usd_rate, usd_amount")
+          .select("id, enterprise_account_id, ledger_id, roznamcha_entry_id, debit, credit, currency, usd_rate, usd_amount")
           .or(`enterprise_account_id.in.(${chunk.join(",")}),ledger_id.in.(${chunk.join(",")})`);
       }),
       fetchInChunks(accountIds, 150, async (chunk) => {
@@ -1163,6 +1167,8 @@ export async function GET(request: NextRequest) {
           .in("entity_id", chunk)
           .in("entity_table", ["enterprise_accounts", "ledgers"]);
       }),
+      // A cancelled entry and its reversal are left out together, exactly as the account statement does.
+      matchedReversalPairEntryIds(supabase).catch(() => new Set<string>()),
     ]);
 
     if (ledgerRes.error) throw new Error(ledgerRes.error.message);
@@ -1171,8 +1177,13 @@ export async function GET(request: NextRequest) {
     if (auditRes.error) throw new Error(auditRes.error.message);
 
     const ledgers = (ledgerRes.data ?? []) as LedgerRow[];
-    const postingLines = (postingRes.data ?? []) as PostingLineRow[];
-    const rozLines = (roznamchaLineRes.data ?? []) as RoznamchaLineRow[];
+    // A line can match twice (its account id in one chunk, its ledger id in another): keep it once.
+    const onceById = <T extends { id?: string | null }>(list: T[]) => {
+      const seen = new Set<string>();
+      return list.filter((row) => !row.id || (seen.has(row.id) ? false : (seen.add(row.id), true)));
+    };
+    const postingLines = onceById((postingRes.data ?? []) as Array<PostingLineRow & { id?: string | null }>);
+    const rozLines = onceById((roznamchaLineRes.data ?? []) as Array<RoznamchaLineRow & { id?: string | null }>);
     const audits = (auditRes.data ?? []) as AuditRow[];
 
     const batchIds = [...new Set(postingLines.map((row) => row.batch_id).filter((value): value is string => Boolean(value)))];
@@ -1180,10 +1191,10 @@ export async function GET(request: NextRequest) {
 
     const [postingBatchRes, roznamchaEntryRes] = await Promise.all([
       fetchInChunks(batchIds, 150, async (chunk) => {
-        return supabase.from("ledger_posting_batches").select("id, reference_no, entry_date, status, created_at").in("id", chunk);
+        return supabase.from("ledger_posting_batches").select("id, reference_no, entry_date, status, created_at").is("deleted_at", null).in("id", chunk);
       }),
       fetchInChunks(entryIds, 150, async (chunk) => {
-        return supabase.from("roznamcha_entries").select("id, voucher_no, entry_date, status, created_at").in("id", chunk);
+        return supabase.from("roznamcha_entries").select("id, voucher_no, entry_date, status, created_at").is("deleted_at", null).in("id", chunk);
       }),
     ]);
 
@@ -1291,14 +1302,15 @@ export async function GET(request: NextRequest) {
 
     const rows = accountRows.map((account) => {
       const linkedLedger = ledgerLookup.get(account.id) ?? (account.code ? ledgerLookup.get(account.code) : null) ?? null;
+      // Only lines of a live (not deleted) voucher count, as in the account's own statement.
       const postingMovements = [
         ...(postingByAccount.get(account.id) ?? []),
         ...(linkedLedger?.id && linkedLedger.id !== account.id ? postingByAccount.get(linkedLedger.id) ?? [] : [])
-      ];
+      ].filter((line) => batchLookup.has(line.batch_id));
       const rozMovements = [
         ...(rozByAccount.get(account.id) ?? []),
         ...(linkedLedger?.id && linkedLedger.id !== account.id ? rozByAccount.get(linkedLedger.id) ?? [] : [])
-      ];
+      ].filter((line) => rozLookup.has(line.roznamcha_entry_id) && !reversedPairIds.has(line.roznamcha_entry_id));
       const allMovements = [
         ...postingMovements.map((line) => ({
           source: "ledger" as const,
@@ -1469,7 +1481,8 @@ export async function GET(request: NextRequest) {
         openingBalance: toNumber(account.opening_balance),
         debitTotal,
         creditTotal,
-        currentBalance: toNumber(account.current_balance),
+        // From the lines (opening + Dr − Cr), like the local-pg path; the stored column is not kept up to date.
+        currentBalance: allMovements.length ? toNumber(account.opening_balance) + debitTotal - creditTotal : toNumber(account.current_balance),
         linkedLedgerCount: linkedLedger ? 1 : 0,
         journalActivityCount,
         latestJournalNo,
