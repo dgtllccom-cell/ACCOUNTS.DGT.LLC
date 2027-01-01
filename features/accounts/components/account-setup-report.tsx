@@ -7,7 +7,7 @@ import { SavedText } from "@/components/i18n/saved-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPaper } from "@/components/accounts/account-paper";
 import { AccountsTable } from "@/components/accounts/accounts-table";
-import { decideWaitingAccount, isWaiting, waitingFirst } from "@/features/accounts/components/account-acceptance";
+import { decideWaitingAccount, isWaiting, WaitingAccountsPanel } from "@/features/accounts/components/account-acceptance";
 import { RowMenu } from "@/components/bill-check/check-table";
 import { createPortal } from "react-dom";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
@@ -453,7 +453,8 @@ export function AccountSetupReport({
   const nameMatches = (r: AccountRow, q: string) => (searchNames.get(r.accountId) ?? "").includes(q);
 
   /* Filtered rows */
-  const filtered = useMemo(() => waitingFirst(rows.filter(r => {
+  const filtered = useMemo(() => rows.filter(r => {
+    if (isWaiting(r.status) && statusFilter === "all") return false; // stands in the pending table until it is accepted
     if (accNo) {
       const q = accNo.toLowerCase();
       if (searchField === "all") {
@@ -485,7 +486,7 @@ export function AccountSetupReport({
     if (dateTo && r.createdAt && new Date(r.createdAt) > new Date(`${dateTo}T23:59:59`)) return false;
 
     return true;
-  })), [rows, searchNames, lang, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
+  }), [rows, searchNames, lang, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
 
   // Design only: Gmail-style paging (25/50/100) over the already filtered rows.
   const [pageSize, setPageSize] = useState(25);
@@ -943,6 +944,9 @@ export function AccountSetupReport({
             </button>
           </div>
       </PageStrip>
+
+      {/* New accounts wait here, apart from the register; no filter hides them */}
+      <WaitingAccountsPanel rows={rows} loading={loading} onView={(id) => router.push(`/dashboard/accounts/view?accountId=${id}`)} onChanged={() => fetchReport()} />
 
       {/* ── 3 SUMMARY CARDS — short & equal; third card depends on the role (owner rule) ── */}
       {(() => {

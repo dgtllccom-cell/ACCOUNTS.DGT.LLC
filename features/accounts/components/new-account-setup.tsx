@@ -79,6 +79,7 @@ import { rtlLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
 import { autoTranslate5Languages } from "@/lib/i18n/multilingual-translator";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { getLabel } from "./translations";
+import { ShippingSectionQuestion } from "./shipping-section-question";
 import { AccountLiveReportPanel } from "./account-live-report-panel";
 import { openMasterProfile } from "@/lib/reports/master-profiles";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
@@ -516,6 +517,18 @@ export function NewAccountSetup({
     operationalDomain?: string;
     isSystem?: boolean;
   }>>([]);
+  // Shipping Line chosen on a business account: ask whether it stays in Business (clearing agent) or goes to the Shipping Line section.
+  const [shippingChoice, setShippingChoice] = useState<null | (() => void)>(null);
+  function askShipping(direct: () => void) {
+    if (operationalDomain === "shipping") direct(); else setShippingChoice(() => direct);
+  }
+  function chooseBusinessForShipping() {
+    setShippingChoice(null);
+    setPrimaryType("customers_trade");
+    handleTradeKindChange("customer");
+    setCategory("AG");
+    setSelectedCategoryId(dbCategories.find((c) => c.code === "AG")?.id ?? "");
+  }
   const isWarehouseAccount = primaryType === "warehouse";
   const warehouseCategory = operationalDomain === "business"
     ? dbCategories.find((item) => item.code === WAREHOUSE_CATEGORY_CODE)
@@ -1654,7 +1667,9 @@ export function NewAccountSetup({
         setMessage(getLabel("updatedAccountSuccess", lang));
         void fetchReport();
         setTimeout(() => {
-          router.push(`/dashboard/accounts?accountId=${initialAccountId}`);
+          // a waiting account that was corrected goes back to its check page, where it is accepted
+          const checking = new URLSearchParams(window.location.search).has("check");
+          router.push((checking ? `/dashboard/accounts/view?accountId=${initialAccountId}` : `/dashboard/accounts?accountId=${initialAccountId}`) as any);
         }, 1500);
       } else {
         // Create mode!
@@ -1748,12 +1763,14 @@ export function NewAccountSetup({
         }
         setMessage(
           response.status === "pending_approval"
-            ? `${getLabel("savedAccountPrefix", lang)} ${response.accountNumber} — ${t(lang, "comv.approval_pending", "Pending Approval")}`
+            ? `${getLabel("savedAccountPrefix", lang)} ${response.accountNumber} — ${t(lang, "accw.sent", "It is in the pending table. Check it there and accept it.")}`
             : `${getLabel("savedAccountPrefix", lang)} ${response.accountNumber}`
         );
         void fetchReport();
         setTimeout(() => {
-          router.push(`/dashboard/accounts?accountId=${response.accountId}&created=1`);
+          // a new account goes to the pending table first; a full load, because this form is open on the same page
+          if (response.status === "pending_approval") window.location.assign("/dashboard/accounts/setup");
+          else router.push(`/dashboard/accounts?accountId=${response.accountId}&created=1`);
         }, 1500);
       }
     } catch (error) {
@@ -2001,12 +2018,15 @@ export function NewAccountSetup({
                         handlePrimaryTypeChange("others_country");
                       } else {
                         const dom = val as "business" | "shipping";
-                        setOperationalDomain(dom);
-                        if (dom === "shipping") {
-                          if (linkedCountries.length === 0) setLinkedCountries(countries.map((c) => c.id));
-                        }
-                        setBranch("");
-                        void loadCategories(dom);
+                        const openIn = () => {
+                          setOperationalDomain(dom);
+                          if (dom === "shipping") {
+                            if (linkedCountries.length === 0) setLinkedCountries(countries.map((c) => c.id));
+                          }
+                          setBranch("");
+                          void loadCategories(dom);
+                        };
+                        if (dom === "shipping") askShipping(openIn); else openIn();
                       }
                     }}
                     className={selectClass()}
@@ -2075,7 +2095,7 @@ export function NewAccountSetup({
                     <select
                       id="tradeKind"
                       value={tradeKind}
-                      onChange={(e) => handleTradeKindChange(e.target.value as any)}
+                      onChange={(e) => { const kind = e.target.value as any; if (kind === "shipping_line") askShipping(() => handleTradeKindChange(kind)); else handleTradeKindChange(kind); }}
                       className={selectClass()}
                     >
                       <option value="customer">{getLabel("customerAccount", lang)}{lang === "en" ? " (Party / Buyer)" : ""}</option>
@@ -3882,6 +3902,7 @@ export function NewAccountSetup({
       </div>
 
       {/* ── Persistent Category Modal (Add / Edit with 5-language translation sync) ── */}
+      {shippingChoice && <ShippingSectionQuestion onBusiness={chooseBusinessForShipping} onShipping={() => { shippingChoice(); setShippingChoice(null); }} onCancel={() => setShippingChoice(null)} />}
       {showCategoryModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4" dir={isRtl ? "rtl" : "ltr"}>
           <div className="max-h-[90vh] w-full overflow-y-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4">
