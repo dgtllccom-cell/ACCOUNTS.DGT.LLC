@@ -1,3 +1,4 @@
+import { laneExpenseBills, mayAddExpenseBillUnpaid } from "@/lib/purchases/lane-expense-bills";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
 import { recordInSessionScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
@@ -598,11 +599,17 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
         for (const b of bills) billsByBe.set(String(b.bill_expense_id), [...(billsByBe.get(String(b.bill_expense_id)) ?? []), b]);
       } catch { /* expenses_bills.bill_expense_id arrives with migration 20261272 */ }
     }
+    // Types saved without an amount yet (migration 20261290); a completed one keeps its own name and load here.
+    const typesByBe = new Map<string, Record<string, any>[]>();
+    if (beIds.length && (await sql`select to_regclass('public.bill_expense_pending_bills') is not null as ok`)[0]?.ok) {
+      const types = await sql`
+        select id, bill_expense_id, lane_id, expense_kind, type_label, status, expenses_bill_id, created_at from public.bill_expense_pending_bills
+        where bill_expense_id = any(${beIds}::uuid[]) and status in ('pending', 'completed') order by seq asc`;
+      for (const b of types) typesByBe.set(String(b.bill_expense_id), [...(typesByBe.get(String(b.bill_expense_id)) ?? []), b]);
+    }
+    const laneIds = new Set<string>(rows.map((r: Record<string, any>) => String(r.id)));
     for (const r of rows as Record<string, any>[]) {
-      r.expense_bills = (billsByBe.get(String(r.expense_bill_id ?? "")) ?? []).map((b) => ({
-        id: b.id, serialNo: b.serial_no, kind: b.expense_kind, billDate: b.bill_date, createdAt: b.created_at, posted: !!b.transferred_to_roznamcha,
-        ...(r.payment_details_visible ? { total: Math.round(Number(b.total || 0) * 100) / 100, currency: b.base_currency } : {}),
-      }));
+      r.expense_bills = laneExpenseBills(r, laneIds, billsByBe.get(String(r.expense_bill_id ?? "")) ?? [], typesByBe.get(String(r.expense_bill_id ?? "")) ?? [], Boolean(r.payment_details_visible));
     }
     const summary: Record<string, number> = {};
     for (const s of LANE_STATUSES) summary[s] = 0;
@@ -934,10 +941,12 @@ export async function routeLaneToBillExpenses(session: ErpSession, id: string) {
     if (l.lane_status === "completed" || l.lane_status === "transfer_pending") {
       throw fail("This load cannot be transferred in its current state.", "BAD_STATE", 409);
     }
-    await assertTransferPaymentSettled(tx, l);
+    // Owner, 1 Jan 2027: the payment lock is for branches. Super Admin and Country Admin (own country) add expense bills at any time; what was unpaid is kept in the event.
+    const free = mayAddExpenseBillUnpaid(session), pay = free ? await purchaseTransferPayment(tx, l) : null, unpaid = pay ? transferOutstanding(pay.total, pay.paid) : 0;
+    if (!free) await assertTransferPaymentSettled(tx, l);
     await addEvent(tx, l, {
       type: "bill_expenses_routed", from: l.lane_status, to: l.lane_status,
-      detail: { transferType: "bill_expenses", billExpenseId: String(bill.id), sourceId },
+      detail: { transferType: "bill_expenses", billExpenseId: String(bill.id), sourceId, ...(unpaid > 0.005 ? { unpaidAtRouting: unpaid, currency: pay?.currency } : {}) },
     }, session);
     return { billExpenseId: String(bill.id) };
   }));

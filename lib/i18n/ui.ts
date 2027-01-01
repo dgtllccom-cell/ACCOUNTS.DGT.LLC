@@ -2,6 +2,8 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "plane.bill_added"
+  | "plane.exb_admin_open"
   | "aview.money_own"
   | "plane.next_col"
   | "aview.title"
@@ -23499,6 +23501,8 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "plane.bill_added": "Bill added",
+  "plane.exb_admin_open": "Still unpaid: {amount}. You can add expense bills before the payment is complete.",
   "aview.money_own": "The totals need the whole ledger of this account, which your login does not open.",
   "plane.next_col": "Next",
   "aview.title": "Account View",
@@ -61503,6 +61507,8 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "plane.bill_added": "بل شامل ہو گیا",
+  "plane.exb_admin_open": "ابھی باقی ہے: {amount}۔ آپ ادائیگی پوری ہونے سے پہلے بھی خرچے کے بل شامل کر سکتے ہیں۔",
   "aview.money_own": "ٹوٹل کے لیے اس اکاؤنٹ کا پورا لیجر چاہیے، جو آپ کے لاگ اِن سے نہیں کھلتا۔",
   "plane.next_col": "اگلا",
   "aview.title": "اکاؤنٹ ویو",
@@ -99474,6 +99480,8 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "plane.bill_added": "أُضيفت الفاتورة",
+  "plane.exb_admin_open": "المتبقي: {amount}. يمكنك إضافة فواتير المصاريف قبل اكتمال الدفع.",
   "aview.money_own": "تحتاج الإجماليات إلى دفتر هذا الحساب كاملًا، ولا يفتحه تسجيل دخولك.",
   "plane.next_col": "التالي",
   "aview.title": "عرض الحساب",
@@ -137446,6 +137454,8 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "plane.bill_added": "بل افزوده شد",
+  "plane.exb_admin_open": "هنوز پرداخت نشده: {amount}. می‌توانید پیش از تکمیل پرداخت بل هزینه بیفزایید.",
   "aview.money_own": "جمع‌ها به دفتر کل کامل این حساب نیاز دارد که با ورود شما باز نمی‌شود.",
   "plane.next_col": "بعدی",
   "aview.title": "نمای حساب",
@@ -175417,6 +175427,8 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "plane.bill_added": "بل زیات شو",
+  "plane.exb_admin_open": "لا پاتې دي: {amount}. تاسو د تادیې تر بشپړېدو مخکې هم د لګښت بلونه زیاتولی شئ.",
   "aview.money_own": "ټولټال د دې حساب بشپړ لېجر ته اړتیا لري، چې ستاسو په ننوتلو نه پرانیستل کېږي.",
   "plane.next_col": "بل",
   "aview.title": "د حساب لید",

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 type Row = Record<string, any>;
 export type Tf = (key: string, fallback: string) => string;
 
-export type LaneExpenseBill = { id: string; serialNo: string; kind: string | null; billDate: string | null; createdAt: string | null; posted: boolean; total?: number; currency?: string };
+export type LaneExpenseBill = { id: string; serialNo: string; kind: string | null; billDate: string | null; createdAt: string | null; posted: boolean; total?: number; currency?: string; /** a type named in Settings */ label?: string; /** saved without an amount yet */ pending?: boolean };
 
 export type TxEntry = {
   /** running number across the screen (curtain column) */
@@ -65,7 +65,7 @@ export function buildTxEntries(rows: Row[], labels: { kind: (k: string) => strin
     laneBillsOf(row).forEach((bill, i) => {
       out.push({
         no: 0, rowNo: i + 1, row, bill,
-        kind: labels.kind(bill.kind || "other"),
+        kind: bill.label || labels.kind(bill.kind || "other"),
         dest: sales ? labels.sales : labels.purchase,
         href: `/dashboard/expenses/${sales ? "sales" : "purchase"}?open=${encodeURIComponent(String(row.expense_bill_id ?? ""))}`,
         at: bill.createdAt ?? bill.billDate ?? null,
