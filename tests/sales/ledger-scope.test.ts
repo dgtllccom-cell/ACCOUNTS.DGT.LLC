@@ -64,3 +64,14 @@ it("fills a missing city branch once, never moving an assigned one", () => {
   expect(canFillMissingCityBranch(draft, { cityBranchId: null })).toBe(false);
   expect(canFillMissingCityBranch({ ...draft, paid_amount: 1 }, { cityBranchId: "dxb" })).toBe(false);
 });
+
+it("a Business clearing agent can also be sold to, on the one account his clearing bills use", () => {
+  const agent = { category: "AG", kind: "asset", customerId: null, countryId: "ae", countryBranchId: "ae-b", cityBranchId: "dxb", operationalDomain: "business" };
+  const booking = { countryId: "ae", countryBranchId: "ae-b", cityBranchId: "dxb" };
+  expect(isCustomerAccount(agent)).toBe(true);
+  expect(isLocalSalesDebitAccount(agent, "direct", booking)).toBe(true);
+  expect(accountInBookingScope(agent, booking)).toBe(true);
+  // a Shipping Line agent account stays out of Business sales
+  expect(isLocalSalesDebitAccount({ ...agent, operationalDomain: "shipping" }, "direct", booking)).toBe(false);
+  expect(accountInBookingScope({ ...agent, operationalDomain: "shipping" }, booking)).toBe(false);
+});

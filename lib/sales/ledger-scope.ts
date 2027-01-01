@@ -19,12 +19,13 @@ export function accountInBookingScope(
     .every((level) => !account[level] || !booking[level] || account[level] === booking[level]);
 }
 
-/** Account Master categories of a party that can be sold to: Customers (C), Customer / Trade (S), Purchase & Sales party (P/S). */
-const CUSTOMER_CATEGORIES = new Set(["c", "s", "p/s", "customer"]);
+/** Account Master categories of a party that can be sold to: Customers (C), Customer / Trade (S), Purchase & Sales party (P/S), and a
+ * Business clearing agent (AG): owner rule 2-Jan-2027, goods are also sold to the agent, on the same account his clearing bills use. */
+const CUSTOMER_CATEGORIES = new Set(["c", "s", "p/s", "customer", "ag"]);
 
 /**
  * A customer account for the Local / International Sales Customer (Dr) picker: an Account Master party set up as a customer
- * (category C, S, P/S or Customer), or an asset / liability account linked to a Customer record. Cash, bank, clearing, expense,
+ * (category C, S, P/S, AG or Customer), or an asset / liability account linked to a Customer record. Cash, bank, expense,
  * capital and supplier-only (P) accounts are not customers.
  */
 export function isCustomerAccount(account: { category?: string | null; customerId?: string | null; kind?: string | null } | null | undefined): boolean {
