@@ -8,11 +8,12 @@ import { rowInSessionDomain } from "@/lib/permissions/domain-scope";
  * An account that waits to be accepted (status `pending_approval`): who may decide, and the decision itself.
  * It uses the existing approval_requests / approval_status_history records. Shipping accounts with the two-stage chain keep their own queue.
  */
-export type WaitingAccount = { id: string; code: string; name: string; status: string; account_number: string; country_id: string | null; city_branch_id: string | null; operational_domain: string | null; request_id: string | null; request_status: string | null; after_data: unknown; reason: string | null; requested_by: string | null; requested_by_name: string | null; created_at: string };
+export type WaitingAccount = { id: string; code: string; name: string; status: string; account_number: string; country_id: string | null; city_branch_id: string | null; operational_domain: string | null; request_id: string | null; request_status: string | null; after_data: unknown; reason: string | null; requested_by: string | null; requested_by_name: string | null; created_at: string; country_name?: string | null; branch_name?: string | null; category?: string | null; contacts?: unknown; full_address?: string | null };
 
 export async function readWaitingAccount(sql: any, id: string, lock = false): Promise<WaitingAccount | null> {
   const rows = await sql`
-    select ea.id, ea.code, ea.name, ea.status::text as status, ea.account_number, ea.country_id, ea.city_branch_id, ea.operational_domain, ea.created_at,
+    select ea.id, ea.code, ea.name, ea.status::text as status, ea.account_number, ea.country_id, ea.city_branch_id, ea.operational_domain, ea.created_at, ea.category, ea.contacts, ea.full_address,
+           (select c.name from public.countries c where c.id = ea.country_id) as country_name, (select b.name from public.city_branches b where b.id = ea.city_branch_id) as branch_name,
            ar.id as request_id, ar.status::text as request_status, ar.after_data, ar.reason, p.id as requested_by, p.full_name as requested_by_name
     from public.enterprise_accounts ea
     left join public.approval_requests ar on ar.id = ea.approval_request_id and ar.deleted_at is null
