@@ -13,6 +13,7 @@ import { apiOk, handleApiError, ApiClientError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope, recordInSessionScope, recordAtOwnAssignmentLevel } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { checkAndStampLedgerAccess, checkLedgerAccessDecider } from "@/lib/ledger-access/service";
 import {
   acceptHandover,
   completeHandover,
@@ -28,18 +29,20 @@ import { syncLegFromTransferAction } from "@/lib/services/clearing-order-workflo
 
 const idSchema = z.object({ id: z.string().uuid() });
 const patchSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("accept"), note: z.string().trim().max(2000).nullish() }),
+  z.object({ action: z.literal("accept"), note: z.string().trim().max(2000).nullish(), validUntil: z.string().trim().max(10).nullish() }),
   z.object({ action: z.literal("return"), reason: z.string().trim().min(1).max(2000) }),
   z.object({ action: z.literal("reject"), reason: z.string().trim().min(1).max(2000) }),
   z.object({ action: z.literal("resubmit"), narration: z.string().trim().max(2000).nullish(), remarks: z.string().trim().max(2000).nullish() }),
   z.object({ action: z.literal("complete"), note: z.string().trim().max(2000).nullish() }),
+  // owner rule 1-Jan-2027: a Branch / Country / Super Admin passes a waiting item of an absent user to another user
+  z.object({ action: z.literal("reassign"), receiverUserId: z.string().uuid() }),
 ]);
 
 async function loadForScopeCheck(id: string) {
   return withLocalPg(async (sql) => {
     const r = await sql`
       select id, transfer_type, source_table, source_id, source_country_id, source_country_branch_id, source_city_branch_id,
-             dest_country_id, dest_country_branch_id, dest_city_branch_id
+             dest_country_id, dest_country_branch_id, dest_city_branch_id, metadata
       from public.inter_country_transfers
       where id = ${id} and deleted_at is null
       limit 1`;
@@ -77,6 +80,40 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
     if (!inSource && !inDest) {
       throw new ApiClientError("Neither the source nor destination scope of this record is allowed for this user.", { status: 403 });
     }
+
+    if (body.action === "reassign") {
+      const roles = (session.roles ?? []) as string[];
+      if (!session.isSuperAdmin && !roles.some((r) => ["city_branch_admin", "main_branch_admin", "country_admin", "business_super_admin", "shipping_super_admin"].includes(r))) {
+        throw new ApiClientError("Only a Branch, Country or Super Admin can pass this to another user.", { status: 403, code: "FORBIDDEN" });
+      }
+      if (!inDest && !session.isSuperAdmin) throw new ApiClientError("This item is not received in your branch.", { status: 403, code: "FORBIDDEN" });
+      if ((row as any).metadata?.kind === "ledger_access") throw new ApiClientError("A ledger request is decided by its approver, it is not passed on.", { status: 409, code: "NOT_REASSIGNABLE" });
+      const moved = await withLocalPg(async (sql: any) => {
+        // the new user must work in the receiving branch (or, for a country-level item, in the receiving country)
+        const ok = await sql`
+          select 1 from public.user_role_assignments ura
+          where ura.user_id = ${body.receiverUserId}::uuid and ura.is_active = true and ura.deleted_at is null
+            and (${row.dest_city_branch_id}::uuid is null or ura.city_branch_id = ${row.dest_city_branch_id}::uuid)
+            and (${row.dest_country_id}::uuid is null or ura.country_id = ${row.dest_country_id}::uuid)
+          limit 1`;
+        if (!ok.length) return null;
+        const r = await sql`
+          update public.inter_country_transfers set receiver_user_id = ${body.receiverUserId}::uuid, updated_at = now()
+          where id = ${id}::uuid and status = 'pending' and deleted_at is null returning id`;
+        if (r.length) {
+          await sql`insert into public.erp_activity_events (actor_id, action, resource, record_table, record_id, country_id, metadata)
+            values (${session.userId}, 'reassign', 'transfer_handover', 'inter_country_transfers', ${id}::uuid, ${row.dest_country_id}::uuid, ${JSON.stringify({ receiverUserId: body.receiverUserId })}::jsonb)`;
+        }
+        return r[0] ?? false;
+      });
+      if (moved === null) throw new ApiClientError("That user does not work in the receiving branch.", { status: 400, code: "WRONG_USER" });
+      if (!moved) throw new ApiClientError("Only a waiting item can be passed on.", { status: 409, code: "NOT_PENDING" });
+      return apiOk({ id, receiverUserId: body.receiverUserId });
+    }
+
+    // Ledger access requests (owner rule 1-Jan-2027): only the right approver decides; accepting needs the last day.
+    if (body.action === "accept") await checkAndStampLedgerAccess(session, row as any, body.validUntil);
+    else if (body.action === "reject" || body.action === "return") checkLedgerAccessDecider(session, row as any);
 
     let result: unknown;
     let newStatus: string | null = null;

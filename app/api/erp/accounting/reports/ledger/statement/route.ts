@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
 
     const ledgerIds = query.ledgerId.split(",");
 
-    const { header, lines, openingBalance = 0, openingBalanceUsd = 0 } = await ledgerReportService.getLedgerStatement({
+    const { header, lines, openingBalance = 0, openingBalanceUsd = 0, onlyOwnEntries = false } = await ledgerReportService.getLedgerStatement({
       session,
       ledgerId: ledgerIds,
       fromDate: query.fromDate,
@@ -78,6 +78,7 @@ export async function GET(request: NextRequest) {
 
     return apiOk(stripLedgerUsd({
       found: true,
+      onlyOwnEntries,
       ledgerId: query.ledgerId,
       fromDate: query.fromDate,
       toDate: query.toDate,

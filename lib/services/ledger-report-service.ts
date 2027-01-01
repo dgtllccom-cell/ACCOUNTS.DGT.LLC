@@ -15,6 +15,7 @@ import { lookupApprovedDictionary, trustedStoredTranslation } from "@/lib/i18n/l
 import { isUuid } from "@/lib/utils";
 import { resolveLedgerIds } from "@/lib/db/account-refs";
 import { matchedReversalPairEntryIds } from "@/lib/roznamcha/reversal-pairs";
+import { grantedLedgerIds } from "@/lib/ledger-access/service";
 
 export type LedgerReportScope = "super_admin" | "country" | "branch";
 
@@ -228,6 +229,18 @@ async function loadTranslations(input: {
   }
 
   return map;
+}
+
+/** Owner rule 1-Jan-2027: the account belongs to the login's own city branch, or — for a login with no city branch — to its own
+ * country branch / country. Such an account's statement is shown whole. */
+export function accountOwnedBySession(
+  session: { cityBranchIds?: string[] | null; countryBranchIds?: string[] | null; countryIds?: string[] | null },
+  account: { cityBranchId?: string | null; countryBranchId?: string | null; countryId?: string | null },
+): boolean {
+  const city = session.cityBranchIds ?? [], main = session.countryBranchIds ?? [], countries = session.countryIds ?? [];
+  if (city.length) return Boolean(account.cityBranchId && city.includes(account.cityBranchId));
+  if (main.length) return Boolean((account.countryBranchId && main.includes(account.countryBranchId)));
+  return Boolean(countries.length && account.countryId && countries.includes(account.countryId));
 }
 
 function applySessionScopeFilter(query: any, session: ErpSession) {
@@ -955,7 +968,7 @@ export class LedgerReportService {
     limit?: number;
     language?: SupportedLanguage | null;
     includeBillDetails?: boolean;
-  }): Promise<{ header: LedgerLookupRow | null; lines: LedgerStatementLine[]; openingBalance: number; openingBalanceUsd?: number }> {
+  }): Promise<{ header: LedgerLookupRow | null; lines: LedgerStatementLine[]; openingBalance: number; openingBalanceUsd?: number; onlyOwnEntries?: boolean }> {
     const supabase = createSupabaseAdminClient() as any;
     const limit = Math.max(1, Math.min(input.limit ?? 2000, 5000));
 
@@ -970,7 +983,21 @@ export class LedgerReportService {
       limit: 1,
       language: input.language ?? null
     });
-    const header = headerRows[0] ?? null;
+    let header = headerRows[0] ?? null;
+    // Owner rule 1-Jan-2027: another branch's / country's account may still be opened — it then shows only the entries the
+    // login's own branch / country made on it (see ownAccount below), unless an approved ledger-access request says otherwise.
+    let outOfScope = false;
+    if (!header && !input.session.isSuperAdmin) {
+      const anyRows = await this.listLedgers({
+        session: { ...input.session, isSuperAdmin: true },
+        reportScope: "super_admin",
+        ledgerId: initialLedgerIds,
+        limit: 1,
+        language: input.language ?? null
+      });
+      header = anyRows[0] ?? null;
+      outOfScope = Boolean(header);
+    }
     if (!header) return { header: null, lines: [], openingBalance: 0 };
 
     // Shipping-only login: never expose Business activity. Business accounts return nothing,
@@ -1065,7 +1092,18 @@ export class LedgerReportService {
     // Investment account: the database rule below decides line by line, so entries posted by other branches or countries stay in it.
     const investmentLedger = !input.session.isSuperAdmin && Boolean((await withReadPg((sql: any) => sql`
       select public.investment_account_readable(${input.session.userId}::uuid, (select l.enterprise_account_id from public.ledgers l where l.id = ${header.ledgerId}::uuid)) as ok`) as any)?.[0]?.ok);
-    if (!input.session.isSuperAdmin && !investmentLedger) {
+    // Owner rule 1-Jan-2027: an account of the login's OWN branch (or, for a country-level login, of its own country) is shown
+    // whole — every entry on it, whoever posted it. On any other account only the entries the login's own branch / country
+    // made are shown (the filters below).
+    const granted = input.session.isSuperAdmin ? new Set<string>() : await grantedLedgerIds(input.session.userId, [header.ledgerId].filter(Boolean) as string[]);
+    const ownAccount = (!outOfScope && accountOwnedBySession(input.session, header)) || granted.has(String(header.ledgerId));
+    if (outOfScope && !ownAccount && !(input.session.cityBranchIds?.length || input.session.countryBranchIds?.length)) {
+      // a country-level login on another country's account: posting batches carry no country, so none of them is shown
+      const none = "00000000-0000-0000-0000-000000000000";
+      batchQuery = batchQuery.eq("batch_id", none);
+      priorBatchQuery = priorBatchQuery.eq("batch_id", none);
+    }
+    if (!input.session.isSuperAdmin && !investmentLedger && !ownAccount) {
       if (input.session.cityBranchIds && input.session.cityBranchIds.length > 0) {
         batchQuery = batchQuery.in("ledger_posting_batches.city_branch_id", input.session.cityBranchIds);
         priorBatchQuery = priorBatchQuery.in("ledger_posting_batches.city_branch_id", input.session.cityBranchIds);
@@ -1335,7 +1373,9 @@ export class LedgerReportService {
       };
     });
 
-    return { header, lines, openingBalance, openingBalanceUsd };
+    // true when only the login's own entries are shown (another branch's / country's account) — the screen says so
+    const onlyOwnEntries = !input.session.isSuperAdmin && !investmentLedger && !ownAccount;
+    return { header, lines, openingBalance, openingBalanceUsd, onlyOwnEntries };
   }
 }
 
