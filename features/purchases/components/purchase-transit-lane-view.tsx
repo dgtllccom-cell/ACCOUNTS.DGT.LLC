@@ -95,6 +95,7 @@ import { CHECK_CSS, CHECK_PHONE_CSS } from "@/lib/bill-check/style";
 import { GmailPagination } from "@/components/ui/gmail-pagination";
 import { useGmailPage } from "@/components/ui/use-gmail-page";
 import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { mayAddExpenseBillUnpaid } from "@/lib/purchases/lane-expense-bills";
 import { JOURNAL_HEAD, journalColumns, journalRow, nextKinds } from "./transfer-journal-table";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
@@ -290,6 +291,7 @@ export function PurchaseTransitLaneView({
   const [fDates, setFDates] = useState({ from: "", to: "" });
   const [fCity, setFCity] = useState("");
   const [fSupplier, setFSupplier] = useState("");
+  const unlocked = mayAddExpenseBillUnpaid({ isSuperAdmin, roles: session?.roles });
   const [fullBill, setFullBill] = useState<Row | null>(null);
   const [txOpen, setTxOpen] = useState(false);
   const [txPick, setTxPick] = useState<number | null>(null);
@@ -558,7 +560,7 @@ export function PurchaseTransitLaneView({
     );
     if (unpaid) return (
       <span className="inline-block rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700" data-testid="tx-locked">
-        🔒 {T("tx_bill_unpaid", "Bill not paid")}
+        {unlocked ? "" : "🔒 "}{T("tx_bill_unpaid", "Bill not paid")}
         <span className="block font-mono text-[10px] font-bold" dir="ltr">{unpaid.unpaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {unpaid.currency}</span>
       </span>
     );
@@ -625,7 +627,7 @@ export function PurchaseTransitLaneView({
             <button type="button" className={journalAction} disabled={expenseDestination === "general_expenses" || busy || (!isSuperAdmin && !session?.canViewFinancials)}
               onClick={() => { setOpenActionId(null); setBillExpenseTarget(r); }}
               data-testid="add-expense-bill">
-              {laneUnpaid(r) ? <span aria-hidden="true" className="w-4 shrink-0 text-center">🔒</span> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
+              {laneUnpaid(r) && !unlocked ? <span aria-hidden="true" className="w-4 shrink-0 text-center">🔒</span> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
               {T("act_add_expense_bill", "Add Expense Bill")}
             </button>
           </PopoverContent>
@@ -909,7 +911,7 @@ export function PurchaseTransitLaneView({
         )}
       </div>
 
-      {billExpenseTarget && <AddExpenseBillModal T={T} s={s} load={billExpenseTarget} billTypeLabel={billTypeLabel}
+      {billExpenseTarget && <AddExpenseBillModal T={T} s={s} load={billExpenseTarget} unlocked={unlocked} billTypeLabel={billTypeLabel}
         onClose={() => { setBillExpenseTarget(null); void load(); }} />}
 
       {/* Center-Screen Responsive Transfer Confirmation Popup */}
