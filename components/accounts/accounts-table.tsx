@@ -52,18 +52,18 @@ export function AccountsTable({ kind, role, rows, total, title, loading, empty, 
   const yes = (list: string[], icon: ReactNode): Cell => list.length ? [{ t: "", node: <span title={list.join(", ")} className="inline-flex items-center gap-1 rounded-md bg-[#dcf5e6] px-2 py-px font-semibold text-[#0d5132]">{icon}{s.t("yes", "Yes")} <b>{list.length}</b></span> }] : [{ t: "", node: <span className="rounded-md bg-slate-100 px-2 py-px font-semibold text-slate-600">{s.t("no", "No")}</span> }];
   const icon = "h-3 w-3";
   const body = rows.map((r) => {
-    const active = (r.status || "active").toLowerCase() === "active", branch = real(r.branchName) || real(r.cityBranchName) || real(r.mainBranchName), bal = Number(r.currentBalance) || 0;
+    const active = (r.status || "active").toLowerCase() === "active", waiting = (r.status || "").toLowerCase() === "pending_approval", branch = real(r.branchName) || real(r.cityBranchName) || real(r.mainBranchName), bal = Number(r.currentBalance) || 0;
     const cells: Record<string, Cell> = {
       code: number ? [{ t: "", node: number(r) }, ...(registry && real(r.manualReferenceNumber) ? [{ t: real(r.manualReferenceNumber), muted: true }] : [])] : [{ t: r.accountCode, bold: true, open: true }, ...(registry && real(r.manualReferenceNumber) ? [{ t: real(r.manualReferenceNumber), muted: true }] : [])],
       manual: [{ t: real(r.manualReferenceNumber) || DASH }], name: [{ t: localizeName(r.accountName, s.lang), open: true }],
       type: registry ? [{ t: v(r.accountCategory) || DASH, tone: "blue" }, ...(real(r.subType) ? [{ t: v(r.subType), muted: true }] : [])] : [{ t: v(r.subType || r.accountCategory) || DASH, tone: "blue" }, ...(real(r.accountCategory) ? [{ t: v(r.accountCategory), muted: true }] : [])],
       place: role === "branch" ? [{ t: real(r.creatorName) || DASH, bold: true }, ...(real(r.creatorCode) ? [{ t: real(r.creatorCode), muted: true }] : [])] : [{ t: localizeName(branch, s.lang) || DASH, bold: true, title: [branch, real(r.mainBranchName), v(r.countryName)].filter(Boolean).join(" · ") }, ...(role === "super" ? (real(r.countryName) ? [{ t: v(r.countryName), muted: true }] : []) : real(r.branchCode) ? [{ t: real(r.branchCode), muted: true }] : [])],
       company: yes(names(r.companyName), <Building2 className={icon} aria-hidden />), bank: yes(names(r.bankName), <Landmark className={icon} aria-hidden />), warehouse: yes(names(r.warehouseName), <Warehouse className={icon} aria-hidden />),
-      currency: [{ t: real(r.currency) || DASH, bold: true }], created: [{ t: r.createdAt ? dateText(r.createdAt.slice(0, 10), s.lang) : DASH, nowrap: true }], contacts: [{ t: "", node: <Contacts r={r} /> }], status: [{ t: active ? s.t("active", "Active") : s.t("inactive", "Inactive"), tone: active ? "green" : "red" }],
+      currency: [{ t: real(r.currency) || DASH, bold: true }], created: [{ t: r.createdAt ? dateText(r.createdAt.slice(0, 10), s.lang) : DASH, nowrap: true }], contacts: [{ t: "", node: <Contacts r={r} /> }], status: [{ t: active ? s.t("active", "Active") : waiting ? s.t("waiting", "To accept") : s.t("inactive", "Inactive"), tone: active ? "green" : "red" }],
       balance: [{ t: `${mf(Math.abs(bal))} ${bal > 0 ? "DR" : bal < 0 ? "CR" : ""}`.trim(), bold: true, color: bal > 0 ? "#b01e16" : bal < 0 ? "#0d6b37" : undefined }], first: [{ t: r.firstEntryDate || DASH, nowrap: true }], last: [{ t: r.lastEntryDate || DASH, nowrap: true }],
       location: [{ t: [r.addressCity, r.addressState, r.addressCountry].map((x) => real(x)).filter(Boolean).join(", ") || DASH, title: real(r.fullAddress) }],
     };
-    return { id: r.accountId, cells: columns.map((c) => cells[c.key]) };
+    return { id: r.accountId, bg: waiting ? "#fbd5d2" : undefined, cells: columns.map((c) => cells[c.key]) };
   });
   const byId = new Map(rows.map((r) => [r.accountId, r]));
   return (

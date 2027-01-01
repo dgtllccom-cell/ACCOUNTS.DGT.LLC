@@ -823,6 +823,8 @@ export const enterpriseAccountCreateSchema = scopeSchema.extend({
   }).optional(),
   shippingLineId: optionalUuidSchema,
   status: z.string().trim().max(80).optional(),
+  /** true = the account waits in red until an authorised login accepts it, whoever prepares it */
+  submitForApproval: z.boolean().optional(),
   contacts: z.array(z.object({ type: z.string(), value: z.string() })).default([]),
   linkedCountries: z.array(z.string()).default([]),
   addressCountryId: optionalUuidSchema,
