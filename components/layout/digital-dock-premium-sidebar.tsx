@@ -358,6 +358,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
         icon: ClipboardList,
         children: [
           { label: nt("New Booking"), href: "/dashboard/purchase/new-purchase-booking-order", icon: ClipboardList, upgraded: true },
+          { label: nt("Purchase Booking Transfer"), href: "/dashboard/purchase/purchase-transfer-verification", icon: ArrowRightLeft },
           { label: nt("Transport Payment Booking"), href: "/dashboard/purchase/transport-payment", icon: Receipt },
           { label: nt("Purchase Loading Booking"), href: "/dashboard/purchase/purchase-loading-records", icon: Truck, upgraded: true },
           { label: nt("Confirmed Booking"), href: "/dashboard/purchase/purchase-confirm", icon: CheckCircle2, upgraded: true },
@@ -1273,6 +1274,7 @@ export function sidebarMenuLabel(lang: SupportedLanguage, s: string): string {
     : s === "Receivable & Payable"
     ? tUi(lang, "rpb.title", "Receivable & Payable")
     : s === "All Edits & Deleted Entries" ? tUi(lang, "audit.edits_and_deleted", s)
+    : s === "Purchase Booking Transfer" ? tUi(lang, "jbc.list_purchase_transfer", s)
     : s === "Sales Transfer Payment"
     ? tUi(lang, "nav.sales_transfer_payment")
     : s === "Invoice Templates" ? tUi(lang, "invtpl.invoice_templates", "Invoice Templates")

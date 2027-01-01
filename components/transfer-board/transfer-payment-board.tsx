@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ClipboardCheck, Download, History, Pencil, Plus, Printer, RefreshCw, Search, Truck, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import type { Route } from "next";
+import { ArrowRightLeft, ClipboardCheck, Download, History, Pencil, Plus, Printer, RefreshCw, Search, Truck, X } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { ScopeFilter, useScopeFilter } from "@/components/layout/top-bar-tools";
 import { DemoTopBar, demoGhostBtn, demoInput, demoNewBtn, demoSelect } from "@/components/design/demo-kit";
@@ -19,7 +21,7 @@ import { useErpPageMenu } from "@/components/layout/erp-page-menu";
 import { printStore } from "@/lib/store/print-store";
 import { registerBreakdown, registerMoney, registerViewLevel, usdSummary, usdTotals, useUsdRates } from "@/components/registers/register-chrome";
 import {
-  billCurrencies, billPayState, boardRegLine, filterRows, inCurrency, isFullyPaid,
+  billCurrencies, billPayState, boardRegLine, transferPageOf, filterRows, inCurrency, isFullyPaid,
   type BoardFilter, type BoardKind, type BoardRow, type BoardViewer, type GoodsStage,
 } from "@/lib/transfer-board/model";
 
@@ -27,6 +29,7 @@ import {
  * Transfer Payment board — the one design shared by the four transferred-bill pages.
  * Every figure comes from GET /api/erp/transfer-board (the original bills, scoped to the user). Payments are made from
  * Payment Management, so the board has no Pay button: the ⋮ menu offers Edit · Payment history · Print · Journal Bill Checking.
+ * With `transfer` it is the transfer page of the menu: every bill, not transferred ones too, and each opens its transfer page (DR, CR, Transfer now).
  */
 
 const KIND_TITLE: Record<BoardKind, [string, string]> = {
@@ -55,9 +58,12 @@ const PAY_KIND: Record<string, [string, string]> = {
 const fmt = (n: number, lang: string) => new Intl.NumberFormat(lang === "en" ? "en-US" : lang, { maximumFractionDigits: 2 }).format(n || 0);
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; classicHref?: string }) {
+export function TransferPaymentBoard({ kind, classicHref, transfer = false }: { kind: BoardKind; classicHref?: string; transfer?: boolean }) {
   const s = useErpScreen("tpb"), j = useErpScreen("jbc");
   const lang = s.lang;
+  const router = useRouter();
+  const title = transfer && kind === "purchase_booking" ? j.t("list_purchase_transfer", "Purchase Booking Transfer") : s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1]);
+  const [moved, setMoved] = useState<"all" | "no" | "yes">("all");
   const isSales = kind === "sales_booking" || kind === "local_sales";
   const [rows, setRows] = useState<BoardRow[]>([]);
   const [viewer, setViewer] = useState<BoardViewer>("branch");
@@ -79,7 +85,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/erp/transfer-board?kind=${kind}&lang=${lang}`, { cache: "no-store", headers: { "x-erp-lang": lang } });
+      const res = await fetch(`/api/erp/transfer-board?kind=${kind}&lang=${lang}${transfer ? "&all=1" : ""}`, { cache: "no-store", headers: { "x-erp-lang": lang } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.error?.message || body?.message || String(res.status));
       const data = body?.data ?? body;
@@ -91,7 +97,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
     } finally {
       setLoading(false);
     }
-  }, [kind, lang]);
+  }, [kind, lang, transfer]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -99,7 +105,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   const activeView: BoardViewer = viewer === "super" ? (viewAs ?? "super") : viewer;
   // The one role + country/branch dropdown narrows the rows already loaded (the server still scopes them).
   const sf = useScopeFilter(rows, (r) => r.countryName, (r) => r.branchName);
-  const chosen = useMemo(() => filterRows(sf.filtered, filter, search).filter((r) => inDateRange(r.date, dateFrom, dateTo) && (!fCountry || r.countryName === fCountry) && (!fBranch || r.branchName === fBranch) && inCurrency(r, fCurrency)), [sf.filtered, filter, search, dateFrom, dateTo, fCountry, fBranch, fCurrency]);
+  const chosen = useMemo(() => filterRows(sf.filtered, filter, search).filter((r) => (moved === "all" || Boolean(r.posted) === (moved === "yes")) && inDateRange(r.date, dateFrom, dateTo) && (!fCountry || r.countryName === fCountry) && (!fBranch || r.branchName === fBranch) && inCurrency(r, fCurrency)), [sf.filtered, filter, search, moved, dateFrom, dateTo, fCountry, fBranch, fCurrency]);
   // The chosen currency keeps only the bills bought in it, in the table and in the cards; a tile of the status card narrows the table alone.
   const visible = useMemo(() => chosen.filter((r) => (payState === "all" || billPayState(r) === payState) && (!stage || r.goods.stage === stage)), [chosen, payState, stage]);
   const gp = useGmailPage(visible);
@@ -167,10 +173,10 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
   ], { hideDefaults: ["edit"] });
 
   // The table: the same full-line table as Journal Bill Checking, one look for the four lists.
-  const columns = useMemo(() => boardColumns(kind, j.t), [kind, j.t]);
-  const table = useCheckTable(`list:${kind}`, columns);
+  const columns = useMemo(() => { const c = boardColumns(kind, j.t); return transfer ? [...c, { key: "moved", label: j.t("transfer", "Transfer"), w: 10 }] : c; }, [kind, j.t, transfer]);
+  const table = useCheckTable(`${transfer ? "transfer" : "list"}:${kind}`, columns);
   const say = useMemo(() => ({ tr: j.t, lang, value: (v: string) => translateValue(lang, v) }), [j.t, lang]);
-  const tableRows = gp.pageRows.map((r, i) => ({ ...boardRow(r, i, activeView, say), edit: r.editHref }));
+  const tableRows = gp.pageRows.map((r, i) => { const row = boardRow(r, i, activeView, say); return { ...row, edit: r.editHref, cells: transfer ? [...row.cells, [r.posted ? { t: j.t("transferred", "Transferred"), tone: "green" as const } : { t: j.t("not_transferred", "Not transferred"), tone: "yellow" as const }]] : row.cells }; });
   const rowOf = (id?: string) => visible.find((r) => r.id === id);
 
   // Journal Bill Checking opens in the address (?check=<bill>), so Back returns to this same list as it was left.
@@ -206,7 +212,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
     <section dir={s.dir} className="space-y-2.5" data-testid="transfer-payment-board">
       <style dangerouslySetInnerHTML={{ __html: CHECK_CSS + CHECK_PHONE_CSS }} />
       {/* One bar: role + country/branch, search, filters, status, table settings */}
-      <DemoTopBar testId="tpb-top" title={<span data-testid="tpb-title">{s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])}</span>} icon={<Truck />}>
+      <DemoTopBar testId="tpb-top" title={<span data-testid="tpb-title">{title}</span>} icon={<Truck />}>
         <ScopeFilter
           scope={sf.scope}
           choices={sf.choices}
@@ -233,7 +239,7 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
           statuses={filters.map((f) => ({ value: f.id === "all" ? "" : f.id, label: f.label, count: counts[f.id], tone: f.id === "paid" ? "emerald" as const : f.id === "outstanding" ? "rose" as const : "slate" as const }))}
           dateRange={{ from: dateFrom, to: dateTo }} onDateRangeChange={(a, b) => { setDateFrom(a); setDateTo(b); }}
           searchQuery={search} onSearchQueryChange={setSearch} searchPlaceholder={s.t("search", "Search booking, bill, account, goods, transporter, container…")}
-          onReset={() => { setDateFrom(""); setDateTo(""); setFilter("all"); setSearch(""); setFCountry(""); setFBranch(""); setFCurrency(""); setPayState("all"); setStage(""); }}
+          onReset={() => { setDateFrom(""); setDateTo(""); setFilter("all"); setSearch(""); setFCountry(""); setFBranch(""); setFCurrency(""); setPayState("all"); setStage(""); setMoved("all"); }}
           saveKey={`erp_filter_preset:tpb:${kind}`} preset={{ dateFrom, dateTo, filter, search, fCountry, fBranch, fCurrency }}>
           <SearchFilterField label={isSales ? s.t("currency", "Currency") : s.t("purchase_currency", "Purchase Currency")}>
             <select value={fCurrency} onChange={(e) => setFCurrency(e.target.value)} className={sfControl} data-testid="sf-currency">
@@ -245,7 +251,10 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
         <select value={filter} onChange={(e) => setFilter(e.target.value as BoardFilter)} aria-label={j.t("status", "Status")} className={demoSelect} data-testid="tpb-status-select">
           {filters.map((f) => <option key={f.id} value={f.id}>{f.label} ({fmt(counts[f.id], lang)})</option>)}
         </select>
-        <TableSettings prefs={table} title={s.t(KIND_TITLE[kind][0], KIND_TITLE[kind][1])} className={demoGhostBtn} testId="tpb-settings" />
+        {transfer ? <select value={moved} onChange={(e) => setMoved(e.target.value as typeof moved)} aria-label={j.t("transfer", "Transfer")} className={demoSelect} data-testid="tpb-moved">
+          <option value="all">{j.t("transfer_all", "All transfers")} ({fmt(rows.length, lang)})</option><option value="no">{j.t("not_transferred", "Not transferred")} ({fmt(rows.filter((r) => !r.posted).length, lang)})</option><option value="yes">{j.t("transferred", "Transferred")} ({fmt(rows.filter((r) => r.posted).length, lang)})</option>
+        </select> : null}
+        <TableSettings prefs={table} title={title} className={demoGhostBtn} testId="tpb-settings" />
         {kind === "sales_booking" ? <Link href="/dashboard/sales/new-sales-booking-order" className={demoNewBtn}><Plus className="h-3.5 w-3.5" aria-hidden />{j.t("new_booking", "New Booking")}</Link> : null}
       </DemoTopBar>
 
@@ -254,12 +263,13 @@ export function TransferPaymentBoard({ kind, classicHref }: { kind: BoardKind; c
         onPick={cardView === "super" ? setFCountry : cardView === "country" ? setFBranch : undefined} onBack={cardsBack?.run} backLabel={cardsBack?.label} />
 
       <div className="jbc" data-testid="tpb-register">
-        <CheckTable prefs={table} head="#1f2f7a" rows={loading || error ? [] : tableRows} rowTestId="tpb-row" onOpen={(r) => r.id && openCheck(r.id)}
-          empty={loading ? s.t("loading", "Loading…") : error ? <span role="alert" className="font-semibold text-rose-700" data-testid="tpb-error">{s.t("load_error", "Could not load the bills.")} {error}</span> : <span data-testid="tpb-empty">{s.t("empty", "No transferred bills yet.")}</span>}
+        <CheckTable prefs={table} head="#1f2f7a" rows={loading || error ? [] : tableRows} rowTestId="tpb-row" onOpen={(r) => { const row = rowOf(r.id); if (!row) return; if (transfer) router.push(transferPageOf(row) as Route); else openCheck(row.id); }}
+          empty={loading ? s.t("loading", "Loading…") : error ? <span role="alert" className="font-semibold text-rose-700" data-testid="tpb-error">{s.t("load_error", "Could not load the bills.")} {error}</span> : <span data-testid="tpb-empty">{transfer ? j.t("no_bills", "No bill found.") : s.t("empty", "No transferred bills yet.")}</span>}
           actions={(r) => {
             const row = rowOf(r.id);
             if (!row) return null;
             return <RowMenu label={row.bookingNo} testId="tpb-menu" items={[
+              ...(transfer ? [{ label: row.posted ? j.t("transfer_page", "Transfer page") : j.t("transfer", "Transfer"), href: transferPageOf(row), icon: <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />, strong: true, testId: "tpb-transfer" }] : []),
               { label: s.t("edit", "Edit"), href: row.editHref, icon: <Pencil className="h-3.5 w-3.5" aria-hidden />, testId: "tpb-edit" },
               { label: s.t("payment_history", "Payment history"), onSelect: () => setHistoryRow(row), icon: <History className="h-3.5 w-3.5" aria-hidden />, testId: "tpb-history" },
               { label: s.t("print", "Print"), onSelect: () => printRow(row), icon: <Printer className="h-3.5 w-3.5" aria-hidden />, testId: "tpb-print" },

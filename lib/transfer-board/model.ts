@@ -5,6 +5,12 @@
  */
 
 export type BoardKind = "purchase_booking" | "local_purchase" | "sales_booking" | "local_sales";
+/** The transfer page of a bill (DR and CR, checks, goods, Transfer now), the one its own list opens. */
+export const transferPageOf = (r: { id: string; kind: BoardKind }): string => {
+  const id = encodeURIComponent(r.id);
+  return r.kind === "purchase_booking" ? `/dashboard/purchase/purchase-transfer-verification?id=${id}` : r.kind === "local_purchase" ? `/dashboard/purchase/local-purchase?transferBill=${id}`
+    : r.kind === "sales_booking" ? `/dashboard/sales/new-sales-booking-order?transferBill=${id}` : `/dashboard/sales/local-sales?transferBill=${id}`;
+};
 export type BoardViewer = "super" | "country" | "branch";
 export type GoodsStage = "pending" | "loading" | "at_sea" | "on_road" | "in_transit" | "in_store" | "out";
 export type BoardFilter = "all" | "outstanding" | "paid";
@@ -13,6 +19,8 @@ export type BoardPayment = { date: string; kind: string; amount: number; currenc
 
 export type BoardRow = {
   id: string;
+  /** already in the ledger and the Roznamcha */
+  posted?: boolean;
   kind: BoardKind;
   bookingNo: string;
   billNo: string;

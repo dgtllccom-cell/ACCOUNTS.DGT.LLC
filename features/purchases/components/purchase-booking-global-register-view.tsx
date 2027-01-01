@@ -123,6 +123,8 @@ export function PurchaseBookingGlobalRegisterView({
   const [selectedRow, setSelectedRow] = useState<any | null>(null);
   const [fullBillRow, setFullBillRow] = useState<any | null>(null);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  // the bill page opens as the bill's View or as its transfer; Print view keeps the invoice window
+  const [viewing, setViewing] = useState(false);
 
   // UI Menus & Popups
   const [reportsOpen, setReportsOpen] = useState<boolean>(false);
@@ -1054,8 +1056,8 @@ export function PurchaseBookingGlobalRegisterView({
                             type="button"
                             data-print-text
                             onClick={() => {
-                              setSelectedRow(r);
-                              setDrawerOpen(true);
+                              setViewing(true);
+                              setLedgerTransferOrderId(String(r.id));
                             }}
                             className="font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 hover:underline block text-start font-mono text-xs cursor-pointer"
                           >
@@ -1226,8 +1228,8 @@ export function PurchaseBookingGlobalRegisterView({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setSelectedRow(r);
-                                  setDrawerOpen(true);
+                                  setViewing(true);
+                                  setLedgerTransferOrderId(String(r.id));
                                   close();
                                 }}
                                 className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer"
@@ -1246,7 +1248,7 @@ export function PurchaseBookingGlobalRegisterView({
                                 className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer"
                               >
                                 <FileText className="h-3.5 w-3.5 text-emerald-600" />
-                                <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
+                                <span>{t(lang as any, "jbc.print_view" as any, "Print view")}</span>
                               </button>
 
                               {/* 2. View Full Bill */}
@@ -1267,6 +1269,7 @@ export function PurchaseBookingGlobalRegisterView({
                               <button
                                 type="button"
                                 onClick={() => {
+                                  setViewing(false);
                                   setLedgerTransferOrderId(String(r.id));
                                   close();
                                 }}
@@ -1539,6 +1542,14 @@ export function PurchaseBookingGlobalRegisterView({
         onClose={() => setLedgerTransferOrderId(null)}
         onPosted={() => { void loadData(); }}
         lang={lang}
+        viewing={viewing}
+        onEdit={() => {
+          const r = reports.find((x) => String(x.id) === ledgerTransferOrderId);
+          if (!r) return;
+          setLedgerTransferOrderId(null);
+          setIsFormMode(true);
+          router.push(`/dashboard/purchase/new-purchase-booking-order?id=${encodeURIComponent(r.id)}&purchaseOrderNo=${encodeURIComponent(r.purchaseBookingOrderNumber || r.purchase_order_no || "")}`);
+        }}
       />
 
     </div>

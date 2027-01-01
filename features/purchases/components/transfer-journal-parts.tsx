@@ -11,7 +11,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ExternalLink, Receipt } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronLeft, ExternalLink, Globe2, Receipt, Truck, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- lane rows are the API's loose JSON, same as the journal view
@@ -248,12 +248,18 @@ export function TxChip({ T, e, onOpen }: { T: Tf; e: TxEntry; onOpen: (n: number
 
 /* ---------------------------------------------------------------- 3 cards */
 
-const cardCls = "min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900";
-function Head({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+const cardCls = "flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900";
+const TONE = {
+  blue: ["bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-100", "bg-blue-700"],
+  teal: ["bg-cyan-100 text-cyan-950 dark:bg-cyan-950 dark:text-cyan-100", "bg-cyan-700"],
+  violet: ["bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-100", "bg-violet-700"],
+} as const;
+/** Heading of a card, coloured like the report headings of the bills (owner, 1 Jan 2027). */
+function Head({ tone, icon: Icon, children, right }: { tone: keyof typeof TONE; icon: LucideIcon; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <header className="flex items-center gap-2 border-b border-slate-100 bg-blue-50/70 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
-      <span className="h-2 w-2 rounded-full bg-blue-700" />
-      <h3 className="min-w-0 flex-1 truncate text-xs font-extrabold uppercase tracking-wide text-slate-800 dark:text-slate-100">{children}</h3>
+    <header className={cn("flex min-h-[44px] flex-wrap items-center gap-2.5 px-3.5 py-2", TONE[tone][0])}>
+      <span className={cn("grid h-7 w-7 flex-none place-items-center rounded-lg text-white", TONE[tone][1])}><Icon className="h-4 w-4" aria-hidden="true" /></span>
+      <h3 className="min-w-0 flex-1 text-[14px] font-bold leading-5">{children}</h3>
       {right}
     </header>
   );
@@ -292,55 +298,57 @@ export function JournalCards({ T, rows, allRows, byBranch, pick, onPick, onBack,
   const ICON: Record<string, string> = { loaded: "🚚", in_transit: "🛣️", arrived: "📍", customs_pending: "🛃", under_clearance: "🛃", customs_cleared: "✅", completed: "🏁" };
 
   return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1.5fr]" data-testid="lane-cards-summary">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="lane-cards-summary">
       <section className={cardCls} data-testid="lane-card-total">
-        <Head>{T("sum_title", "Transfer Journal Summary")}</Head>
-        <div className="space-y-2 px-4 py-3">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-            <small className="block text-[10.5px] font-bold uppercase text-slate-500">{T("sum_total", "Total Loads")}</small>
-            <b className="text-xl tabular-nums" dir="ltr">{sum.total}</b>
-            <small className="block text-[11.5px] text-slate-500" dir="auto">{T("qty", "Quantity")} {fmt(sum.qty)} · {T("gross", "Gross")} {fmt(sum.gross)} kg · {T("net", "Net")} {fmt(sum.net)} kg</small>
+        <Head tone="blue" icon={BarChart3}>{T("sum_title", "Transfer Journal Summary")}</Head>
+        <div className="grid grid-cols-3 divide-x divide-slate-200 py-3 text-center rtl:divide-x-reverse dark:divide-slate-700">
+          <div className="px-2">
+            <b className="block text-2xl tabular-nums" dir="ltr">{sum.total}</b>
+            <span className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200">{T("sum_total", "Total Loads")}</span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2" data-testid="lane-card-onward">
-              <small className="block text-[10.5px] font-bold uppercase text-slate-500">{T("sum_transferred", "Transferred to Expenses")}</small>
-              <b className="text-lg tabular-nums text-emerald-700" dir="ltr">{sum.sent}</b>
-              <small className="block text-[11px] text-slate-500" dir="ltr">{T("net", "Net")} {fmt(sum.sentNet)} kg</small>
-            </div>
-            <div className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2" data-testid="lane-card-awaiting">
-              <small className="block text-[10.5px] font-bold uppercase text-slate-500">{T("tx_not_yet", "Not transferred yet")}</small>
-              <b className="text-lg tabular-nums text-orange-700" dir="ltr">{sum.notYet}</b>
-              <small className="block text-[11px] text-slate-500" dir="ltr">{T("net", "Net")} {fmt(sum.notYetNet)} kg</small>
-            </div>
+          <div className="px-2" data-testid="lane-card-onward">
+            <b className="block text-2xl tabular-nums text-emerald-700" dir="ltr">{sum.sent}</b>
+            <span className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200">{T("sum_transferred", "Transferred to Expenses")}</span>
+            <small className="block text-[11.5px] text-slate-600 dark:text-slate-300">{T("net", "Net")} <bdi dir="ltr">{fmt(sum.sentNet)} kg</bdi></small>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} /></div>
-          <p className="text-[11.5px] font-semibold text-slate-500">{T("sum_pct", "{pct}% of loads transferred").replace("{pct}", String(pct))}</p>
+          <div className="px-2" data-testid="lane-card-awaiting">
+            <b className="block text-2xl tabular-nums text-orange-700" dir="ltr">{sum.notYet}</b>
+            <span className="block text-[12px] font-semibold text-slate-700 dark:text-slate-200">{T("tx_not_yet", "Not transferred yet")}</span>
+            <small className="block text-[11.5px] text-slate-600 dark:text-slate-300">{T("net", "Net")} <bdi dir="ltr">{fmt(sum.notYetNet)} kg</bdi></small>
+          </div>
+        </div>
+        <div className="mt-auto px-4 pb-3.5">
+          <div className="h-2 overflow-hidden rounded-full bg-orange-200"><div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} /></div>
+          <p className="mt-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200">{T("sum_pct", "{pct}% of loads transferred").replace("{pct}", String(pct))}</p>
+          <p className="text-[12px] text-slate-600 dark:text-slate-300" dir="auto">{T("qty", "Quantity")} {fmt(sum.qty)} · {T("gross", "Gross")} {fmt(sum.gross)} kg · {T("net", "Net")} {fmt(sum.net)} kg</p>
         </div>
       </section>
 
       <section className={cardCls} data-testid="lane-card-movement">
-        <Head>{T("mv_title", "Movement Status (Loads)")}</Head>
-        <div className="px-4 py-1.5">
+        <Head tone="teal" icon={Truck}>{T("mv_title", "Movement Status (Loads)")}</Head>
+        <div className="flex flex-1 flex-col justify-around gap-2 px-4 py-3">
           {statuses.map(([k, n]) => (
-            <div key={k} className="grid grid-cols-[34px_1fr_auto_44px] items-center gap-3 border-b border-dashed border-slate-200 py-2 last:border-0">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-50" aria-hidden="true">{ICON[k] ?? "•"}</span>
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{statusLabel(k)}</span>
-              <b className="text-lg tabular-nums" dir="ltr">{n}</b>
-              <span className="text-end text-xs font-bold text-slate-500" dir="ltr">{sum.total ? Math.round((n / sum.total) * 100) : 0}%</span>
+            <div key={k}>
+              <div className="flex items-baseline gap-2 text-[13px] text-slate-800 dark:text-slate-100">
+                <span className="min-w-0 flex-1 font-semibold"><span aria-hidden="true">{ICON[k] ?? "•"}</span> {statusLabel(k)}</span>
+                <b className="text-base tabular-nums" dir="ltr">{n}</b>
+                <span className="w-10 text-end text-[12px] font-semibold text-slate-600 dark:text-slate-300" dir="ltr">{sum.total ? Math.round((n / sum.total) * 100) : 0}%</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full bg-cyan-700" style={{ width: `${sum.total ? (n / sum.total) * 100 : 0}%` }} /></div>
             </div>
           ))}
         </div>
       </section>
 
       <section className={cardCls} data-testid="lane-card-groups">
-        <Head right={onBack ? (
+        <Head tone="violet" icon={Globe2} right={onBack ? (
           <button type="button" onClick={onBack} data-testid="lane-groups-back" className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
             <ChevronLeft className="h-3 w-3 rtl:rotate-180" aria-hidden="true" />{backLabel}
           </button>
         ) : null}>{byBranch ? T("bw_title", "Branch wise Transfer Journal") : T("cw_title", "Country wise Transfer Journal")}</Head>
         <div className="max-h-64 overflow-auto px-3 py-2">
-          <table className="w-full whitespace-nowrap text-xs">
-            <thead className="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
+          <table className="w-full whitespace-nowrap text-[12.5px]">
+            <thead className="bg-slate-100 text-[11.5px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
               <tr>
                 <th className="px-2 py-1.5 text-start">{byBranch ? T("col_branch", "Branch") : T("col_country", "Country")}</th>
                 <th className="px-2 py-1.5 text-center">{T("loads", "Loads")}</th>

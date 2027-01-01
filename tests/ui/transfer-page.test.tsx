@@ -27,18 +27,27 @@ const press = vi.fn();
 const show = () => render(<TransferWindow lang="en" bill={{ kind: "purchase_booking", id: ID }} formKey="x" testId="tw" onClose={vi.fn()} view={{ title: "Old window", no: "T-1", status: "Pending", sections: [{ key: "final", title: "Final contract report", text: "My own words" }] }}
   side={{ title: "Roznamcha", say: "Check", rows: [["Group", "G-9"]], entries: [{ tag: "DR", name: "Purchases", amount: "1" }, { tag: "CR", name: "Supplier", amount: "1" }] }} action={<button data-testid="go" onClick={press}>Transfer</button>} />);
 
-it("before the transfer no entry, loading or payment table is shown and the screen's own button is kept", async () => {
+it("before the transfer the page shows what will be written, no posted entry, and the screen's own button is kept", async () => {
   now = bill(false); show();
   const sheet = await screen.findByTestId("transfer-sheet");
-  expect(sheet.textContent).not.toContain("Transferred: DR and CR"); expect(sheet.textContent).toContain("My own words"); expect(sheet.querySelector("b b")).toBeNull();
+  expect(sheet.textContent).not.toContain("Transferred: DR and CR"); expect(sheet.textContent).toContain("What will be written"); expect(screen.queryByTestId("transfer-locked")).toBeNull(); expect(sheet.textContent).toContain("My own words"); expect(sheet.querySelector("b b")).toBeNull();
   fireEvent.click(screen.getByTestId("go")); expect(press).toHaveBeenCalledTimes(1);
 });
 it("after the transfer DR and CR open their receipt, and the earlier print is still offered", async () => {
   now = bill(true); show();
   const sheet = await screen.findByTestId("transfer-sheet");
+  expect(screen.getByTestId("transfer-locked")).toBeTruthy(); expect(screen.getByTestId("transfer-side").textContent).toContain("cannot be transferred again");
   fireEvent.click(sheet.querySelector('[data-rc="CR"]')!);
   expect(((await screen.findByTestId("jbc-doc-type")) as HTMLSelectElement).value).toBe("receipt_cr");
   expect(screen.getByTestId("transfer-old-print")).toBeTruthy();
+});
+it("the three-dots menu opens each paper, and Print view falls back to the transfer paper when the record cannot be read", async () => {
+  now = bill(true); show(); await screen.findByTestId("transfer-sheet");
+  fireEvent.click(screen.getByTestId("transfer-menu")); fireEvent.click(screen.getByTestId("transfer-menu-receipt_dr"));
+  expect(((await screen.findByTestId("jbc-doc-type")) as HTMLSelectElement).value).toBe("receipt_dr");
+  cleanup(); show(); await screen.findByTestId("transfer-sheet");
+  fireEvent.click(screen.getByTestId("transfer-menu")); fireEvent.click(screen.getByTestId("transfer-menu-print_view"));
+  expect(((await screen.findByTestId("jbc-doc-type")) as HTMLSelectElement).value).toBe("transfer");
 });
 it("a bill that cannot be read keeps the earlier window with its button", async () => {
   now = null; show();
