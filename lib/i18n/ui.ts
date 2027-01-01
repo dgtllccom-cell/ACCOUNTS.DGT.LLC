@@ -2,6 +2,43 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "cview.v_branch"
+  | "cview.v_country"
+  | "cview.v_global"
+  | "cview.v_male"
+  | "cview.v_female"
+  | "cview.v_corporate"
+  | "cview.v_employee"
+  | "cview.v_customer"
+  | "cview.v_owner"
+  | "cview.v_driver"
+  | "cview.v_owner_driver"
+  | "cview.v_responsible_person"
+  | "cview.v_owner_responsible_person"
+  | "cview.v_national_id"
+  | "cview.v_cnic"
+  | "cview.v_passport"
+  | "cview.v_emirates_id"
+  | "cview.v_trade_license"
+  | "cview.v_visa"
+  | "cview.v_shipping"
+  | "cview.v_business"
+  | "cview.v_clearing"
+  | "cview.registry"
+  | "cview.role"
+  | "cview.name"
+  | "cview.code"
+  | "cview.number"
+  | "cview.currency"
+  | "cview.balance"
+  | "cview.details"
+  | "cview.open"
+  | "cview.status"
+  | "cview.phone"
+  | "cview.email"
+  | "cview.bank"
+  | "cview.print"
+  | "cview.no_access"
   | "jbc.bill_branch"
   | "jbc.no_second"
   | "jbc.already_transferred"
@@ -23303,6 +23340,43 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "cview.v_branch": "Branch",
+  "cview.v_country": "Country",
+  "cview.v_global": "Global",
+  "cview.v_male": "Male",
+  "cview.v_female": "Female",
+  "cview.v_corporate": "Corporate",
+  "cview.v_employee": "Employee",
+  "cview.v_customer": "Customer",
+  "cview.v_owner": "Owner",
+  "cview.v_driver": "Driver",
+  "cview.v_owner_driver": "Owner & Driver",
+  "cview.v_responsible_person": "Responsible Person",
+  "cview.v_owner_responsible_person": "Owner & Responsible Person",
+  "cview.v_national_id": "National ID",
+  "cview.v_cnic": "CNIC",
+  "cview.v_passport": "Passport",
+  "cview.v_emirates_id": "Emirates ID",
+  "cview.v_trade_license": "Trade License",
+  "cview.v_visa": "Visa",
+  "cview.v_shipping": "Shipping",
+  "cview.v_business": "Business",
+  "cview.v_clearing": "Clearing",
+  "cview.registry": "Customer Master Registry",
+  "cview.role": "Role",
+  "cview.name": "Name",
+  "cview.code": "Code",
+  "cview.number": "Number",
+  "cview.currency": "Currency",
+  "cview.balance": "Balance",
+  "cview.details": "Details",
+  "cview.open": "Open",
+  "cview.status": "Status",
+  "cview.phone": "Phone",
+  "cview.email": "Email",
+  "cview.bank": "Bank Name",
+  "cview.print": "Print",
+  "cview.no_access": "The linked records could not be read.",
   "jbc.bill_branch": "Bill and branch",
   "jbc.no_second": "This bill cannot be transferred again.",
   "jbc.already_transferred": "Already transferred",
@@ -61068,6 +61142,43 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "cview.v_branch": "برانچ",
+  "cview.v_country": "ملک",
+  "cview.v_global": "عالمی",
+  "cview.v_male": "مرد",
+  "cview.v_female": "خاتون",
+  "cview.v_corporate": "کارپوریٹ",
+  "cview.v_employee": "ملازم",
+  "cview.v_customer": "کسٹمر",
+  "cview.v_owner": "مالک",
+  "cview.v_driver": "ڈرائیور",
+  "cview.v_owner_driver": "مالک اور ڈرائیور",
+  "cview.v_responsible_person": "ذمہ دار شخص",
+  "cview.v_owner_responsible_person": "مالک اور ذمہ دار شخص",
+  "cview.v_national_id": "قومی شناختی کارڈ",
+  "cview.v_cnic": "شناختی کارڈ",
+  "cview.v_passport": "پاسپورٹ",
+  "cview.v_emirates_id": "امارات آئی ڈی",
+  "cview.v_trade_license": "تجارتی لائسنس",
+  "cview.v_visa": "ویزا",
+  "cview.v_shipping": "شپنگ",
+  "cview.v_business": "کاروبار",
+  "cview.v_clearing": "کلیئرنگ",
+  "cview.registry": "کسٹمر ماسٹر رجسٹری",
+  "cview.role": "کردار",
+  "cview.name": "نام",
+  "cview.code": "کوڈ",
+  "cview.number": "نمبر",
+  "cview.currency": "کرنسی",
+  "cview.balance": "بیلنس",
+  "cview.details": "تفصیل",
+  "cview.open": "کھولیں",
+  "cview.status": "حیثیت",
+  "cview.phone": "فون",
+  "cview.email": "ای میل",
+  "cview.bank": "بینک کا نام",
+  "cview.print": "پرنٹ",
+  "cview.no_access": "منسلک ریکارڈ نہیں پڑھے جا سکے۔",
   "jbc.bill_branch": "بل اور برانچ",
   "jbc.no_second": "یہ بل دوبارہ ٹرانسفر نہیں ہو سکتا۔",
   "jbc.already_transferred": "ٹرانسفر ہو چکا ہے",
@@ -98800,6 +98911,43 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "cview.v_branch": "فرع",
+  "cview.v_country": "دولة",
+  "cview.v_global": "عالمي",
+  "cview.v_male": "ذكر",
+  "cview.v_female": "أنثى",
+  "cview.v_corporate": "شركة",
+  "cview.v_employee": "موظف",
+  "cview.v_customer": "العميل",
+  "cview.v_owner": "المالك",
+  "cview.v_driver": "السائق",
+  "cview.v_owner_driver": "المالك والسائق",
+  "cview.v_responsible_person": "الشخص المسؤول",
+  "cview.v_owner_responsible_person": "المالك والشخص المسؤول",
+  "cview.v_national_id": "الهوية الوطنية",
+  "cview.v_cnic": "بطاقة الهوية",
+  "cview.v_passport": "جواز السفر",
+  "cview.v_emirates_id": "الهوية الإماراتية",
+  "cview.v_trade_license": "الرخصة التجارية",
+  "cview.v_visa": "التأشيرة",
+  "cview.v_shipping": "الشحن",
+  "cview.v_business": "الأعمال",
+  "cview.v_clearing": "التخليص",
+  "cview.registry": "سجل العملاء الرئيسي",
+  "cview.role": "الدور",
+  "cview.name": "الاسم",
+  "cview.code": "الرمز",
+  "cview.number": "الرقم",
+  "cview.currency": "العملة",
+  "cview.balance": "الرصيد",
+  "cview.details": "التفاصيل",
+  "cview.open": "فتح",
+  "cview.status": "الحالة",
+  "cview.phone": "الهاتف",
+  "cview.email": "البريد الإلكتروني",
+  "cview.bank": "اسم البنك",
+  "cview.print": "طباعة",
+  "cview.no_access": "تعذرت قراءة السجلات المرتبطة.",
   "jbc.bill_branch": "الفاتورة والفرع",
   "jbc.no_second": "لا يمكن تحويل هذه الفاتورة مرة أخرى.",
   "jbc.already_transferred": "تم التحويل مسبقًا",
@@ -136533,6 +136681,43 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "cview.v_branch": "شعبه",
+  "cview.v_country": "کشور",
+  "cview.v_global": "جهانی",
+  "cview.v_male": "مرد",
+  "cview.v_female": "زن",
+  "cview.v_corporate": "شرکتی",
+  "cview.v_employee": "کارمند",
+  "cview.v_customer": "مشتری",
+  "cview.v_owner": "مالک",
+  "cview.v_driver": "راننده",
+  "cview.v_owner_driver": "مالک و راننده",
+  "cview.v_responsible_person": "شخص مسئول",
+  "cview.v_owner_responsible_person": "مالک و شخص مسئول",
+  "cview.v_national_id": "کارت ملی",
+  "cview.v_cnic": "کارت هویت",
+  "cview.v_passport": "گذرنامه",
+  "cview.v_emirates_id": "شناسه امارات",
+  "cview.v_trade_license": "جواز تجارت",
+  "cview.v_visa": "ویزا",
+  "cview.v_shipping": "حمل‌ونقل",
+  "cview.v_business": "تجارت",
+  "cview.v_clearing": "ترخیص",
+  "cview.registry": "دفتر اصلی مشتریان",
+  "cview.role": "نقش",
+  "cview.name": "نام",
+  "cview.code": "کد",
+  "cview.number": "شماره",
+  "cview.currency": "ارز",
+  "cview.balance": "مانده",
+  "cview.details": "جزئیات",
+  "cview.open": "باز کردن",
+  "cview.status": "وضعیت",
+  "cview.phone": "تلفن",
+  "cview.email": "ایمیل",
+  "cview.bank": "نام بانک",
+  "cview.print": "چاپ",
+  "cview.no_access": "رکوردهای مرتبط خوانده نشد.",
   "jbc.bill_branch": "بل و شعبه",
   "jbc.no_second": "این بل دوباره قابل انتقال نیست.",
   "jbc.already_transferred": "قبلاً منتقل شده است",
@@ -174265,6 +174450,43 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "cview.v_branch": "څانګه",
+  "cview.v_country": "هېواد",
+  "cview.v_global": "نړیوال",
+  "cview.v_male": "نارینه",
+  "cview.v_female": "ښځینه",
+  "cview.v_corporate": "شرکتي",
+  "cview.v_employee": "کارکوونکی",
+  "cview.v_customer": "پیرودونکی",
+  "cview.v_owner": "مالک",
+  "cview.v_driver": "موټر چلوونکی",
+  "cview.v_owner_driver": "مالک او موټر چلوونکی",
+  "cview.v_responsible_person": "مسوول کس",
+  "cview.v_owner_responsible_person": "مالک او مسوول کس",
+  "cview.v_national_id": "ملي پېژندپاڼه",
+  "cview.v_cnic": "پېژندپاڼه",
+  "cview.v_passport": "پاسپورټ",
+  "cview.v_emirates_id": "د اماراتو پېژندپاڼه",
+  "cview.v_trade_license": "سوداګریز جواز",
+  "cview.v_visa": "ویزه",
+  "cview.v_shipping": "بار وړنه",
+  "cview.v_business": "سوداګري",
+  "cview.v_clearing": "کلیرنګ",
+  "cview.registry": "د پیرودونکو اصلي دفتر",
+  "cview.role": "رول",
+  "cview.name": "نوم",
+  "cview.code": "کوډ",
+  "cview.number": "شمېره",
+  "cview.currency": "اسعار",
+  "cview.balance": "بیلانس",
+  "cview.details": "تفصیل",
+  "cview.open": "خلاصول",
+  "cview.status": "حالت",
+  "cview.phone": "ټلیفون",
+  "cview.email": "برېښنالیک",
+  "cview.bank": "د بانک نوم",
+  "cview.print": "چاپ",
+  "cview.no_access": "اړوند ریکارډونه ونه لوستل شول.",
   "jbc.bill_branch": "بل او څانګه",
   "jbc.no_second": "دا بل بیا نه شي لېږدول کېدای.",
   "jbc.already_transferred": "مخکې لېږدول شوی",

@@ -1,23 +1,21 @@
 "use client";
 
-import { DownloadActionIcon } from "@/components/ui/download-action-icon";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { Building2, PencilLine, Printer, Download, ArrowLeft, User, MapPin, Phone, FileText, Info, Mail, MessageSquare, Columns, File, Send, Link2 } from "lucide-react";
+import { Building2, PencilLine, Printer, User, MapPin, Phone, FileText, Mail, MessageSquare, Send, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { apiGet } from "@/lib/api/client";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { getLabel } from "./translations";
 import { Th } from "@/components/ui/translated-th";
 import { t } from "@/lib/i18n/ui";
-import { cn } from "@/lib/utils";
-import { DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { openMasterProfile } from "@/lib/reports/master-profiles";
-import { Party360Modal } from "./party-360-modal";
+import { Party360Modal, printDossier } from "./party-360-modal";
+import { CustomerView, isFile } from "./customer-view";
+import type { PartyAffiliationSummary } from "@/lib/services/party-360-service";
 import { SendToCustomerModal } from "./send-to-customer-modal";
 import { CustomerAutoReplyPanel } from "./customer-auto-reply-panel";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
@@ -49,6 +47,7 @@ type CustomerRow = {
   district_name?: string | null;
   state_province_name?: string | null;
   city_name?: string | null;
+  photo_url?: string | null;
 };
 
 export function CustomerProfile({
@@ -69,6 +68,9 @@ export function CustomerProfile({
   const [customer, setCustomer] = useState<CustomerRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showErpLinks, setShowErpLinks] = useState(false);
+  // records linked to this person, limited by the server to the user's own country / branch; undefined while being read
+  const [summary, setSummary] = useState<PartyAffiliationSummary | null | undefined>(undefined);
+  const [summaryFailed, setSummaryFailed] = useState(false);
   const [showSendModal, setShowSendModal] = useState(false);
   const [handoffModalOpen, setHandoffModalOpen] = useState(false);
 
@@ -88,6 +90,16 @@ export function CustomerProfile({
       }
     })();
   }, [customerId, lang]);
+
+  useEffect(() => {
+    if (!customerId || isDrawer) return;
+    let live = true;
+    setSummary(undefined); setSummaryFailed(false);
+    apiGet<{ summary: PartyAffiliationSummary | null }>(`/api/erp/parties/360-summary?customerId=${encodeURIComponent(customerId)}&lang=${encodeURIComponent(lang || "en")}`)
+      .then((r) => { if (live) setSummary(r?.summary ?? null); })
+      .catch(() => { if (live) { setSummary(null); setSummaryFailed(true); } });
+    return () => { live = false; };
+  }, [customerId, lang, isDrawer]);
 
   const parsedMeta = useMemo(() => {
     if (!customer) return null;
@@ -115,7 +127,7 @@ export function CustomerProfile({
       companyName: "",
       companyRegNo: "",
       companyTaxNo: "",
-      companyBusinessType: "Private Limited",
+      companyBusinessType: "",
       companyPhone: "",
       companyEmail: "",
       companyCountry: "",
@@ -202,19 +214,22 @@ export function CustomerProfile({
     );
   }
 
-  // Print only the already-authorized Customer Profile. Party 360 associations
-  // must not be exported until each linked record has its own scope check.
+  // The Customer Account Profile of the owner's form. The linked records come from the server already limited to what this user may see;
+  // the usage and the company registration are read from the person's first account with the user's own rights.
   const handlePrint = async () => {
     if (!customer) return;
     const c: any = customer;
     const m: any = parsedMeta || {};
+    const linked = summary !== undefined ? summary : await apiGet<{ summary: PartyAffiliationSummary | null }>(`/api/erp/parties/360-summary?customerId=${encodeURIComponent(c.id)}&lang=${encodeURIComponent(lang || "en")}`).then((r) => r?.summary ?? null).catch(() => null);
+    const first = linked?.accounts?.[0]?.id;
+    const account = first ? await apiGet<{ account: Record<string, unknown> }>(`/api/erp/accounting/accounts/${encodeURIComponent(first)}?usage=1&language=${encodeURIComponent(lang)}`).then((r) => r?.account ?? null).catch(() => null) : null;
     try {
       await openMasterProfile({
         entity: "customer",
         layout: "profile_card",
         lang,
         autoPrint: true,
-        record: { customer: c, meta: m, summary: null },
+        record: { customer: c, meta: m, summary: linked, account },
         scope: {
           countryId: c.country_id,
           countryBranchId: c.country_branch_id,
@@ -296,32 +311,6 @@ export function CustomerProfile({
       alert(getLabel("noEmailRegisteredMsg", lang));
     }
   };
-
-  // Download Simulated Scanned Document Scan File
-  const handleDownloadScan = () => {
-    const doc = parsedMeta.documents[0];
-    if (doc && doc.upload) {
-      const blob = new Blob(["Simulated Document Scan Content for " + doc.type + "\nNumber: " + doc.number], { type: "text/plain" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = doc.upload;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } else {
-      alert(getLabel("noDocumentFilesUploadedMsg", lang));
-    }
-  };
-
-  const hasCompanyDetails = Boolean(
-    (customer.company_name && customer.company_name.trim() !== "") ||
-    (parsedMeta.companyName && parsedMeta.companyName.trim() !== "") ||
-    customer.customer_type === "Corporate" ||
-    (parsedMeta.companyRegNo && parsedMeta.companyRegNo.trim() !== "") ||
-    (parsedMeta.companyTaxNo && parsedMeta.companyTaxNo.trim() !== "")
-  );
 
   if (isDrawer) {
     const cType = parsedMeta.customerType || "Male";
@@ -645,320 +634,34 @@ export function CustomerProfile({
     );
   }
 
+  const go = (href: string) => router.push(href as Route);
+  const edit = () => go(`/dashboard/settings/customers/setup?customerId=${customer.id}`);
+  // the first saved scan that is a real file; a bare file name cannot be opened
+  const openScan = () => {
+    const scan = parsedMeta.documents.find((d) => d.upload && isFile(d.upload));
+    if (scan) window.open(scan.upload, "_blank", "noopener,noreferrer"); else alert(getLabel("noDocumentFilesUploadedMsg", lang));
+  };
   return (
-    <div className="flex flex-col min-h-screen bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100" dir={isRtl ? "rtl" : "ltr"}>
-      {/* Dynamic Top Toolbar */}
-      <div className="px-3 pt-3 sm:px-4">
-      <DemoTopBar
-        className="pdf-preview-toolbar select-none"
-        icon={<FileText />}
-        title={getLabel("documentPreview", lang)}
-        chips={[getLabel("pageOneOfOne", lang), "A4"]}
-        onBack={() => router.push("/dashboard/settings/customers" as Route)}
-        backLabel={getLabel("backButton", lang)}
-      >
-          <button type="button" className={demoGhostBtn}>
-            <Columns className="h-3.5 w-3.5" />
-            {t(lang, "pv.portrait", "Portrait")}
-          </button>
-          {/* WhatsApp share */}
-          <button onClick={shareWhatsApp} title={getLabel("openWhatsAppChatTitle", lang)} aria-label={getLabel("openWhatsAppChatTitle", lang)} className={cn(demoGhostBtn, "h-8 w-8 !px-0 justify-center")}>
-            <MessageSquare className="h-4 w-4" />
-          </button>
-          {/* Email share */}
-          <button onClick={shareEmail} title={getLabel("composeEmailTitle", lang)} aria-label={getLabel("composeEmailTitle", lang)} className={cn(demoGhostBtn, "h-8 w-8 !px-0 justify-center")}>
-            <Mail className="h-4 w-4" />
-          </button>
-          {/* Download first upload scan */}
-          <button onClick={handleDownloadScan} title={getLabel("downloadDocumentScanTitle", lang)} aria-label={getLabel("downloadDocumentScanTitle", lang)} className={cn(demoGhostBtn, "h-8 w-8 !px-0 justify-center")}>
-            <DownloadActionIcon className="h-4 w-4" />
-          </button>
-          {/* Send / Re-send Form Link */}
-          <button
-            type="button"
-            onClick={() => setShowSendModal(true)}
-            className={demoWhiteBtn}
-            title={t(lang, "cprof.send_resend_link", "Send / Re-send Form Link")}
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{lang === "ur" ? "فارم لنک بھیجیں" : lang === "ps" ? "فورم لینک واستوئ" : lang === "fa" ? "ارسال لینک فرم" : lang === "ar" ? "إرسال الرابط" : "Send Form Link"}</span>
-          </button>
-          {/* Edit details redirect */}
-          <button onClick={() => router.push(`/dashboard/settings/customers/setup?customerId=${customer.id}` as Route)} title={getLabel("editCustomerRecordTitle", lang)} aria-label={getLabel("editCustomerRecordTitle", lang)} className={cn(demoGhostBtn, "h-8 w-8 !px-0 justify-center")}>
-            <PencilLine className="h-4 w-4" />
-          </button>
-          {/* ERP Links / Registration Details — every module/role this Person Master is linked to */}
-          <button type="button" onClick={() => setShowErpLinks(true)} className={demoWhiteBtn}>
-            <Link2 className="h-3.5 w-3.5" />
-            <span>{t(lang, "erp.person_links_title", "360° ERP Attached Forms")}</span>
-          </button>
-          {/* Print */}
-          <button onClick={handlePrint} title={getLabel("printSavePdfA4Title", lang)} aria-label={getLabel("printSavePdfA4Title", lang)} className={cn(demoGhostBtn, "h-8 w-8 !px-0 justify-center")}>
-            <Printer className="h-4 w-4" />
-          </button>
-          {/* Handover */}
-          <button onClick={() => setHandoffModalOpen(true)} title={t(lang, "tc.handover_task", "Handover / Delegate Task to User")} aria-label={t(lang, "tc.handover_task", "Handover / Delegate Task to User")} className={cn(demoGhostBtn, "h-8 w-8 !px-0 justify-center")}>
-            <Send className="h-4 w-4" />
-          </button>
-      </DemoTopBar>
-      </div>
-
-      {/* Main Preview canvas area */}
-      <main className="pdf-preview-canvas flex-1 overflow-auto p-4 sm:p-8 flex justify-center items-start">
-        {/* Centered A4 styled paper sheet */}
-        <div className="pdf-a4-sheet bg-white text-slate-900 w-full max-w-[800px] min-h-[1130px] shadow-2xl p-10 sm:p-12 relative border border-slate-200 select-text flex flex-col justify-between">
-          {/* Subtle Watermark Centered Logo in Background */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03] overflow-hidden select-none">
-            <Building2 className="w-[300px] h-[300px] text-slate-900" />
-          </div>
-
-          <div className="space-y-8">
-            {/* Header branding */}
-            <div className="border-b-2 border-teal-600 pb-3 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-extrabold text-teal-800 tracking-tight">
-                  {customer.customer_name || "CUSTOMER PROFILE"}
-                </h2>
-                <p className="text-[11px] text-slate-500 uppercase font-bold tracking-widest mt-0.5">
-                  {getLabel("customerRegistry", lang) || "CUSTOMER MASTER REGISTRY"}
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-[11px] font-bold text-teal-700 border border-teal-200 uppercase">
-                  {parsedMeta.status}
-                </span>
-                <p className="text-[11px] text-slate-500 font-mono mt-1">{customer.person_code || parsedMeta.customerAccountNumber}</p>
-              </div>
-            </div>
-
-            {/* Document Title */}
-            <div className="text-center py-2 bg-slate-50 border rounded-lg">
-              <h1 className="text-base font-extrabold text-slate-800 uppercase tracking-widest">{getLabel("officialCustomerProfileRegistry", lang)}</h1>
-              <p className="text-[11px] text-slate-500 mt-0.5">{getLabel("databaseAuditRecordCertificateMsg", lang)}</p>
-            </div>
-
-            {/* Content Grids */}
-            <div className="grid gap-6 sm:grid-cols-2">
-              {/* Customer & Personal Information Card */}
-              <div className="border rounded-xl p-4 bg-slate-50/50 space-y-3 relative">
-                <div className="absolute top-3 right-3 text-teal-600/30">
-                  <User className="h-6 w-6" />
-                </div>
-                <h3 className="text-[11px] font-bold text-teal-800 uppercase tracking-wider border-b pb-1">{getLabel("personalInfo", lang)}</h3>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500">{getLabel("customerName", lang)}</span>
-                    <span className="font-bold text-slate-800">{customer.customer_name}</span>
-                  </div>
-                  {(customer.father_name || parsedMeta.fatherName) && (
-                    <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                      <span className="text-slate-500">{t(lang, "customer_form.father_name_label", "Father's / Guardian's Name")}</span>
-                      <span className="font-bold text-slate-800">{customer.father_name || parsedMeta.fatherName}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500">{getLabel("customerType", lang)}</span>
-                    <span className="font-bold text-slate-800">{parsedMeta.customerType || customer.customer_type || "-"}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500">{t(lang, "roz.cef_customer_number", "Customer Code")}</span>
-                    <span className="font-bold text-slate-800 font-mono">{customer.person_code || parsedMeta.customerAccountNumber}</span>
-                  </div>
-                  <div className="flex justify-between pb-0.5">
-                    <span className="text-slate-500">{getLabel("status", lang)}</span>
-                    <span className="font-bold text-emerald-700">{parsedMeta.status || "Active"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Location & Physical Address Card */}
-              <div className="border rounded-xl p-4 bg-slate-50/50 space-y-3 relative">
-                <div className="absolute top-3 right-3 text-teal-600/30">
-                  <MapPin className="h-6 w-6" />
-                </div>
-                <h3 className="text-[11px] font-bold text-teal-800 uppercase tracking-wider border-b pb-1">{getLabel("locationInfo", lang)}</h3>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500">{getLabel("country", lang)}</span>
-                    <span className="font-bold text-slate-800">{customer.address_country_name || parsedMeta.country || "-"}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500">{t(lang, "branch.state_label", "State / Province")}</span>
-                    <span className="font-bold text-slate-800">{customer.state_province_name || parsedMeta.stateProvince || "-"}</span>
-                  </div>
-                  <div className="flex justify-between border-b border-slate-100 pb-1.5">
-                    <span className="text-slate-500">{getLabel("city", lang)}</span>
-                    <span className="font-bold text-slate-800">{customer.city_name || parsedMeta.city || "-"}</span>
-                  </div>
-                  <div className="flex justify-between pb-0.5">
-                    <span className="text-slate-500">{t(lang, "purchase.f_address", "Address")}</span>
-                    <span className="font-bold text-slate-900 text-right max-w-[150px] whitespace-normal break-words" title={customer.address || ""}>{customer.address || "-"}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Contacts Table style */}
-            <div className="space-y-2">
-              <h3 className="text-[11px] font-bold text-teal-800 uppercase tracking-wider border-b pb-1">{getLabel("communicationChannels", lang)}</h3>
-              <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b">
-                    <tr>
-                      <Th className="px-4 py-2">#</Th>
-                      <Th className="px-4 py-2">{getLabel("contactType", lang)}</Th>
-                      <Th className="px-4 py-2 font-mono">{getLabel("contactDetailsValue", lang)}</Th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {parsedMeta.contacts.map((contact, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/50">
-                        <td className="px-4 py-2 text-slate-400 font-medium">{idx + 1}</td>
-                        <td className="px-4 py-2 font-bold text-slate-700">{translateOptionLabel(lang, contact.type)}</td>
-                        <td className="px-4 py-2 font-mono text-slate-900">{contact.value || "-"}</td>
-                      </tr>
-                    ))}
-                    {parsedMeta.contacts.length === 0 && (
-                      <tr>
-                        <td colSpan={3} className="px-4 py-6 text-center italic text-slate-400">{getLabel("noContactDetailsRegistered", lang)}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Documents Table style */}
-            <div className="space-y-2">
-              <h3 className="text-[11px] font-bold text-teal-800 uppercase tracking-wider border-b pb-1">{getLabel("registeredVerificationDocuments", lang)}</h3>
-              <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 uppercase font-bold border-b">
-                    <tr>
-                      <Th className="px-4 py-2">#</Th>
-                      <Th className="px-4 py-2">{getLabel("documentType", lang)}</Th>
-                      <Th className="px-4 py-2 font-mono">{getLabel("numberLabel", lang)}</Th>
-                      <Th className="px-4 py-2">{getLabel("scanAttachmentReference", lang)}</Th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {parsedMeta.documents.map((doc, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/50">
-                        <td className="px-4 py-2 text-slate-400 font-medium">{idx + 1}</td>
-                        <td className="px-4 py-2 font-bold text-slate-700">{doc.type}</td>
-                        <td className="px-4 py-2 font-mono text-slate-900">{doc.number || "-"}</td>
-                        <td className="px-4 py-2">
-                          {doc.upload ? (
-                            <div className="flex items-center justify-between">
-                              <span className="font-mono text-[11px] text-slate-500">{doc.upload}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const blob = new Blob(["Simulated Scan Content for " + doc.type], { type: "text/plain" });
-                                  const url = URL.createObjectURL(blob);
-                                  const a = document.createElement("a");
-                                  a.href = url;
-                                  a.download = doc.upload;
-                                  document.body.appendChild(a);
-                                  a.click();
-                                  document.body.removeChild(a);
-                                  URL.revokeObjectURL(url);
-                                }}
-                                className="text-[11px] text-teal-600 font-bold hover:underline cursor-pointer flex items-center gap-0.5 ml-2"
-                              >
-                                <DownloadActionIcon className="h-2.5 w-2.5" />
-                                {getLabel("downloadScan", lang)}
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-slate-400 italic text-[11px]">{getLabel("noScanUpload", lang)}</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    {parsedMeta.documents.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="px-4 py-6 text-center italic text-slate-400">{getLabel("noDocumentsRegistered", lang)}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Additional Remarks Section */}
-            {parsedMeta.remarks && (
-              <div className="space-y-1.5 border rounded-lg p-3 bg-slate-50/50">
-                <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{getLabel("remarksRegistryAuditorNotes", lang)}</h4>
-                <p className="text-xs text-slate-700 leading-relaxed font-medium">{parsedMeta.remarks}</p>
-              </div>
-            )}
-          </div>
-
-          {/* Footer Signature stamp block */}
-          <div className="border-t pt-8 mt-12 flex justify-between text-xs select-none">
-            <div className="space-y-1">
-              <p className="text-slate-400 uppercase text-[11px] font-bold">{getLabel("dateOfIssuance", lang)}</p>
-              <p className="font-bold text-slate-700 font-mono">
-                {new Date().toLocaleDateString(undefined, {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric"
-                })}
-              </p>
-            </div>
-            <div className="space-y-1 text-right">
-              <p className="text-slate-400 uppercase text-[11px] font-bold">{t(lang, "acct.authorized_signature", "Authorized Signature")}</p>
-              <div className="h-8 flex items-end justify-end">
-                <div className="w-32 border-b border-dashed border-slate-400" />
-              </div>
-              <p className="text-[11px] text-slate-400 italic">{getLabel("erpRegistrarOfficeStamp", lang)}</p>
-            </div>
-          </div>
-        </div>
-      </main>
-
-      {/* Global CSS Style tag to isolate printing the A4 Sheet container */}
-      <style>{`
-        @media print {
-          html, body {
-            background: none !important;
-            color: #000000 !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            height: auto !important;
-          }
-          .pdf-preview-toolbar {
-            display: none !important;
-          }
-          .pdf-preview-canvas {
-            background: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            display: block !important;
-            overflow: visible !important;
-          }
-          .pdf-a4-sheet {
-            border: none !important;
-            box-shadow: none !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            min-height: 0 !important;
-            height: auto !important;
-            page-break-after: avoid !important;
-          }
-        }
-      `}</style>
-
-      {showErpLinks ? (
-        <Party360Modal
-          customerId={customer.id}
-          lang={lang}
-          onClose={() => setShowErpLinks(false)}
-        />
-      ) : null}
+    <div dir={isRtl ? "rtl" : "ltr"}>
+      <CustomerView lang={lang} summary={summary} summaryFailed={summaryFailed} go={go} onPrint={handlePrint}
+        onBack={() => (window.history.length > 1 ? router.back() : go("/dashboard/settings/customers"))}
+        onDossier={() => printDossier(summary ?? null, summary?.customerDisplayName || customer.customer_name, lang)}
+        c={{
+          name: customer.customer_name, father: customer.father_name || parsedMeta.fatherName, type: parsedMeta.customerType || customer.customer_type, number: customer.person_code || parsedMeta.customerAccountNumber, status: parsedMeta.status || "Active", photoUrl: customer.photo_url,
+          country: customer.address_country_name || parsedMeta.country, state: customer.state_province_name || parsedMeta.stateProvince, city: customer.city_name || parsedMeta.city, address: customer.address,
+          phone: customer.mobile || parsedMeta.contacts.find((x) => x.type !== "Email")?.value, email: customer.email || parsedMeta.contacts.find((x) => x.type === "Email")?.value, contacts: parsedMeta.contacts, documents: parsedMeta.documents, remarks: parsedMeta.remarks,
+        }}
+        menu={[
+          { key: "print", label: t(lang, "jbc.print_view", "Print view"), run: handlePrint },
+          { key: "dossier", label: t(lang, "creg.print_dossier", "Print Dossier"), run: () => printDossier(summary ?? null, summary?.customerDisplayName || customer.customer_name, lang) },
+          { key: "whatsapp", label: getLabel("openWhatsAppChatTitle", lang), run: shareWhatsApp },
+          { key: "email", label: getLabel("composeEmailTitle", lang), run: shareEmail },
+          { key: "scan", label: getLabel("downloadDocumentScanTitle", lang), run: openScan },
+          { key: "form", label: t(lang, "cprof.send_resend_link", "Send / Re-send Form Link"), run: () => setShowSendModal(true) },
+          { key: "edit", label: getLabel("editCustomerRecordTitle", lang), run: edit },
+          { key: "links", label: t(lang, "erp.person_links_title", "ERP Links / Registration Details"), run: () => undefined },
+          { key: "handover", label: t(lang, "tc.handover_task", "Handover / Delegate Task to User"), run: () => setHandoffModalOpen(true) },
+        ]} />
 
       <SendToCustomerModal
         isOpen={showSendModal}
