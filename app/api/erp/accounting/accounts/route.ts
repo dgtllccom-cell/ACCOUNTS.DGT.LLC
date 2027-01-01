@@ -126,6 +126,9 @@ function hasRealServiceRoleKey() {
  * request.  The check is deliberately permission based so new countries and
  * roles inherit the same rule without hard-coded geography.
  */
+/** Owner rule 1-Jan-2027: all new accounts wait for acceptance (Accounts > New Account Setup, red, first in the list). */
+const EVERY_NEW_ACCOUNT_WAITS = true;
+
 function requiresAccountApproval(session: Awaited<ReturnType<typeof requireErpSession>>, domain: string = "business") {
   if (session.isSuperAdmin) return false;
   // Shipping Line account opened by a branch-level login: always pending until the Country Admin AND the Operations Country Admin
@@ -633,7 +636,9 @@ export async function POST(request: NextRequest) {
       throw new ApiClientError("A valid logged-in user ID is required to create an account. Account creation requires a valid user reference.");
     }
 
-    const approvalRequired = body.submitForApproval === true || requiresAccountApproval(session, requestedDomain);
+    // Owner rule (1-Jan-2027): EVERY new account — whoever makes it, Super Admin included — is saved red (pending_approval) and
+    // becomes active only when a Branch, Country or Super Admin of its scope has checked and accepted it.
+    const approvalRequired = EVERY_NEW_ACCOUNT_WAITS || body.submitForApproval === true || requiresAccountApproval(session, requestedDomain);
     // Two-stage chain state travels in approval_requests.after_data (one request, no second approval system).
     const chainState = approvalRequired && accountNeedsApprovalChain(session.roles ?? [], session.isSuperAdmin, requestedDomain) ? initialChainState() : null;
     // Never allow an entry user to smuggle `status: active` through the API.
