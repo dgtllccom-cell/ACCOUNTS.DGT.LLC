@@ -139,14 +139,10 @@ export function UnifiedDetailedLedgerView() {
     };
   }, []);
 
-  // Date Filters
-  const [fromDate, setFromDate] = useState(() => {
-    const d = new Date();
-    d.setMonth(0);
-    d.setDate(1);
-    return d.toISOString().slice(0, 10);
-  });
-  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Date Filters — empty until an account loads, then auto-filled from the account's
+  // first entry / start date through its last entry date so all entries are visible by default.
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [selectedLedgerId, setSelectedLedgerId] = useState<string | null>(null);
 
   // Extra Unified Filters (Country / Branch / User)
@@ -171,24 +167,39 @@ export function UnifiedDetailedLedgerView() {
   const [ledgerOptions, setLedgerOptions] = useState<SearchSelectOption[]>([]);
   const [searchingLedgers, setSearchingLedgers] = useState(false);
 
-  const loadStatement = async (targetLedgerId?: string | null, fDate?: string, tDate?: string) => {
+  const loadStatement = async (targetLedgerId?: string | null, fDate?: string, tDate?: string, autoRange = false) => {
     const ledgerToFetch = targetLedgerId !== undefined ? targetLedgerId : selectedLedgerId;
     if (!ledgerToFetch) return;
     setLoading(true);
     try {
+      const effectiveFrom = autoRange ? undefined : ((fDate !== undefined ? fDate : fromDate) || undefined);
+      const effectiveTo = autoRange ? undefined : ((tDate !== undefined ? tDate : toDate) || undefined);
       const res = await getLedgerStatement({
         ledgerId: ledgerToFetch.split(","),
-        fromDate: fDate || fromDate,
-        toDate: tDate || toDate,
+        fromDate: effectiveFrom,
+        toDate: effectiveTo,
         limit: 2000,
         includeBillDetails: true,
         language: lang
       });
       if (res.found) {
+        const fetchedLines = res.lines || [];
         setHeader(res.header);
-        setLines(res.lines || []);
+        setLines(fetchedLines);
         setOpeningBalance(Number(res.totals?.openingBalance ?? 0) || 0);
         setOpeningBalanceUsd(Number((res.totals as any)?.openingBalanceUsd ?? 0) || 0);
+        if (autoRange) {
+          const today = new Date().toISOString().slice(0, 10);
+          const dates = fetchedLines
+            .map((l) => (l.entryDate || "").slice(0, 10))
+            .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+            .sort();
+          const accountStart = (res.header?.createdAt || "").slice(0, 10);
+          const startDate = dates[0] || (/^\d{4}-\d{2}-\d{2}$/.test(accountStart) ? accountStart : today);
+          const endDate = dates[dates.length - 1] || today;
+          setFromDate(startDate);
+          setToDate(endDate);
+        }
       } else {
         setHeader(null);
         setLines([]);
@@ -317,8 +328,8 @@ export function UnifiedDetailedLedgerView() {
     // An address may name the account (?account=code or ledger id); one account only opens by itself; else the accounts are listed.
     const asked = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("account") || "";
     const pick = visibleOptions.length === 1 ? visibleOptions[0].value : !selectedLedgerId && asked ? visibleOptions.find((o) => o.code === asked || o.value.split(",").includes(asked))?.value : undefined;
-    if (pick) { setSelectedLedgerId(pick); loadStatement(pick); }
-    else { setSelectedLedgerId(null); setHeader(null); setLines([]); }
+    if (pick) { setSelectedLedgerId(pick); loadStatement(pick, undefined, undefined, true); }
+    else { setSelectedLedgerId(null); setHeader(null); setLines([]); setFromDate(""); setToDate(""); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleOptions]);
 
@@ -331,11 +342,13 @@ export function UnifiedDetailedLedgerView() {
     setScopeCountry("");
     setScopeBranch("");
     if (visibleOptions.length === 1) {
-      loadStatement(visibleOptions[0].value);
+      loadStatement(visibleOptions[0].value, undefined, undefined, true);
     } else {
       setSelectedLedgerId(null);
       setHeader(null);
       setLines([]);
+      setFromDate("");
+      setToDate("");
     }
     setFilterType("none");
     setFilterValue("");
@@ -773,10 +786,12 @@ export function UnifiedDetailedLedgerView() {
               onValueChange={(v: string) => {
                 setSelectedLedgerId(v);
                 if (v) {
-                  loadStatement(v);
+                  loadStatement(v, undefined, undefined, true);
                 } else {
                   setHeader(null);
                   setLines([]);
+                  setFromDate("");
+                  setToDate("");
                 }
               }}
               placeholder={searchingLedgers ? tr("Loading accounts...") : tr("Search by Account Name, No, Ref, Company, Code...")}
@@ -828,7 +843,15 @@ export function UnifiedDetailedLedgerView() {
               lang={lang}
               size="sm"
               value={{ from: fromDate || null, to: toDate || null }}
-              onApply={(v) => { setFromDate(v.from ?? ""); setToDate(v.to ?? ""); }}
+              onApply={(v) => {
+                const nextFrom = v.from ?? "";
+                const nextTo = v.to ?? "";
+                setFromDate(nextFrom);
+                setToDate(nextTo);
+                if (selectedLedgerId) {
+                  loadStatement(selectedLedgerId, nextFrom, nextTo, !nextFrom && !nextTo);
+                }
+              }}
             />
           </div>
 

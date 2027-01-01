@@ -112,8 +112,8 @@ export async function listLedgerReportLedgers(params: {
 
 export async function getLedgerStatement(params: {
   ledgerId: string | string[];
-  fromDate: string;
-  toDate: string;
+  fromDate?: string;
+  toDate?: string;
   limit?: number;
   language?: string;
   includeBillDetails?: boolean;
@@ -124,8 +124,8 @@ export async function getLedgerStatement(params: {
   } else {
     qp.set("ledgerId", params.ledgerId);
   }
-  qp.set("fromDate", params.fromDate);
-  qp.set("toDate", params.toDate);
+  if (params.fromDate) qp.set("fromDate", params.fromDate);
+  if (params.toDate) qp.set("toDate", params.toDate);
   if (params.limit) qp.set("limit", String(params.limit));
   if (params.language) qp.set("language", params.language);
   if (params.includeBillDetails) qp.set("includeBillDetails", "1");
