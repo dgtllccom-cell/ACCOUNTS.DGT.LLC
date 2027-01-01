@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingBillMoney } from "@/lib/purchases/booking-bill-money";
 import { useMemo, type ReactNode } from "react";
 import { PurchaseApprovedHeader, type ApprovedPurchasePage, type PurchaseApprovedHeaderProps, type PapCountryRow, type PapStageRow } from "@/components/purchase-ui/purchase-approved-header";
 import { countryLabel, normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
@@ -41,18 +42,14 @@ export function ordersToPayRows(orders: readonly any[]): PayRow[] {
 
 /** rows of GET /api/erp/purchases/booking-journal-report (Purchase Order Management dashboard) */
 export function reportsToPayRows(reports: readonly any[]): PayRow[] {
+  // in the bill's final currency, so a PKR bill and a USD bill of one branch add up, to the same figure as the Purchase Booking page
   return reports.map((r) => {
-    const total = n(r.totalPurchaseAmount || r.purchaseAmount);
-    const advance = n(r.advancePaid ?? r.advance_paid ?? r.advanceAmount);
-    const remainingPaid = n(r.remaining_paid ?? r.remainingPaid);
-    const credit = n(r.credit_amount ?? r.creditAmount);
-    const hasDue = [r.remaining_due, r.remainingDue, r.remainingBalance].find((v) => v !== null && v !== undefined && !Number.isNaN(Number(v)));
-    const due = hasDue !== undefined ? Math.max(0, n(hasDue)) : Math.max(0, total - advance - remainingPaid - credit);
+    const bill = bookingBillMoney(r), share = bill.total > 0 ? bill.final / bill.total : 0;
     return {
       country: normalizeCanonicalCountryName(r.countryName, "—"),
-      currency: String(r.currency || r.form_data?.form?.currencyType || "USD").toUpperCase(),
-      total, advance, remainingPaid, credit, due,
-      settled: due <= 0.01 && total > 0,
+      currency: bill.finalCurrency,
+      total: bill.final, advance: bill.advance * share, remainingPaid: n(r.remaining_paid ?? r.remainingPaid) * share, credit: n(r.credit_amount ?? r.creditAmount) * share, due: bill.dueFinal,
+      settled: bill.state === "completed",
     };
   });
 }

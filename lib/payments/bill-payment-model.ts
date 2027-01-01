@@ -42,7 +42,8 @@ export function billPlaces(form: Record<string, unknown>): { loading: string; re
 export type BillGoodsLine = {
   name: string; size?: string; brand?: string; origin?: string; quantity: number; gross: number; net: number; price?: number | null; per?: string; amount: number; final: number;
   /** display only (goods table): HS code, packing name, divide / price basis as saved on the bill */
-  hsCode?: string; qtyName?: string; divideType?: string; divideWeight?: number; priceType?: string;
+  /** charged on top of quantity × price, so the amount can be followed */
+  freight?: number; hsCode?: string; qtyName?: string; divideType?: string; divideWeight?: number; priceType?: string;
 };
 
 export type BillPaymentRow = {
@@ -114,14 +115,17 @@ const firstNumber = (...values: unknown[]) => values.map(Number).find((value) =>
 /** One goods line of a saved bill; the saved final amount wins over a computed one. */
 export function billGoodsLine(g: Record<string, any>, factor: number): BillGoodsLine {
   const amount = firstNumber(g.totalAmount, g.amount);
-  const perKg = String(g.priceType || "").toLowerCase().includes("kg");
+  // a Local Sale line names its price basis ("kg" and how many kg one price covers) in place of a price and divide type
+  const byKg = g.priceBasis === "kg" && !g.priceType, kgs = Number(g.divideKgs) > 0 ? Number(g.divideKgs) : 1;
+  const perKg = byKg || String(g.priceType || "").toLowerCase().includes("kg");
   return {
     name: String(g.goodsName || g.productName || g.name || ""), size: String(g.sizeName || g.size || ""), brand: String(g.brandName || g.brand || ""), origin: String(g.origin || ""),
     quantity: firstNumber(g.qtyNo, g.quantity, g.qty), gross: firstNumber(g.grossWeight, g.qtyKgs), net: firstNumber(g.netWeight, g.netKgs),
     price: firstNumber(g.coursePrice, g.unitPrice, g.price) || null, per: Number(g.divideWeight) > 1 ? `${Number(g.divideWeight)} kg` : perKg ? "kg" : String(g.qtyName || g.unit || ""),
     amount, final: firstNumber(g.finalAmount, g.localAmount) || amount * factor,
     hsCode: String(g.hsCode || g.hs_code || ""), qtyName: String(g.qtyName || g.unit || ""),
-    divideType: String(g.divideType || ""), divideWeight: Number(g.divideWeight) > 0 ? Number(g.divideWeight) : undefined, priceType: String(g.priceType || ""),
+    divideType: byKg ? "D/KGs" : String(g.divideType || ""), divideWeight: byKg ? kgs : Number(g.divideWeight) > 0 ? Number(g.divideWeight) : undefined,
+    priceType: byKg ? (kgs > 1 ? `Price / ${kgs} Kg` : "Price / Kg") : String(g.priceType || ""), freight: Number(g.freight || g.freightIca) || undefined,
   };
 }
 
