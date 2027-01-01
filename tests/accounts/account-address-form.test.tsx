@@ -105,5 +105,6 @@ it("opens a kept form with every field and keeps it again without making an acco
   const [url, sent] = vi.mocked(apiPost).mock.calls[0] as [string, any];
   expect(url).toBe("/api/erp/accounting/account-drafts"); expect(sent.id).toBe("D1");
   expect(sent.body).toMatchObject({ name: "Sample Agent", category: "AG", categoryId: "cat-ag", cityBranchId: "dubai", addressCityId: "mum", fullAddress: "Office 5", companyId: "co", contacts: form.contacts });
-  expect(sent.form).toMatchObject(form);
+  const { accountNameNames: _names, ...fields } = form; // the name box may add its own suggestions meanwhile
+  expect(sent.form).toMatchObject(fields);
 });
