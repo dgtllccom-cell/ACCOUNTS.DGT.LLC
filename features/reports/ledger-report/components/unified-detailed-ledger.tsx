@@ -163,6 +163,8 @@ export function UnifiedDetailedLedgerView() {
   // balance before fromDate (server-computed, on the account's normal side) — the running balance starts here
   const [openingBalance, setOpeningBalance] = useState(0);
   const [openingBalanceUsd, setOpeningBalanceUsd] = useState(0);
+  /** another branch's / country's account: only the entries of the login's own branch / country are shown */
+  const [onlyOwnEntries, setOnlyOwnEntries] = useState(false);
   const [loading, setLoading] = useState(false);
   const [ledgerOptions, setLedgerOptions] = useState<SearchSelectOption[]>([]);
   const [searchingLedgers, setSearchingLedgers] = useState(false);
@@ -188,6 +190,7 @@ export function UnifiedDetailedLedgerView() {
         setLines(fetchedLines);
         setOpeningBalance(Number(res.totals?.openingBalance ?? 0) || 0);
         setOpeningBalanceUsd(Number((res.totals as any)?.openingBalanceUsd ?? 0) || 0);
+        setOnlyOwnEntries(Boolean((res as any).onlyOwnEntries));
         if (autoRange) {
           const today = new Date().toISOString().slice(0, 10);
           const dates = fetchedLines
@@ -917,6 +920,7 @@ export function UnifiedDetailedLedgerView() {
         <LedgerList rows={listShown.rows} hidden={listShown.hidden} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} />
       ) : (
         <>
+          {statement && onlyOwnEntries ? <p role="status" data-testid="ledger-only-own" className="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">{centralT(lang, "lgdet.only_own_entries", "This account belongs to another branch: only the entries your branch made on it are shown.")}</p> : null}
           {statement ? <StatementHead data={statement} count={calculatedTotals.lines.length} /> : null}
           <section className="jbc space-y-2" data-testid="detailed-ledger-entries-area">
             <style dangerouslySetInnerHTML={{ __html: CHECK_CSS + CHECK_PHONE_CSS }} />

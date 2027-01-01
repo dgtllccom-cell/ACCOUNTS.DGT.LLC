@@ -2815,6 +2815,7 @@ export type UiKey =
   | "rozdate.day_mode"
   | "rozdate.range_mode"
   | "lgdet.debit_only"
+  | "lgdet.only_own_entries"
   | "lgdet.credit_only"
   | "lgdet.export_excel"
   | "lgdet.ledger_view"
@@ -32268,6 +32269,7 @@ const en: Dict = {
   "rozdate.day_mode": "Day",
   "rozdate.range_mode": "From – To",
   "lgdet.debit_only": "Debit only",
+  "lgdet.only_own_entries": "This account belongs to another branch: only the entries your branch made on it are shown.",
   "lgdet.credit_only": "Credit only",
   "lgdet.export_excel": "Export Excel",
   "lgdet.ledger_view": "Ledger",
@@ -70477,6 +70479,7 @@ const ur: Dict = {
   "rozdate.day_mode": "دن",
   "rozdate.range_mode": "سے – تک",
   "lgdet.debit_only": "صرف ڈیبٹ",
+  "lgdet.only_own_entries": "یہ اکاؤنٹ دوسری برانچ کا ہے: اس میں صرف وہ انٹریاں دکھ رہی ہیں جو آپ کی برانچ نے کیں۔",
   "lgdet.credit_only": "صرف کریڈٹ",
   "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
   "lgdet.ledger_view": "لیجر",
@@ -108252,6 +108255,7 @@ const ar: Dict = {
   "rozdate.day_mode": "يوم",
   "rozdate.range_mode": "من – إلى",
   "lgdet.debit_only": "المدين فقط",
+  "lgdet.only_own_entries": "هذا الحساب تابع لفرع آخر: تظهر فقط القيود التي سجلها فرعك عليه.",
   "lgdet.credit_only": "الدائن فقط",
   "lgdet.export_excel": "تصدير إلى Excel",
   "lgdet.ledger_view": "دفتر الأستاذ",
@@ -146017,6 +146021,7 @@ const fa: Dict = {
   "rozdate.day_mode": "روز",
   "rozdate.range_mode": "از – تا",
   "lgdet.debit_only": "فقط بدهکار",
+  "lgdet.only_own_entries": "این حساب متعلق به شعبه دیگری است: فقط ثبت‌هایی که شعبه شما روی آن انجام داده نشان داده می‌شود.",
   "lgdet.credit_only": "فقط بستانکار",
   "lgdet.export_excel": "خروجی اکسل",
   "lgdet.ledger_view": "دفتر کل",
@@ -183820,6 +183825,7 @@ const ps: Dict = {
   "rozdate.day_mode": "ورځ",
   "rozdate.range_mode": "له – تر",
   "lgdet.debit_only": "یوازې ډیبټ",
+  "lgdet.only_own_entries": "دا حساب د بلې څانګې دی: یوازې هغه ثبتونه ښودل کېږي چې ستاسو څانګې پرې کړي دي.",
   "lgdet.credit_only": "یوازې کریډټ",
   "lgdet.export_excel": "ایکسیل ته صادرول",
   "lgdet.ledger_view": "لیجر",
