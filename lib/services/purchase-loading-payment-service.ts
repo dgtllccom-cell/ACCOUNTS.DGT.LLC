@@ -8,6 +8,7 @@
 import { parseJsonish } from "@/lib/stock-journal/model";
 import { resolvePaymentCondition, resolvePurchaseAmounts } from "@/lib/services/purchase-calculation-service";
 import { advanceClearance, loadingPaymentStates, paymentInPurchaseCurrency, type LoadingPaymentState, type PaymentRowLike } from "@/lib/purchases/loaded-payable";
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { contractLines, loadingGoodsValue } from "@/lib/purchases/loading-value";
 
 const num = (v: unknown) => {
@@ -75,7 +76,7 @@ export function buildBillPayment(po: BillPaymentRow, loadingRows: LoadingRow[], 
     const payload = parseJsonish(l.report_payload) || {};
     // each loading is worth what it really carries (quantity, weight) at the contract price of its goods; a value the loading itself reports wins
     const reported = num(payload.totalPurchase ?? payload.purchaseAmount) || (loadingGoodsValue(lines, l) ?? 0);
-    return { id: String(l.id), quantity: num(l.loaded_quantity) || num(payload.loadedQuantity), reportedValueFC: reported };
+    return { id: String(l.id), quantity: originalLoadedQuantity(l), reportedValueFC: reported };
   });
   const payments = (remainingRows || []).map((p) => ({
     amountFC: paymentInPurchaseCurrency(
