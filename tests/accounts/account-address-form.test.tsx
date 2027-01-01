@@ -84,3 +84,27 @@ it("keeps Dubai ownership and the draft while selecting foreign Location Managem
   expect(branch.value).toBe("dubai");
   expect(apiPost).not.toHaveBeenCalled();
 });
+
+it("opens a kept form with every field and keeps it again without making an account", async () => {
+  const form = { primaryType: "customers_trade", operationalDomain: "business", ownershipLevel: "city_branch", country: "ae", branchType: "City", branch: "dubai", tradeKind: "customer", accountTitle: "Customer", subType: "Business Account", category: "AG", selectedCategoryId: "cat-ag",
+    accountName: "Sample Agent", accountNameNames: null, contacts: [{ type: "Mobile", value: "+919800000000" }, { type: "WhatsApp", value: "+919800000000" }], addressCountryId: "in", addressStateId: "mh", addressCityId: "mum", addressPostalCode: "400001", fullAddress: "Office 5", companyRequired: true, bankRequired: false, linkedCompanyId: "co", linkedCompanyName: "Sample Co", linkedCompanies: [{ id: "co", name: "Sample Co", isPrimary: true }] };
+  vi.stubGlobal("React", React);
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => ({ ok: true, json: async () => input.includes("/account-drafts/D1") ? { ok: true, data: { form } }
+    : input.includes("/branches/city") ? { data: { cityBranches: [{ id: "dubai", name: "Dubai City Branch", code: "ARE-AEDU-001", country_branch_id: "cb", local_currency: "AED", city_name: "Dubai" }] } } : { ok: true, data: {} } })));
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  vi.mocked(apiPost).mockReset().mockResolvedValue({ id: "D1" } as never);
+  render(<NewAccountSetup initialDraftId="D1" initialCountryId="ae" />);
+  await waitFor(() => expect((screen.getByRole("textbox", { name: /^Account Name/i }) as HTMLInputElement).value).toBe("Sample Agent"));
+  await waitFor(() => expect((screen.getByRole("combobox", { name: /City Branch/i }) as HTMLSelectElement).value).toBe("dubai"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "City" }).textContent).toContain("Mumbai (MUM)"));
+  expect(screen.queryByTestId("save-for-acceptance")).toBeNull();
+  await waitFor(() => expect((screen.getByTestId("draft-keep") as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByTestId("draft-keep"));
+  await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1));
+  const [url, sent] = vi.mocked(apiPost).mock.calls[0] as [string, any];
+  expect(url).toBe("/api/erp/accounting/account-drafts"); expect(sent.id).toBe("D1");
+  expect(sent.body).toMatchObject({ name: "Sample Agent", category: "AG", categoryId: "cat-ag", cityBranchId: "dubai", addressCityId: "mum", fullAddress: "Office 5", companyId: "co", contacts: form.contacts });
+  const { accountNameNames: _names, ...fields } = form; // the name box may add its own suggestions meanwhile
+  expect(sent.form).toMatchObject(fields);
+});

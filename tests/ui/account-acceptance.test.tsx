@@ -37,11 +37,11 @@ describe("accounts that wait to be accepted", () => {
   });
   it("accept all sends only the ticked waiting accounts, after a question", async () => {
     const urls: string[] = [], changed = vi.fn(), view = vi.fn();
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => { urls.push(url); return reply({ status: "active" }); }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { if (url.includes("account-drafts?")) return reply({ rows: [] }); urls.push(url); return reply({ status: "active" }); }));
     const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
     const row = (accountId: string, status: string) => ({ accountId, accountCode: accountId, accountName: `Name ${accountId}`, status, countryName: "Pakistan" });
     render(<WaitingAccountsPanel rows={[row("W1", "pending_approval"), row("W2", "pending_approval"), row("A1", "active")]} onView={view} onChanged={changed} />);
-    fireEvent.click(screen.getAllByTestId("waiting-view")[1]); expect(view).toHaveBeenCalledWith("W2");
+    fireEvent.click(screen.getAllByTestId("waiting-view")[1]); expect(view).toHaveBeenCalledWith("W2", undefined);
     expect(screen.getByTestId("waiting-accounts").textContent).not.toContain("Name A1");
     fireEvent.click(screen.getByLabelText("Tick all")); fireEvent.click(screen.getByLabelText("Name W2"));
     fireEvent.click(screen.getByTestId("accept-all")); expect(urls).toEqual([]);
@@ -49,5 +49,13 @@ describe("accounts that wait to be accepted", () => {
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(urls).toEqual(["/api/erp/accounting/accounts/W1/acceptance"]); expect(ask.mock.calls[1][0]).toContain("Name W1");
     ask.mockRestore();
+  });
+  it("a filled form stands in the pending table, opens as a form and is accepted through its own way", async () => {
+    const urls: string[] = [], view = vi.fn(); vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { if (url.includes("account-drafts?")) return reply({ rows: [{ id: "D1", name: "Form One", country_name: "UAE", branch_name: "Dubai", contacts: [] }] }); urls.push(url); return reply({ status: "active" }); }));
+    render(<WaitingAccountsPanel rows={[]} onView={view} onChanged={() => undefined} />);
+    fireEvent.click(await screen.findByTestId("waiting-view")); expect(view).toHaveBeenCalledWith("D1", true);
+    fireEvent.click(screen.getByLabelText("Form One")); fireEvent.click(screen.getByTestId("accept-all"));
+    await waitFor(() => expect(urls).toEqual(["/api/erp/accounting/account-drafts/D1"]));
   });
 });
