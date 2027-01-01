@@ -760,7 +760,7 @@ export const DAMAN_SIDEBAR_ITEMS: SidebarMenuItem[] = [
     label: nt("Journal & Reporting"),
     icon: BarChart3,
     children: [
-      { label: nt("Journal / Roznamcha"), href: "/dashboard/journal", icon: BookOpen },
+      { label: nt("Journal / Roznamcha"), href: "/dashboard/roznamcha/reports/all?view=journal", icon: BookOpen },
     ],
   },
   {

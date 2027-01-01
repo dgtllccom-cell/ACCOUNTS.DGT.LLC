@@ -962,7 +962,8 @@ export function OutstandingRecoveryLedgerView({ lang: langProp = "en", pageTitle
                       <td className="px-2.5 py-2 text-center">
                         <button
                           type="button"
-                          onClick={() => setSelectedLedgerAccount(x)}
+                          data-testid="outstanding-view-print"
+                          onClick={() => router.push(`/dashboard/ledger/detailed?account=${encodeURIComponent(x.id)}&print=1` as never)}
                           className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-600 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-400"
                         >
                           <Eye className="h-3 w-3" /> {tr("View")}

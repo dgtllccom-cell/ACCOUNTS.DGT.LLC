@@ -8,7 +8,7 @@ import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
 import { orderLedgerList, type AccountLedger } from "@/lib/reports/ledger-list";
 import { sideOf, type StatementData } from "@/lib/reports/ledger-paper";
 import { localizeGoods, localizeName } from "@/lib/i18n/transliteration";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -519,7 +519,7 @@ export function UnifiedDetailedLedgerView() {
   const accountList = useMemo<AccountLedger[]>(() => {
     const byId = new Map(ledgerRows.map((x) => [x.ledgerId, x]));
     return visibleOptions.map((o) => {
-      const mine = o.value.split(",").map((id) => byId.get(id)).filter((x): x is LedgerLookupRow => Boolean(x)), one = mine[0], f = facts?.[one?.accountId ?? ""] ?? facts?.[o.code ?? ""], creditNormal = one?.normalBalance === "credit";
+      const mine = o.value.split(",").map((id) => byId.get(id)).filter((x): x is LedgerLookupRow => Boolean(x)), one = mine[0], f = facts ? (o.value.split(",").map((id) => facts[id]).find(Boolean) ?? facts[one?.accountId ?? ""] ?? facts[one?.accountCode ?? ""] ?? facts[one?.ledgerCode ?? ""] ?? facts[o.code ?? ""]) : undefined, creditNormal = one?.normalBalance === "credit";
       const debit = f ? Number(f.debitTotal) || 0 : mine.reduce((a, x) => a + (Number(x.debitTotal) || 0), 0), credit = f ? Number(f.creditTotal) || 0 : mine.reduce((a, x) => a + (Number(x.creditTotal) || 0), 0);
       return { value: o.value, code: o.code ?? "", manualNo: one?.manualReferenceNumber || f?.manualReferenceNumber || "", name: o.primaryText || o.label, type: tv(f?.accountCategory || one?.accountKind || ""), branch: o.branch ?? "", country: o.country ?? "", currency: one?.ledgerCurrency ?? "", creditNormal,
         first: f?.firstEntryDate ?? "", last: f?.lastEntryDate ?? "", debit, credit, balance: f ? (Number(f.currentBalance) || 0) * (creditNormal ? -1 : 1) : mine.reduce((a, x) => a + (Number(x.currentBalance) || 0), 0) };
@@ -540,6 +540,9 @@ export function UnifiedDetailedLedgerView() {
     return () => { live = false; };
   }, [header, lang]);
   const [paper, setPaper] = useState(false);
+  // Owner rule 1-Jan-2027: the View button of a ledger list opens the account's own print sheet (?print=1), once, when the statement is in.
+  // The statement is already cut to the login's level (Super Admin whole, country its country, branch its branch); the whole ledger is asked for from the page.
+  const printAsked = useRef(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("print") === "1");
   const chosen = [viewType === "admin" ? L("lgdet.view_admin", "Admin Ledger") : "", filterType === "debit" ? L("lgdet.debit_only", "Debit only") : filterType === "credit" ? L("lgdet.credit_only", "Credit only") : filterValue].filter(Boolean).join(" · ");
   const statement = useMemo<StatementData | null>(() => {
     if (!header) return null;
@@ -558,6 +561,7 @@ export function UnifiedDetailedLedgerView() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the helpers only depend on the language and role
   }, [header, brand, calculatedTotals, openingBalance, fromDate, toDate, showUsd, chosen, sessionInfo, lang, pickContact]);
+  useEffect(() => { if (printAsked.current && statement) { printAsked.current = false; setPaper(true); } }, [statement]);
 
   // ── The entries: the columns of the screen and of the paper are the same ──
   const entryColumns = useMemo<Column[]>(() => {
