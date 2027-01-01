@@ -619,7 +619,12 @@ export async function POST(request: NextRequest) {
           effective.cityBranchId ? cityBranchPrefix : mainBranchPrefix
         )
       : null;
-    const generatedSalesOrderNo = body.salesOrderNo?.trim() || await nextModuleSerial(admin, `${sharedSerialModule}_bill`, "module_sales", "global", "SO");
+    // Owner rule 2-Jan-2027: Local Sales bills get their OWN number series (LS-00000001, LS-00000002 …) so Sales Booking (SO-)
+    // and Local Sales no longer take numbers from each other. A different prefix never meets the other module's numbers in the
+    // unique bill-no. index; the inner serials above stay on the shared counters.
+    const generatedSalesOrderNo = body.salesOrderNo?.trim() || (serialModule === "local_sales"
+      ? await nextModuleSerial(admin, "local_sales_bill", "module_sales", "global", "LS")
+      : await nextModuleSerial(admin, `${sharedSerialModule}_bill`, "module_sales", "global", "SO"));
     // orderTotal is already converted to the local/base currency by the booking wizard
     // (see the currency double-conversion fix in app/api/erp/purchases/orders/[id]/transfer
     // and app/api/erp/sales/orders/[id]/transfer) — multiplying it by exchangeRate again
