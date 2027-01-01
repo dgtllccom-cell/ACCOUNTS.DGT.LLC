@@ -633,7 +633,7 @@ export async function POST(request: NextRequest) {
       throw new ApiClientError("A valid logged-in user ID is required to create an account. Account creation requires a valid user reference.");
     }
 
-    const approvalRequired = requiresAccountApproval(session, requestedDomain);
+    const approvalRequired = body.submitForApproval === true || requiresAccountApproval(session, requestedDomain);
     // Two-stage chain state travels in approval_requests.after_data (one request, no second approval system).
     const chainState = approvalRequired && accountNeedsApprovalChain(session.roles ?? [], session.isSuperAdmin, requestedDomain) ? initialChainState() : null;
     // Never allow an entry user to smuggle `status: active` through the API.

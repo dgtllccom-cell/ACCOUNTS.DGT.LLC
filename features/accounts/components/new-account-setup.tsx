@@ -1541,7 +1541,8 @@ export function NewAccountSetup({
   }
 
   // Create and save account on Step 6
-  async function saveEntry() {
+  /** forAcceptance: the account is saved in red and becomes active only when it is accepted */
+  async function saveEntry(forAcceptance = false) {
     if (saving) return; // guard against double-submit
     // Name the missing field instead of a generic "incomplete" — the mandate
     // explicitly forbids hiding the real problem behind "please review steps".
@@ -1691,6 +1692,7 @@ export function NewAccountSetup({
               ? linkedCountries
               : [],
           code: "AUTO",
+          submitForApproval: forAcceptance || undefined,
           manualReferenceNumber: manualReferenceNumber.trim() || null,
           name: accountName.trim(),
           nameTranslations: nameTranslationsPayload(accountNameNames),
@@ -3772,7 +3774,7 @@ export function NewAccountSetup({
                 <Button
                   type="button"
                   size="default"
-                  onClick={saveEntry}
+                  onClick={() => void saveEntry()}
                   disabled={saving}
                   className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-6 h-10 font-bold tracking-wide rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
@@ -3804,7 +3806,8 @@ export function NewAccountSetup({
             </div>
             <p className="m-0 mt-2.5 text-xs text-[#fdeeb0]" data-testid="account-missing">{missing.length ? `${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}` : t(lang, "act.ready", "Ready to save.")}</p>
             {message ? <p className={cn("m-0 mt-1 text-xs font-semibold", saved ? "text-[#a7f0c4]" : "text-[#ffc9c4]")}>{message}</p> : null}
-            <button type="button" onClick={saveEntry} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</button>
+            <button type="button" onClick={() => void saveEntry()} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</button>
+            {initialAccountId ? null : <button type="button" data-testid="save-for-acceptance" onClick={() => void saveEntry(true)} disabled={!readyToSave || saving} className="mt-2 h-10 w-full rounded-lg border border-[#ffb4ad] bg-[#b42318] text-sm font-bold text-white hover:bg-[#8f1c13] disabled:cursor-default disabled:border-transparent disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{t(lang, "accw.send", "Save for acceptance (red)")}</button>}
           </section>
           <AccountLiveReportPanel
             accountName={accountName}
