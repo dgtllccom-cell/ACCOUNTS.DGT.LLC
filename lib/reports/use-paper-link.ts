@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fillDocumentQr, hasDocumentQr } from "@/lib/reports/document-link";
+import { fillDocumentQr, hasDocumentQr, withDocumentQr } from "@/lib/reports/document-link";
+import { t } from "@/lib/i18n/ui";
+import type { SupportedLanguage } from "@/lib/i18n/languages";
 
 const KEY = "erp-paper-link:";
 const kept = (title: string) => { try { return sessionStorage.getItem(KEY + title); } catch { return null; } };
@@ -19,7 +21,12 @@ async function save(html: string, title: string, token: string | null, used: boo
  * Saves the paper that is open in the print window and gives its html back with the code filled in. `used` is called when it is printed,
  * downloaded or sent: from then on the saved paper stays exactly as it is, and the next look gets a link of its own.
  */
-export function usePaperLink(isOpen: boolean, html: string, title: string): { html: string; used: () => void } {
+export function usePaperLink(isOpen: boolean, raw: string, title: string): { html: string; used: () => void } {
+  // a paper whose template leaves no code gets one here, so every print opens on a phone (owner 31-Dec-2026)
+  const html = useMemo(() => {
+    const lang = (/<html\b[^>]*\blang="([a-z]{2})/i.exec(raw)?.[1] ?? "en").toLowerCase();
+    return withDocumentQr(raw, t((["en", "ur", "ar", "fa", "ps"].includes(lang) ? lang : "en") as SupportedLanguage, "dgti.scan" as never, "Scan to view"));
+  }, [raw]);
   const [link, setLink] = useState<{ token: string; url: string } | null>(null);
   const now = useRef({ html, title, link }); now.current = { html, title, link };
   const wants = isOpen && hasDocumentQr(html);

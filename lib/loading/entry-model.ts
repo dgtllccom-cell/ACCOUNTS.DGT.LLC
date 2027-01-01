@@ -179,9 +179,14 @@ export function isIsoDate(v: unknown): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-/** Loose phone check: optional +, 6–15 digits, spaces / dashes / dots / brackets ignored. */
+/**
+ * Loose phone check: optional +, 6–15 digits, spaces / dashes / dots / brackets ignored. A number of zeros only ("0", "0000")
+ * means "not known" (owner 31-Dec-2026: a hired Dubai truck whose driver gave no number); it is accepted and printed as it
+ * was written, so a loading is not stopped for a number nobody has.
+ */
 export function isLooseMobile(v: unknown): boolean {
-  return /^\+?\d{6,15}$/.test(String(v ?? "").replace(/[\s().-]/g, ""));
+  const s = String(v ?? "").replace(/[\s().-]/g, "");
+  return /^0+$/.test(s) || /^\+?\d{6,15}$/.test(s);
 }
 
 /** booked − loaded, never negative, 4 dp (same precision as the Local Purchase remaining rule). */

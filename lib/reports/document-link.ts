@@ -21,3 +21,26 @@ export function publicPaper(html: string, url: string): string {
 }
 /** Only what the saved paper needs: its own styles and pictures. `sandbox` keeps it away from the ERP even if something slipped in. */
 export const PAPER_POLICY = "sandbox; default-src 'none'; style-src 'unsafe-inline' https: http:; img-src https: http: data:; font-src https: http: data:";
+
+// ── Every paper carries its code (owner 31-Dec-2026: "wherever there is a print, a code that opens that very paper") ──
+
+/** A code is already on the paper: an empty slot, a filled slot, or an invoice / label QR drawn by lib/qr. */
+export const hasAnyQr = (html: string | null | undefined) => hasDocumentQr(html) || /aria-label="QR code /.test(html ?? "");
+/** Papers that must stay as they are: label sheets (their own barcodes) or a paper that says so. */
+const NO_CODE = /data-no-document-qr/;
+
+/**
+ * Adds a small code to a full paper that has none, in the bottom corner on the end side of each printed page (a fixed box
+ * repeats on every sheet). The print window then saves the paper and fills the code with its public link, exactly as for
+ * a template that leaves its own slot.
+ */
+export function withDocumentQr(html: string, caption: string): string {
+  if (!html || hasAnyQr(html) || NO_CODE.test(html) || !/<body\b/i.test(html)) return html;
+  const box = `<div class="erp-auto-qr" data-erp-auto-qr="" style="position:fixed;bottom:3mm;inset-inline-end:3mm;z-index:2147483000;background:#fff;padding:.8mm;border:.3mm solid #cbd5e1;border-radius:1.2mm;text-align:center;font:600 5.5pt Arial,sans-serif;color:#334155;line-height:1.15;width:18mm;box-sizing:border-box">${documentQrSlot(72)}<div>${caption.replace(/[<>&"]/g, "")}</div></div>`;
+  const css = `<style data-erp-auto-qr>.erp-auto-qr svg{display:block;width:16mm;height:16mm;margin:0 auto}@media print{.erp-auto-qr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style>`;
+  const withCss = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${css}</head>`) : css + html;
+  return /<\/body>/i.test(withCss) ? withCss.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${box}</body>`) : withCss.replace(/<body\b[^>]*>/i, (bd) => `${bd}${box}`);
+}
+
+/** A private paper (salary, appraisal, personal records) gets no public code. */
+export const withoutDocumentQr = (html: string) => (NO_CODE.test(html) ? html : html.replace(/<body\b/i, '<body data-no-document-qr=""'));

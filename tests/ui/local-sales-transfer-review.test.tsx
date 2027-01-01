@@ -48,6 +48,8 @@ describe("Local Sales row Transfer", () => {
     expect(apiGet).toHaveBeenCalledWith(expect.stringMatching(/booking-journal-report.*source=local/));
     fireEvent.click(screen.getByRole("button", { name: "Actions LS-101" }));
     fireEvent.click(screen.getByRole("button", { name: "Transfer" }));
+    // no bill service in this test: the record window follows the short loading state
+    await screen.findAllByText("Local goods");
     const report = await screen.findByRole("dialog", { name: /^Local Sales Transfer/ });
     // the goods line is listed in both the Warehouse / Stock Source and the Goods Details tables
     expect((await within(report).findAllByText("Local goods")).length).toBe(2);

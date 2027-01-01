@@ -105,7 +105,17 @@ export type ProfileCardConfig = {
   /** Optional side-by-side list tables rendered under Bank Accounts (e.g. ERP Connections, Attached Documents).
    *  Titles/columns already translated; cells are real data. Omitted -> layout unchanged. */
   extraTables?: ProfileCardTable[];
+  /** who prints it, when known */
+  printedBy?: string | null;
+  /** words of the small box at the top */
+  boxLabels: { id: string; date: string; by: string };
+  /** parts left out by the reader's own print settings (see PROFILE_PARTS) */
+  hidden?: string[];
+  /** size of the text, 1 = normal */
+  zoom?: number;
 };
+/** The parts of the profile that can be switched off; "fields" is the check list of what is filled in and what is not. */
+export const PROFILE_PARTS = ["photo", "account", "customer", "company", "banks", "usage", "documents", "remarks", "sign", "fields"] as const;
 
 export type ProfileCardTable = { title: string; columns: string[]; rows: Array<Array<string | null | undefined>> };
 
@@ -522,7 +532,7 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
   const DASH = "-";
   const v = (value: string | null | undefined) => {
     const s = value === null || value === undefined ? "" : String(value);
-    return s.trim() ? escapeHtml(s.trim()) : DASH;
+    return s.trim() ? `<bdi>${escapeHtml(s.trim())}</bdi>` : DASH;
   };
   const safeImg = (u: string) => (/^https?:\/\//i.test(u) || u.startsWith("data:") || u.startsWith("/") ? escapeHtml(u) : "");
   const logo = (pc.logoUrl || "").toString().trim();
@@ -539,13 +549,14 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
     `<table class="pc-kv">${fields
       .map((f) => `<tr><td class="pc-k">${escapeHtml(f.label)}</td><td class="pc-v">${v(f.value)}</td></tr>`)
       .join("")}</table>`;
+  const on = (part: (typeof PROFILE_PARTS)[number]) => !(pc.hidden || []).includes(part);
+  /** two columns side by side, read down the first and then the second */
+  const two = (fields: ProfileCardField[], last = "") => { const n = fields.length + (last ? 1 : 0), half = Math.ceil(n / 2); return `<div class="pc-two">${kv(fields.slice(0, half))}<table class="pc-kv">${fields.slice(half).map((f) => `<tr><td class="pc-k">${escapeHtml(f.label)}</td><td class="pc-v">${v(f.value)}</td></tr>`).join("")}${last}</table></div>`; };
+  const bar = (title: string, icon: string) => `<div class="pc-card-h"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg><span>${escapeHtml(title)}</span></div>`;
 
   const pill = (text: string | null, active: boolean) =>
     text ? `<span class="pc-pill ${active ? "pc-pill-on" : "pc-pill-off"}">${escapeHtml(text)}</span>` : v(null);
 
-  const branchRows = pc.branch
-    .map((f) => `<tr><td class="pc-k">${escapeHtml(f.label)}</td><td class="pc-v">${v(f.value)}</td></tr>`)
-    .join("");
   const statusRow = `<tr><td class="pc-k">${escapeHtml(pc.branchStatus.label)}</td><td class="pc-v">${pill(pc.branchStatus.value, pc.branchStatus.active)}</td></tr>`;
 
   const bankRows = pc.banks.rows.length
@@ -564,37 +575,23 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
         .join("")
     : `<tr><td colspan="${pc.banks.columns.length}" class="pc-none">${DASH}</td></tr>`;
 
-  const activities = pc.activities.length
-    ? pc.activities.map((a) => `<li><span class="pc-tick">✓</span>${escapeHtml(a)}</li>`).join("")
-    : `<li class="pc-none">${DASH}</li>`;
   const remarks = pc.remarks.length
-    ? pc.remarks.map((r) => `<li>${escapeHtml(r)}</li>`).join("")
+    ? pc.remarks.map((r) => `<li><bdi>${escapeHtml(r)}</bdi></li>`).join("")
     : `<li class="pc-none">${DASH}</li>`;
 
   const companyLines = pc.companyLines
     .map((s) => (s == null ? "" : String(s).trim()))
     .filter(Boolean)
-    .map((s) => `<div>${escapeHtml(s)}</div>`)
+    .map((s) => `<div><bdi>${escapeHtml(s)}</bdi></div>`)
     .join("") || `<div>${DASH}</div>`;
 
-  const extraTables = (pc.extraTables || []).filter((tbl) => tbl && tbl.columns.length);
-  const extraTablesHtml = extraTables.length
-    ? `<div class="pc-extra" style="grid-template-columns: repeat(${Math.min(extraTables.length, 2)}, minmax(0, 1fr));">${extraTables
-        .map(
-          (tbl) => `<div class="pc-banksec">
-            <div class="pc-card-h">${escapeHtml(tbl.title)}</div>
-            <table class="pc-banks">
-              <thead><tr>${tbl.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
-              <tbody>${
-                tbl.rows.length
-                  ? tbl.rows.map((row) => `<tr>${row.map((cell) => `<td>${v(cell)}</td>`).join("")}</tr>`).join("")
-                  : `<tr><td colspan="${tbl.columns.length}" class="pc-none">${DASH}</td></tr>`
-              }</tbody>
-            </table>
-          </div>`,
-        )
-        .join("")}</div>`
-    : "";
+  // the first list is where the account is used, the second its documents
+  const listTable = (tbl: ProfileCardTable, icon: string) => `<div class="pc-banksec">${bar(tbl.title, icon)}<table class="pc-banks"><thead><tr>${tbl.columns.map((c, i) => `<th${i === 0 ? ' class="pc-no"' : ""}>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${
+    tbl.rows.length ? tbl.rows.map((row) => `<tr>${row.map((cell) => `<td>${v(cell)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${tbl.columns.length}" class="pc-none">${DASH}</td></tr>`}</tbody></table></div>`;
+  const usage = pc.extraTables?.[0], documents = pc.extraTables?.[1];
+  const has = (value: unknown) => Boolean(String(value ?? "").trim());
+  const checks: [string, ProfileCardField[]][] = [[pc.sectionTitles.account, [...pc.account, { label: pc.branchStatus.label, value: pc.branchStatus.value }]], [pc.sectionTitles.customer, pc.personal], [pc.sectionTitles.contact, pc.contact], [pc.sectionTitles.business, [...pc.branch, ...pc.business]], [pc.sectionTitles.banks, pc.banks.columns.slice(1, 5).map((label, i) => ({ label, value: pc.banks.rows.map((b) => [b.name, b.iban, b.currency, b.branch][i]).find(has) ?? null }))]];
+  const fields = `<aside class="pc-fields">${checks.map(([title, list]) => `<div><h4>${escapeHtml(title)}</h4>${list.map((f) => `<p><i>${has(f.value) ? "✓" : ""}</i>${escapeHtml(f.label)}</p>`).join("")}</div>`).join("")}</aside>`;
 
   const signatures = pc.signatures
     .map(
@@ -616,7 +613,7 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
       @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Naskh+Arabic:wght@400;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap');
       @page {
         size: A4 portrait;
-        margin: 8mm 9mm 10mm 9mm;
+        margin: 6mm 8mm 9mm;
         @bottom-left  { content: "${escapeHtml(pc.footerReport)}"; font-size: 6.5pt; color: #64748b; }
         @bottom-right { content: counter(page) " / " counter(pages); font-size: 6.5pt; color: #64748b; }
       }
@@ -628,139 +625,78 @@ function buildProfileCardHtml(config: MasterProfileConfig, pc: ProfileCardConfig
       .pc-page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 8mm 9mm 10mm; background: #fff; display: flex; flex-direction: column; gap: 6px; }
       @media print { body { background: #fff; } .pc-page { width: auto; min-height: 0; margin: 0; padding: 0; } }
       .pc-card, .pc-holder, .pc-sign, .pc-bottom, .pc-cust, .pc-banksec { break-inside: avoid; page-break-inside: avoid; }
+      .pc-page { font-size: ${(9.6 * (pc.zoom || 1)).toFixed(2)}px; line-height: 1.4; }
+      @media print { .pc-page { font-size: ${((on("fields") ? 8.7 : 9.2) * (pc.zoom || 1)).toFixed(2)}px; line-height: 1.36; gap: 5px; } }
       /* header */
-      .pc-head { display: grid; grid-template-columns: 1fr 1.6fr 1fr; align-items: center; gap: 10px; }
-      .pc-logo { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-      .pc-logo-img { max-height: 46px; max-width: 100%; object-fit: contain; }
-      .pc-logo-name { font-size: 9px; font-weight: 900; color: #0b2d5b; text-transform: uppercase; }
-      .pc-titlebox { background: #0b2d5b; color: #fff; border-radius: 6px; padding: 7px 10px; text-align: center; }
-      .pc-title { font-size: 14px; font-weight: 900; letter-spacing: 0.3px; text-transform: uppercase; }
-      .pc-brandline { font-size: 9px; font-weight: 700; letter-spacing: 3px; margin-top: 3px; }
-      .pc-tagline { font-size: 7px; font-weight: 700; letter-spacing: 1.2px; margin-top: 3px; color: #cfe3ff; }
-      .pc-contact { font-size: 7.5px; color: #1e293b; line-height: 1.45; font-weight: 600; }
-      .pc-rule { height: 2px; background: #1f9d55; margin: 2px 0 4px; }
-      /* top row: holder | account | branch */
-      .pc-top { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.2fr) minmax(0, 1.2fr); gap: 8px; align-items: start; }
-      .pc-holder { background: #0b2d5b; color: #fff; border-radius: 8px; padding: 8px 8px 10px; text-align: center; }
-      .pc-photo { width: 100%; aspect-ratio: 3 / 3.6; background: #dbe6f4; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-      .pc-photo img { width: 100%; height: 100%; object-fit: cover; }
-      .pc-initials { font-size: 30px; font-weight: 900; color: #0b2d5b; }
-      .pc-holder-name { font-size: 11px; font-weight: 900; margin-top: 7px; text-transform: uppercase; word-break: break-word; }
-      .pc-holder-id { font-size: 8px; margin-top: 4px; color: #cfe3ff; font-weight: 600; word-break: break-word; }
-      .pc-qr { margin: 8px auto 0; width: 84px; background: #fff; border-radius: 4px; padding: 3px; }
-      .pc-qr svg { display: block; width: 100%; height: auto; max-width: 100%; }
-      .pc-qr-cap { font-size: 6.5px; margin-top: 4px; color: #cfe3ff; font-weight: 700; text-align: center; line-height: 1.3; }
-      .pc-card { background: #fff; border: 1px solid #cfd9e6; border-radius: 7px; overflow: hidden; }
-      .pc-card-h { background: #0b2d5b; color: #fff; padding: 6px 9px; font-size: 9.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.4px; }
-      .pc-kv, .pc-table-branch { width: 100%; border-collapse: collapse; }
-      .pc-kv td, .pc-table-branch td { padding: 4px 7px; border-bottom: 1px solid #e3eaf3; font-size: 8.5px; vertical-align: top; }
-      .pc-k { background: #f3f7fc; color: #334155; font-weight: 600; width: 46%; word-break: break-word; }
-      .pc-v { font-weight: 800; color: #0f172a; word-break: break-word; }
-      .pc-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 8px; font-weight: 800; }
-      .pc-pill-on { background: #1e9e54; color: #fff; }
-      .pc-pill-off { background: #e2e8f0; color: #334155; }
-      /* customer details */
-      .pc-cust { background: #fff; border: 1px solid #0b2d5b; border-radius: 7px; overflow: hidden; }
-      .pc-cust-h { background: #0b2d5b; color: #fff; padding: 6px 9px; font-size: 9.5px; font-weight: 900; text-transform: uppercase; }
-      .pc-cust-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; }
-      .pc-sub + .pc-sub { border-inline-start: 1px solid #cfd9e6; }
-      .pc-sub-h { background: #cdeedd; color: #0b2d5b; font-size: 8.5px; font-weight: 900; padding: 4px 8px; }
-      /* banks */
-      .pc-banksec { background: #fff; border: 1px solid #0b2d5b; border-radius: 7px; overflow: hidden; }
-      .pc-banks { width: 100%; border-collapse: collapse; }
-      .pc-banks th { background: #cdeedd; color: #0b2d5b; font-size: 7.5px; font-weight: 900; text-transform: uppercase; padding: 4px 6px; text-align: start; border-bottom: 1px solid #b6d9c4; }
-      .pc-banks td { font-size: 8px; padding: 4px 6px; border-bottom: 1px solid #e3eaf3; vertical-align: top; word-break: break-word; }
-      .pc-num { direction: ltr; text-align: start; font-variant-numeric: tabular-nums; }
-      .pc-none { color: #64748b; font-weight: 700; }
-      .pc-extra { display: grid; gap: 8px; align-items: start; }
-      /* bottom: activities | remarks */
-      .pc-bottom { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
-      .pc-bottom .pc-card-h { display: flex; align-items: center; }
-      .pc-ticks, .pc-bullets { list-style: none; margin: 0; padding: 7px 10px; }
-      .pc-ticks li, .pc-bullets li { font-size: 8.5px; font-weight: 600; padding: 3px 0; display: flex; gap: 6px; align-items: flex-start; }
-      .pc-tick { color: #1e9e54; font-weight: 900; }
-      .pc-bullets li::before { content: "•"; color: #0b2d5b; font-weight: 900; }
+      .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 7px; border-bottom: 2px solid #8fd6ae; }
+      .pc-logo { display: flex; align-items: center; gap: 13px; min-width: 0; }
+      .pc-logo-img { height: 62px; max-width: 130px; object-fit: contain; }
+      .pc-logo-name { font-size: 2em; line-height: 1.25; font-weight: 800; color: #0b1f3f; }
+      .pc-tagline { font-size: 1.12em; font-weight: 600; color: #22324d; }
+      .pc-contact { padding-inline-start: 13px; border-inline-start: 1.5px solid #0b2d5b; font-size: 1.05em; font-weight: 600; max-width: 38%; }
+      .pc-band { display: flex; align-items: center; gap: 9px; }
+      .pc-band b { padding: 7px 13px; border-radius: 7px; background: #0b2447; color: #fff; font-size: 1.35em; font-weight: 800; }
+      .pc-band h1 { flex: 1; margin: 0; padding: 6px 12px; border-radius: 7px; background: #a9eac4; color: #0b1f3f; font-size: 1.7em; font-weight: 800; text-align: center; }
+      .pc-idbox { min-width: 160px; padding: 5px 10px; border: 1px solid #0b2447; border-radius: 7px; }
+      .pc-idbox p { display: flex; justify-content: space-between; gap: 10px; margin: 0; } .pc-idbox span { font-weight: 600; }
+      /* body */
+      .pc-body { display: grid; gap: 7px; align-items: start; }
+      .pc-body.pc-with-fields { grid-template-columns: 0.27fr minmax(0, 1fr); }
+      .pc-main { display: grid; gap: 7px; min-width: 0; }
+      .pc-top { display: grid; grid-template-columns: 0.2fr minmax(0, 0.8fr); gap: 7px; align-items: stretch; } .pc-top.pc-nophoto { grid-template-columns: minmax(0, 1fr); }
+      .pc-side { display: flex; flex-direction: column; gap: 6px; } .pc-cards { display: grid; gap: 7px; align-content: start; min-width: 0; }
+      .pc-photo { flex: 1 1 auto; min-height: 118px; border: 1.2px solid #0b2447; border-radius: 9px; background: #edf1f7; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+      .pc-photo img { width: 100%; height: 100%; object-fit: cover; } .pc-initials { font-size: 3.4em; font-weight: 800; color: #8d9db8; }
+      .pc-holder { padding: 9px 7px 8px; border-radius: 9px; background: #0b2447; color: #fff; text-align: center; }
+      .pc-holder-name { font-size: 1.2em; line-height: 1.35; font-weight: 800; overflow-wrap: anywhere; } .pc-holder-id { margin-top: 2px; color: #d5e2f5; overflow-wrap: anywhere; }
+      .pc-qr { width: 82px; margin: 7px auto 0; padding: 3px; border-radius: 4px; background: #fff; } .pc-qr svg { display: block; width: 100%; height: auto; } .pc-qr-cap { margin-top: 4px; font-weight: 600; }
+      .pc-card, .pc-banksec { border: 1px solid #0b2447; border-radius: 8px; background: #fff; overflow: hidden; }
+      .pc-card-h { display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: #0b2447; color: #fff; font-size: 1.22em; font-weight: 700; } .pc-card-h svg { flex: none; }
+      .pc-two { display: grid; grid-template-columns: 1fr 1fr; } .pc-two > * + * { border-inline-start: 1px solid #a9b8cd; }
+      .pc-kv { width: 100%; border-collapse: collapse; align-self: start; } .pc-kv td { padding: 3.4px 9px; border-bottom: 1px solid #dbe3ee; vertical-align: top; overflow-wrap: anywhere; }
+      .pc-k { width: 44%; color: #22324d; font-weight: 600; } .pc-v { color: #0b1220; } .pc-v::before { content: ": "; }
+      .pc-sub-h { margin: 5px 7px 2px; padding: 3px 9px; border-radius: 5px; background: #a9eac4; color: #0b1f3f; font-weight: 700; font-size: 1.1em; }
+      .pc-pill { display: inline-block; padding: 1px 13px; border-radius: 99px; font-weight: 700; } .pc-pill-on { background: #a9eac4; color: #0b3b22; } .pc-pill-off { background: #e2e8f0; color: #334155; }
+      .pc-banks { width: 100%; border-collapse: collapse; } .pc-banks th { padding: 3.5px 7px; background: #a9eac4; color: #0b1f3f; font-weight: 700; text-align: start; } .pc-banks td { padding: 3.4px 7px; border-top: 1px solid #dbe3ee; vertical-align: top; overflow-wrap: anywhere; } .pc-banks :is(th, td) + :is(th, td) { border-inline-start: 1px solid #dbe3ee; }
+      .pc-no { width: 28px; } .pc-num { direction: ltr; text-align: start; font-variant-numeric: tabular-nums; } .pc-none { color: #55637a; }
+      .pc-low { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 7px; align-items: start; } .pc-low.pc-single { grid-template-columns: minmax(0, 1fr); }
+      .pc-bullets { margin: 0; padding: 6px 12px; list-style: none; } .pc-bullets li { padding: 2px 0; border-bottom: 1px solid #dbe3ee; } .pc-bullets li::before { content: "• "; color: #0b2447; font-weight: 800; }
+      .pc-fields { display: grid; gap: 5px; padding: 5px; border: 1px solid #0b2447; border-radius: 8px; font-size: 0.9em; } .pc-fields h4 { margin: 0 0 3px; padding: 3px 8px; border-radius: 6px; background: #0b2447; color: #fff; font-size: 1.1em; } .pc-fields p { display: flex; gap: 5px; margin: 0; padding: 1px 3px; } .pc-fields i { flex: none; width: 1.15em; height: 1.15em; border: 1px solid #22324d; border-radius: 2px; font-style: normal; font-weight: 800; line-height: 1; text-align: center; color: #0b6b3a; }
       /* signatures + footer */
-      .pc-sign-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 6px; }
-      .pc-sig { text-align: center; }
-      .pc-sig-label { font-size: 9.5px; font-weight: 900; color: #0b2d5b; }
-      .pc-sig-line { height: 18px; border-bottom: 1px solid #64748b; margin: 16px 12px 3px; }
-      .pc-sig-hint { font-size: 7.5px; color: #64748b; }
-      .pc-foot { margin-top: auto; background: #0b2d5b; color: #e2e8f0; border-radius: 4px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 8px; font-weight: 700; }
-      .pc-foot-tag { font-style: italic; color: #bfdbfe; font-weight: 800; }
-      .pc-green { height: 2px; background: #1f9d55; }
+      .pc-sign-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; margin-top: 3px; break-inside: avoid; } .pc-sig { padding: 6px 14px 5px; border: 1px solid #0b2447; border-radius: 8px; text-align: center; } .pc-sig-label { font-weight: 700; font-size: 1.15em; } .pc-sig-line { height: 30px; margin-bottom: 3px; border-bottom: 1px solid #22324d; } .pc-sig-hint { font-style: italic; }
+      .pc-foot { margin-top: auto; padding: 7px 12px; background: #0b2447; color: #fff; display: flex; justify-content: space-between; gap: 12px; font-weight: 600; } .pc-foot-tag { font-style: italic; }
     </style>
   </head>
   <body>
     <div class="pc-page" data-report-id="${reportId}" data-stamp="${escapeHtml(stampDate)}">
-      <div class="pc-head">
+      <div class="pc-head letterhead">
         <div class="pc-logo">
           ${logo ? `<img class="pc-logo-img" src="${safeImg(logo)}" alt="" />` : ""}
-          <div class="pc-logo-name">${v(pc.brandEntityName)}</div>
-        </div>
-        <div class="pc-titlebox">
-          <div class="pc-title">${escapeHtml(pc.title)}</div>
-          <div class="pc-brandline">${escapeHtml(pc.brand)}</div>
-          <div class="pc-tagline">${escapeHtml(pc.tagline)}</div>
+          <div><div class="pc-logo-name brand-name">${v(pc.brandEntityName)}</div><div class="pc-tagline">${escapeHtml(pc.tagline)}</div></div>
         </div>
         <div class="pc-contact">${companyLines}</div>
       </div>
-      <div class="pc-rule"></div>
-
-      <div class="pc-top">
-        <div class="pc-holder">
-          <div class="pc-photo">${photo ? `<img src="${safeImg(photo)}" alt="" />` : `<span class="pc-initials">${escapeHtml(initials || DASH)}</span>`}</div>
-          <div class="pc-holder-name">${v(pc.holderName)}</div>
-          <div class="pc-holder-id">${escapeHtml(pc.holderIdLabel)}: ${v(pc.holderId)}</div>
-          ${qrSvg ? `<div class="pc-qr">${qrSvg}</div><div class="pc-qr-cap">${escapeHtml(pc.qrCaption || "")}</div>` : ""}
+      <div class="pc-band"><b>${escapeHtml(pc.brand)}</b><h1 class="report-title-text">${escapeHtml(pc.title)}</h1>
+        <div class="pc-idbox"><p><span>${escapeHtml(pc.boxLabels.id)}</span>${v(config.reportIdValue)}</p><p><span>${escapeHtml(pc.boxLabels.date)}</span><bdi>${escapeHtml(stampDate)}</bdi></p>${pc.printedBy ? `<p><span>${escapeHtml(pc.boxLabels.by)}</span>${v(pc.printedBy)}</p>` : ""}</div></div>
+      <div class="pc-body${on("fields") ? " pc-with-fields" : ""}">${on("fields") ? fields : ""}<div class="pc-main">
+        <div class="pc-top${on("photo") ? "" : " pc-nophoto"}">
+          ${on("photo") ? `<div class="pc-side"><div class="pc-photo">${photo ? `<img src="${safeImg(photo)}" alt="" />` : `<span class="pc-initials">${escapeHtml(initials || DASH)}</span>`}</div>
+            <div class="pc-holder"><div class="pc-holder-name">${v(pc.holderName)}</div>${has(pc.holderId) ? `<div class="pc-holder-id">${escapeHtml(pc.holderIdLabel)}: ${v(pc.holderId)}</div>` : ""}${qrSvg ? `<div class="pc-qr">${qrSvg}</div><div class="pc-qr-cap">${escapeHtml(pc.qrCaption || "")}</div>` : ""}</div></div>` : ""}
+          <div class="pc-cards">
+            ${on("account") ? `<div class="pc-card">${bar(pc.sectionTitles.account, '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>')}${two(pc.account, statusRow)}</div>` : ""}
+            ${on("customer") ? `<div class="pc-card pc-cust">${bar(pc.sectionTitles.customer, '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>')}<div class="pc-two">${kv(pc.personal)}<div><div class="pc-sub-h">${escapeHtml(pc.sectionTitles.contact)}</div>${kv(pc.contact)}</div></div></div>` : ""}
+          </div>
         </div>
-        <div class="pc-card">
-          <div class="pc-card-h">${escapeHtml(pc.sectionTitles.account)}</div>
-          ${kv(pc.account)}
+        ${on("company") ? `<div class="pc-card">${bar(pc.sectionTitles.business, '<path d="M4 21V5l8-3v19M12 9h8v12M7 8v.1M7 12v.1M7 16v.1M16 13v.1M16 17v.1M2 21h20"/>')}${two([...pc.branch, ...pc.business])}</div>` : ""}
+        ${on("banks") ? `<div class="pc-banksec">${bar(pc.sectionTitles.banks, '<path d="M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18"/>')}<table class="pc-banks"><thead><tr>${pc.banks.columns.map((c, i) => `<th${i === 0 ? ' class="pc-no"' : ""}>${escapeHtml(c)}</th>`).join("")}</tr></thead><tbody>${bankRows}</tbody></table></div>` : ""}
+        <div class="pc-low${usage && on("usage") ? "" : " pc-single"}">
+          ${usage && on("usage") ? listTable(usage, '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>') : ""}
+          <div class="pc-cards">${documents && on("documents") ? listTable(documents, '<path d="M6 2h9l4 4v16H6zM9 11h7M9 15h7"/>') : ""}
+            ${on("remarks") ? `<div class="pc-card">${bar(pc.remarksTitle, '<path d="M4 20l1-5L16 4l4 4L9 19z"/>')}<ul class="pc-bullets">${remarks}</ul></div>` : ""}</div>
         </div>
-        <div class="pc-card">
-          <div class="pc-card-h">${escapeHtml(pc.sectionTitles.branch)}</div>
-          <table class="pc-table-branch">${branchRows}${statusRow}</table>
-        </div>
-      </div>
-
-      <div class="pc-cust">
-        <div class="pc-cust-h">${escapeHtml(pc.sectionTitles.customer)}</div>
-        <div class="pc-cust-grid">
-          <div class="pc-sub"><div class="pc-sub-h">${escapeHtml(pc.sectionTitles.personal)}</div>${kv(pc.personal)}</div>
-          <div class="pc-sub"><div class="pc-sub-h">${escapeHtml(pc.sectionTitles.contact)}</div>${kv(pc.contact)}</div>
-          <div class="pc-sub"><div class="pc-sub-h">${escapeHtml(pc.sectionTitles.business)}</div>${kv(pc.business)}</div>
-        </div>
-      </div>
-
-      <div class="pc-banksec">
-        <div class="pc-card-h">${escapeHtml(pc.sectionTitles.banks)}</div>
-        <table class="pc-banks">
-          <thead><tr>${pc.banks.columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("")}</tr></thead>
-          <tbody>${bankRows}</tbody>
-        </table>
-      </div>
-
-      ${extraTablesHtml}
-
-      <div class="pc-bottom">
-        <div class="pc-card">
-          <div class="pc-card-h">${escapeHtml(pc.activitiesTitle)}</div>
-          <ul class="pc-ticks">${activities}</ul>
-        </div>
-        <div class="pc-card">
-          <div class="pc-card-h">${escapeHtml(pc.remarksTitle)}</div>
-          <ul class="pc-bullets">${remarks}</ul>
-        </div>
-      </div>
-
-      <div class="pc-sign-row">${signatures}</div>
-
-      <div class="pc-green"></div>
-      <div class="pc-foot">
-        <span>${v(pc.brandEntityName)} | ${escapeHtml(pc.footerReport)}</span>
-        <span class="pc-foot-tag">${escapeHtml(pc.trust)}</span>
-      </div>
+      </div></div>
+      ${on("sign") ? `<div class="pc-sign-row">${signatures}</div>` : ""}
+      <div class="pc-foot"><span>${v(pc.brandEntityName)} | ${escapeHtml(pc.footerReport)}</span><span class="pc-foot-tag">${escapeHtml(pc.trust)}</span></div>
     </div>
   </body>
 </html>`;

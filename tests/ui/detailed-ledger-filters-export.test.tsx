@@ -107,6 +107,7 @@ describe("Detailed Ledger: Ledger view type + 3-step scope", () => {
     expect(Array.from(view.options).map((o) => o.value)).toEqual(["full", "admin"]);
     // Admin > Country > Branch is now ONE combined role + country/branch dropdown (owner-approved demo design)
     expect(screen.getByTestId("ledger-scope")).toBeTruthy();
+    await screen.findByTestId("detailed-ledger-entries-area", {}, WAIT);
     const heads = screen.getAllByRole("columnheader").map((h) => h.textContent || "");
     const dr = heads.findIndex((h) => /Debit/.test(h));
     const cr = heads.findIndex((h) => /Credit/.test(h));

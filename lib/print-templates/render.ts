@@ -3,6 +3,8 @@ import { columnsFor, documentTitle, findDocumentKind } from "./documents";
 import { findDesign, isHexColour, textOn, tintOf } from "./designs";
 import { labelGrid, sheetSize } from "./paper";
 import { printWord } from "@/lib/i18n/print-documents";
+import { documentQrSlot } from "@/lib/reports/document-link";
+import { t } from "@/lib/i18n/ui";
 
 export const RTL_PRINT_LANGS: readonly PrintLang[] = ["ur", "ar", "fa", "ps"];
 const HTML_LANG: Record<PrintLang, string> = { en: "en", ur: "ur", ar: "ar", fa: "fa", ps: "ps" };
@@ -160,7 +162,15 @@ function signLines(doc: PrintDocument, o: PrintOptions): string {
   return `<section class="bl sg">${doc.signatures.map((s, i) => `<div>${i === 0 && o.showStamp ? img("stp", doc.company.stampUrl) : ""}${esc(s)}</div>`).join("")}</section>`;
 }
 
-const qr = (doc: PrintDocument, o: PrintOptions) => { const s = o.showQr ? safeSvg(doc.qrSvg) : ""; return s ? `<div class="qr">${s}</div>` : ""; };
+// owner 31-Dec-2026: every full paper carries a code; without a ready one it leaves the slot that the print window fills with the
+// paper's own public link (lib/reports/document-link.ts). Labels, cards and till rolls keep their own codes.
+const qr = (doc: PrintDocument, o: PrintOptions) => {
+  if (!o.showQr) return "";
+  const s = safeSvg(doc.qrSvg);
+  if (s) return `<div class="qr">${s}</div>`;
+  const family = findDocumentKind(doc.kind).family;
+  return family === "label" || family === "card" || family === "receipt" ? "" : `<div class="qr">${documentQrSlot(84)}<span style="display:block;text-align:center;font-size:.75em">${esc(t(o.lang as never, "dgti.scan" as never, "Scan to view"))}</span></div>`;
+};
 const barcode = (doc: PrintDocument) => { const s = safeSvg(doc.barcodeSvg); return s ? `<div class="bc">${s}<span>${num(doc.barcodeText ?? "")}</span></div>` : ""; };
 
 type Grid = { cols: number; rows: number };

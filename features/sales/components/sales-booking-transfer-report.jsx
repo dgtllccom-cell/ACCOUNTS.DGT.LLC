@@ -2,6 +2,7 @@
 
 import React from "react";
 import { RecordWindow } from "@/components/design/record-view";
+import { TransferWindow } from "@/components/bill-check/transfer-window";
 import { t } from "@/lib/i18n/ui";
 import { localizeUom } from "@/lib/i18n/uom";
 import { transferView } from "@/lib/reports/transfer-view";
@@ -155,11 +156,13 @@ export function SalesBookingTransferReport({
     entries: [{ tag: "DR", name: debit || debitCode || "—", code: debitCode, amount: money(finalTotal, final) }, { tag: "CR", name: credit || creditCode || "—", code: creditCode, amount: money(finalTotal, final) }],
     total: { label: w("total_value", "Total transfer amount"), value: money(finalTotal, final) },
     rows: [...(postingReferences.length ? postingReferences : [["DR", wait], ["CR", wait]]), [w("transferred_on", "Transferred on"), postedAt || wait], [w("transferred_by", "Transferred by"), by || wait], [w("branch", "Branch"), where(branch, country)]] };
+  // Saved bills open in the transfer page of the four bill types; without a saved bill the record window stays.
+  const Window = order.id ? TransferWindow : RecordWindow, bill = order.id ? { bill: { kind: localSale ? "local_sales" : "sales_booking", id: order.id, stamp: `${posted}${confirmation ? "1" : ""}` } } : {};
   const scope = { countryId: order.country_id || form.countryId || null, countryBranchId: order.country_branch_id || form.countryBranchId || null, cityBranchId: order.city_branch_id || form.cityBranchId || null };
   const line = (item) => ({ qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "", warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—" });
 
   return (
-    <RecordWindow lang={lang} view={view} side={side} scope={scope} busy={busy} onClose={onClose} formKey={localSale ? "record|local-sales-transfer" : "record|sales-transfer"} testId="sales-transfer"
+    <Window lang={lang} view={view} side={side} scope={scope} busy={busy} onClose={onClose} formKey={localSale ? "record|local-sales-transfer" : "record|sales-transfer"} testId="sales-transfer" {...bill}
       action={<>
         {destination && <a className="fk pr" style={{ display: "inline-flex", alignItems: "center" }} href={destination.href}>{tr(destination.label)}</a>}
         {posted && <span className="fk dn" role="status" data-testid="sbtr-done" style={{ display: "inline-flex", alignItems: "center" }}>{tr("Transferred")} ✓</span>}
@@ -192,6 +195,6 @@ export function SalesBookingTransferReport({
         </div>}
       </>}>
       {(journalUrl || (posted && onDocument)) && <div className="sc links">{posted && onDocument && <button type="button" className="lnk" onClick={onDocument}>{tr("Sales Booking")}</button>}{journalUrl && <a className="lnk" href={journalUrl} target="_blank" rel="noreferrer">{tr("View Journal")}</a>}</div>}
-    </RecordWindow>
+    </Window>
   );
 }

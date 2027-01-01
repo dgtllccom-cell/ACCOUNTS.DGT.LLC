@@ -35,9 +35,13 @@ export type CheckSale = {
 export type CheckTransfer = { key: "purchase" | "sales" | "roznamcha" | "journal" | "warehouse"; done: boolean; no: string; date: string };
 
 export type BillCheck = {
+  /** What the user wrote on the bill (loading, payment, goods and final report), with its heading. */
+  notes?: [string, string][];
   /** Notify party written on the bill, when there is one. */
   notify: string;
   row: BoardRow; company: string; dr: Party; cr: Party;
+  /** Logo, address and contact of the branch's own company, as kept in its branding. */
+  brand?: { logo: string; address: string; phone: string; email: string };
   goods: CheckGoods[]; loads: CheckLoad[]; entries: CheckEntry[]; payments: CheckPayment[]; transfers: CheckTransfer[];
   /** Only for the Warehouse Register bill. */
   sales: CheckSale[] | null; soldTotal: Qty[] | null;

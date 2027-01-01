@@ -170,7 +170,11 @@ function lineFinal(it: GoodsItem) {
   return lineSubtotal(it) + lineTax(it);
 }
 
+/** report card field → record_translations field (lib/i18n/sales-order-translations.ts) */
+const REPORT_FIELD_KEY: Record<string, string> = { loadingReport: "loading_report", paymentReport: "payment_report", orderReportRemarks: "quantity_report", finalBookingReport: "final_report" };
+
 /** One saved goods line (Local Sales or Sales Booking shape) → a Local Sales goods row. */
+
 export function goodsItemFromSaved(g: any, i: number): GoodsItem {
   const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
   return {
@@ -244,6 +248,13 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const [billReport, setBillReport] = useState("");
   /** the report texts as they stand in the saved bill (Saved / Not Saved chips) */
   const [savedReports, setSavedReports] = useState<Record<string, string>>({});
+  // the saved trusted translations of this bill (record_translations); a report shows in the chosen language while its
+  // text is the one that was saved (a report being re-written shows as typed)
+  const [reportTranslations, setReportTranslations] = useState<Record<string, Record<string, string>>>({});
+  const inLang = (field: string, text: string, savedText: string | undefined) => {
+    const t = lang !== "en" && text && text === savedText ? String(reportTranslations[field]?.[lang] ?? "").trim() : "";
+    return t || text;
+  };
 
   const [bookingDate, setBookingDate] = useState(todayIso());
 
@@ -611,6 +622,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       loadingReport: r.delivery || f.loadingRemarks || "", paymentReport: r.payment || f.paymentRemarks || "",
       orderReportRemarks: r.goods || f.goodsRemarks || "", finalBookingReport: r.bill || f.billReport || f.remarksBill || "",
     });
+    setReportTranslations(o.translations && typeof o.translations === "object" ? o.translations : {});
     setSavedOrderId(o.id);
     setDraftSavedNo(o.sales_order_no || "");
     const lp = String(o.ledger_posting_status || "").toLowerCase();
@@ -953,7 +965,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
             {showReports && (
               <div className="-mx-4 mt-auto border-t border-slate-100 px-4 pt-2 dark:border-slate-800">
                 <h4 className="text-xs font-bold text-blue-700 dark:text-blue-300">{reportNames[field].title}</h4>
-                <p dir="auto" className="whitespace-pre-wrap break-words text-[13px]">{reportForm[field] || "—"}</p>
+                <p dir="auto" className="whitespace-pre-wrap break-words text-[13px]">{inLang(REPORT_FIELD_KEY[field], reportForm[field], savedReports[field]) || "—"}</p>
               </div>
             )}
           </SbkCard>
@@ -961,7 +973,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
       </div>
       {showReports && (
         <SbkCard testId="ls-report-bill" title={reportNames.finalBookingReport.title} icon={FileText}>
-          <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{billReport || "—"}</p>
+          <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-relaxed">{inLang("final_report", billReport, savedReports.finalBookingReport) || "—"}</p>
           {brokerYes && brokerAcc && (
             <p className="-mx-4 border-t border-slate-100 px-4 pt-2 text-xs font-semibold dark:border-slate-800">
               {tt("ls.broker_details", "Broker details")}: {[brokerAcc.companyName, brokerAcc.accountCode, brokerAcc.accountName, brokerAcc.trn && `TRN ${brokerAcc.trn}`, brokerAcc.mobile, brokerAcc.email].filter(Boolean).join(" · ")}
@@ -1015,10 +1027,10 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
         ...(brokerYes && brokerAcc ? [[tt("ls.broker", "Broker"), `${brokerAcc.accountCode} · ${brokerAcc.accountName}`] as [string, string]] : []),
       ]}
       reports={[
-        [tt("ls.bill_report", "Bill report"), billReport],
-        [tt("ls.delivery_report", "Delivery report"), deliveryReport],
-        [tt("ls.payment_report", "Payment report"), paymentReport],
-        [tt("ls.goods_report", "Goods report"), goodsReport],
+        [tt("ls.bill_report", "Bill report"), inLang("final_report", billReport, savedReports.finalBookingReport)],
+        [tt("ls.delivery_report", "Delivery report"), inLang("loading_report", deliveryReport, savedReports.loadingReport)],
+        [tt("ls.payment_report", "Payment report"), inLang("payment_report", paymentReport, savedReports.paymentReport)],
+        [tt("ls.goods_report", "Goods report"), inLang("quantity_report", goodsReport, savedReports.orderReportRemarks)],
         [tt("ls.booking_remarks", "Booking remarks / terms"), remarks],
       ]} />
   );
