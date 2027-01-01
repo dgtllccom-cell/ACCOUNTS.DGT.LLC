@@ -1,6 +1,6 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import postgres from "postgres";
+import { leasePg } from "@/lib/db/local-postgres";
 import { translateMasterRecord } from "@/lib/services/translation-trigger-service";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 
@@ -319,7 +319,7 @@ export class LocationsRepository {
     const q = (input?.query ?? "").trim();
     const localDbUrl = getDbUrl();
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const localRows = q
           ? await localSql`SELECT id, name, iso2, iso3, currency_code, default_language_code, phone_code, is_active, official_email, admin_email, whatsapp_number FROM public.countries WHERE deleted_at IS NULL AND (name ILIKE ${'%' + q + '%'} OR iso2 ILIKE ${'%' + q + '%'} OR iso3 ILIKE ${'%' + q + '%'}) ORDER BY name ASC LIMIT ${limit}`
@@ -346,7 +346,7 @@ export class LocationsRepository {
     const { data } = await query.limit(limit);
     const dbUrl = getDbUrl();
     if ((!data || data.length === 0) && dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         const rows = q
           ? await sql`SELECT id, name, iso2, iso3, currency_code, default_language_code, phone_code, is_active, official_email, admin_email, whatsapp_number FROM public.countries WHERE deleted_at IS NULL AND (name ILIKE ${'%' + q + '%'} OR iso2 ILIKE ${'%' + q + '%'} OR iso3 ILIKE ${'%' + q + '%'}) ORDER BY name ASC LIMIT ${limit}`
@@ -506,7 +506,7 @@ export class LocationsRepository {
     const dbUrl = getDbUrl();
     if ((!data || data.length === 0) && dbUrl) {
       try {
-        const sql = postgres(dbUrl, { max: 1, prepare: false });
+        const sql = leasePg(dbUrl);
         const rows = q
           ? await sql`
               SELECT id, country_id, name, code, postal_code, phone_area_code, is_active
@@ -555,7 +555,7 @@ export class LocationsRepository {
 
     if ((!data || data.length === 0) && dbUrl) {
       try {
-        const sql = postgres(dbUrl, { max: 1, prepare: false });
+        const sql = leasePg(dbUrl);
         const rows = q
           ? await sql`
               SELECT id, country_id, state_province_id, name, code, postal_code, phone_area_code, is_active
@@ -615,7 +615,7 @@ export class LocationsRepository {
 
     if ((!data || data.length === 0) && dbUrl) {
       try {
-        const sql = postgres(dbUrl, { max: 1, prepare: false });
+        const sql = leasePg(dbUrl);
         const rows = stateProvinceId
           ? await sql`
               SELECT id, country_id, state_province_id, district_id, name, code, zip_code, phone_area_code, is_active
@@ -734,7 +734,7 @@ export class LocationsRepository {
 
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         const rows = isUuid(cityId)
           ? (q
@@ -1150,7 +1150,7 @@ export class LocationsRepository {
     const now = new Date().toISOString();
 
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         // 1. Resolve Country UUID
         let finalCountryId = isUuid(input.countryId) ? input.countryId : await this.resolveCountryUuid(input.countryId);
@@ -1353,7 +1353,7 @@ export class LocationsRepository {
 
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         const nameParam = input.name !== undefined && input.name !== null ? input.name.trim() : null;
         const codeParam = input.code !== undefined && input.code !== null ? (input.code ? input.code.trim() : null) : null;
@@ -1454,7 +1454,7 @@ export class LocationsRepository {
   async getLocationSummaryStats() {
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         // One statement. Four concurrent queries on this single max:1 connection never returned against the pooler
         // (the state and tree summaries hung for minutes), so they are not run with Promise.all.
@@ -1495,7 +1495,7 @@ export class LocationsRepository {
   async listCountrySummaries(): Promise<CountrySummary[]> {
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         const rows = await sql<CountrySummary[]>`
           SELECT 
@@ -1553,7 +1553,7 @@ export class LocationsRepository {
       const countrySummaries = await this.listCountrySummaries();
       return { stats, countrySummaries };
     }
-    const sql = postgres(dbUrl, { max: 1, prepare: false });
+    const sql = leasePg(dbUrl);
     try {
       const rows = await sql`
         WITH s AS (
@@ -1605,7 +1605,7 @@ export class LocationsRepository {
   async listStateSummaries(countryId: string): Promise<StateSummary[]> {
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         // Aggregates are scoped to this country so they use the (country_id, state_province_id, ...) indexes.
         // An unscoped GROUP BY over the 660k-row cities table made this request exceed 30 s.
@@ -1647,7 +1647,7 @@ export class LocationsRepository {
   async listCitySummaries(stateId: string): Promise<DistrictSummary[]> {
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         // Counts only the cities of this state's districts (not a full scan of public.cities).
         const rows = await sql<DistrictSummary[]>`
@@ -1689,7 +1689,7 @@ export class LocationsRepository {
   async getFullLocationTree() {
     const dbUrl = getDbUrl();
     if (dbUrl) {
-      const sql = postgres(dbUrl, { max: 1, prepare: false });
+      const sql = leasePg(dbUrl);
       try {
         // Sequential on purpose: concurrent queries on this max:1 connection do not return against the pooler.
         const countries = await sql`SELECT id, name, iso2 AS code, is_active FROM public.countries WHERE deleted_at IS NULL ORDER BY name ASC`;

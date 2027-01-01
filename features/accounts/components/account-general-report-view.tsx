@@ -29,6 +29,7 @@ const getFlag = (countryName: string) => {
   return "🌍";
 };
 import { apiDelete, apiGet } from "@/lib/api/client";
+import { keepRows, lastRows } from "@/lib/api/last-rows";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { ErpDatePicker } from "@/components/ui/erp-date-picker";
@@ -762,11 +763,14 @@ export function AccountGeneralReportView({
     let cancelled = false;
     (async () => {
       try {
-        setLoading(true);
+        const kept = lastRows<AccountGeneralReportResponse>(`accounts:${lang}`);
+        if (kept) setData(kept);
+        setLoading(!kept);
         setError(null);
         const res = await apiGet<AccountGeneralReportResponse>(`/api/erp/accounting/reports/accounts/general?limit=2000&language=${lang}`);
         if (!cancelled) {
           setData(res);
+          keepRows(`accounts:${lang}`, res);
           if (initialAccountId) setSelectedAccountId(initialAccountId);
         }
       } catch (err) {

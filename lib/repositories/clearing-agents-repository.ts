@@ -1,5 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import postgres from "postgres";
+import { leasePg } from "@/lib/db/local-postgres";
 
 function getDbUrl(): string {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
@@ -134,7 +134,7 @@ export class ClearingAgentsRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = q
           ? await localSql`
@@ -179,7 +179,7 @@ export class ClearingAgentsRepository {
   async getById(id: string) {
     const localDbUrl = getDbUrl();
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = await localSql`
           SELECT * FROM public.clearing_agents WHERE id = ${id}::uuid AND deleted_at IS NULL LIMIT 1
@@ -212,7 +212,7 @@ export class ClearingAgentsRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         // clearing_agents.code is NOT NULL (pre-existing column, still read by RBAC's
         // login-management assignment UI for legacy hand-set values like
@@ -290,7 +290,7 @@ export class ClearingAgentsRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         // a field that was emptied on the form is emptied; one that was not sent stays
         const rows = await localSql`
@@ -327,7 +327,7 @@ export class ClearingAgentsRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         await localSql`
           UPDATE public.clearing_agents SET deleted_at = ${now}, updated_at = ${now}

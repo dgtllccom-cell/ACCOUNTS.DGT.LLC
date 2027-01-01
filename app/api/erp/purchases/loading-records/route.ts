@@ -223,32 +223,35 @@ async function buildScopePayload(supabase: any, session: Session) {
   };
 
   try {
-    if (!session.isSuperAdmin && session.countryIds.length > 0) {
+    await Promise.all([
+    (async () => {
+      if (!(!session.isSuperAdmin && session.countryIds.length > 0)) return;
       const { data } = await supabase
         .from("countries")
         .select("id, name, iso2")
         .in("id", session.countryIds)
         .is("deleted_at", null);
       payload.scope.countries = data ?? [];
-    }
-
-    if (!session.isSuperAdmin && session.countryBranchIds.length > 0) {
+    })(),
+    (async () => {
+      if (!(!session.isSuperAdmin && session.countryBranchIds.length > 0)) return;
       const { data } = await supabase
         .from("country_branches")
         .select("id, name, code, country_id")
         .in("id", session.countryBranchIds)
         .is("deleted_at", null);
       payload.scope.countryBranches = data ?? [];
-    }
-
-    if (!session.isSuperAdmin && session.cityBranchIds.length > 0) {
+    })(),
+    (async () => {
+      if (!(!session.isSuperAdmin && session.cityBranchIds.length > 0)) return;
       const { data } = await supabase
         .from("city_branches")
         .select("id, name, code, city_name, country_id, country_branch_id")
         .in("id", session.cityBranchIds)
         .is("deleted_at", null);
       payload.scope.cityBranches = data ?? [];
-    }
+    })(),
+    ]);
   } catch {
     // Scope labels are display metadata only; filtering remains enforced by session.
   }
@@ -278,7 +281,7 @@ export async function GET(request: NextRequest) {
     });
 
     const supabase = createSupabaseAdminClient() as any;
-    const scopePayload = await buildScopePayload(supabase, session);
+    const readingScope = buildScopePayload(supabase, session); // labels only, never throws; read beside the records
     const hasDirectCityScope = !session.isSuperAdmin && session.assignments.some((assignment) => Boolean(assignment.cityBranchId));
 
     // Reads go through withLocalPg, not the RLS-gated Supabase admin client: in this
@@ -357,6 +360,8 @@ export async function GET(request: NextRequest) {
         limit ${query.limit}
       `;
     })) ?? [];
+
+    const scopePayload = await readingScope;
 
     // ── 2. Fetch purchase orders via withLocalPg (bypassing RLS) and check loading eligibility per payment condition ──
     try {

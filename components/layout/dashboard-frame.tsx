@@ -37,6 +37,7 @@ import {
   X
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
+import { forgetRows } from "@/lib/api/last-rows";
 import type { SidebarMenuVisibilityMap, SidebarNode } from "@/lib/navigation/sidebar";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
@@ -112,6 +113,8 @@ export function DashboardFrame({
   const activeLang = useActiveLanguage();
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
+  // Log out leaves the dashboard: the rows kept for quick reopening go with it.
+  useEffect(() => forgetRows, []);
   const lang: SupportedLanguage = mounted ? activeLang : (langProp || activeLang || "en");
   const displayUserName = userName
     ? translateScreenText(lang, userName)

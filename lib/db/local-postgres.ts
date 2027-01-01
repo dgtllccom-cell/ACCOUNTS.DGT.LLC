@@ -52,9 +52,9 @@ export function getSharedPg(): ReturnType<typeof postgres> | null {
   _sharedPg = postgres(url, {
     // headroom for a request that fans out several independent read lookups in
     // parallel (e.g. the customer list: own-name resolve + 4 location-name resolves).
-    max: 8,
+    max: 12,
     prepare: false,
-    idle_timeout: 60,
+    idle_timeout: 1800,
     connect_timeout: 15,
     ssl: isLocal ? false : "require"
   });
@@ -128,25 +128,85 @@ export async function withPooledPg<T>(fn: (sql: ReturnType<typeof postgres>) => 
   return await fn(sql);
 }
 
+type OwnedClient = { sql: ReturnType<typeof postgres>; openTransaction: boolean; sessionState: boolean };
+
+/** Warm connections that nobody is using. A busy one is never in here, so a caller always owns its connection alone. */
+const idleClients: OwnedClient[] = [];
+const MAX_IDLE_CLIENTS = 8;
+let idleClientsUrl = "";
+
+/** Statements that leave something behind on the connection; such a connection is closed instead of being used again. */
+const SESSION_STATE = /^\s*(set\s+(?!local\b|constraints\b)|listen\b|create\s+temp|declare\b|prepare\b)|\bpg_(try_)?advisory_lock(_shared)?\s*\(/i;
+
+function openClient(url: string): OwnedClient {
+  const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/i.test(url);
+  const client = { openTransaction: false, sessionState: false } as OwnedClient;
+  client.sql = postgres(url, {
+    max: 1,
+    prepare: false,
+    idle_timeout: 1800,
+    connect_timeout: 15,
+    ssl: isLocal ? false : "require",
+    debug: (_connection, query) => {
+      if (/^\s*(begin|start\s+transaction)\b/i.test(query)) client.openTransaction = true;
+      else if (/^\s*(commit|end|rollback|abort)\s*;?\s*$/i.test(query)) client.openTransaction = false;
+      else if (SESSION_STATE.test(query)) client.sessionState = true;
+    }
+  });
+  return client;
+}
+
+function takeClient(url: string): OwnedClient {
+  if (idleClientsUrl !== url) {
+    for (const old of idleClients.splice(0)) void old.sql.end({ timeout: 5 }).catch(() => undefined);
+    idleClientsUrl = url;
+  }
+  return idleClients.pop() ?? openClient(url);
+}
+
+async function giveBack(client: OwnedClient, url: string, worked: boolean): Promise<void> {
+  const clean = worked && !client.openTransaction && !client.sessionState;
+  if (clean && idleClientsUrl === url && idleClients.length < MAX_IDLE_CLIENTS) idleClients.push(client);
+  else await client.sql.end({ timeout: 5 });
+}
+
 /**
- * Runs `fn` with a short-lived direct-Postgres connection when DATABASE_URL is configured,
- * always closing the connection afterward. Returns null if DATABASE_URL isn't set, so
- * callers can fall back to the Supabase client path.
+ * Runs `fn` with a direct-Postgres connection that it owns alone until it finishes, when DATABASE_URL is configured.
+ * Returns null if DATABASE_URL isn't set, so callers can fall back to the Supabase client path.
+ *
+ * Opening a connection to the remote pooler costs 2-5 s, and it used to be paid on every call, so every list waited for it
+ * (owner, 2-Jan-2027: tables open slowly). The connection is now kept warm afterwards and given to the next caller. It is
+ * closed instead when the work failed, left a transaction open or changed the session, so nothing carries over.
  */
 export async function withLocalPg<T>(fn: (sql: ReturnType<typeof postgres>) => Promise<T>): Promise<T | null> {
   const url = getDbUrl();
   if (!url) return null;
-  const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/i.test(url);
-  const sql = postgres(url, {
-    max: 1,
-    prepare: false,
-    idle_timeout: 20,
-    connect_timeout: 15,
-    ssl: isLocal ? false : "require"
-  });
+  const client = takeClient(url);
+  let worked = false;
   try {
-    return await fn(sql);
+    const result = await fn(client.sql);
+    worked = true;
+    return result;
   } finally {
-    await sql.end({ timeout: 5 });
+    await giveBack(client, url, worked);
   }
+}
+
+/**
+ * The same warm connections for code written as `const sql = postgres(url, …)` … `await sql.end()`: `end()` gives the connection
+ * back. Every caller must call `end()` exactly as before; a second `end()` does nothing.
+ */
+export function leasePg(url: string): ReturnType<typeof postgres> {
+  const client = takeClient(url);
+  let given = false;
+  return new Proxy(client.sql, {
+    get(target, key, receiver) {
+      if (key !== "end") return Reflect.get(target, key, receiver);
+      return async () => {
+        if (given) return;
+        given = true;
+        await giveBack(client, url, true);
+      };
+    }
+  });
 }
