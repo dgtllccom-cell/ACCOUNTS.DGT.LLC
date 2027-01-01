@@ -44,8 +44,9 @@ export const CUSTOMER_VIEW_CSS = `
 @media(max-width:560px){.cvw .sh{padding:13px 12px}.cvw .ac{grid-template-columns:repeat(2,minmax(0,1fr))}.cvw .ac .go{grid-column:1/-1}.cvw .nv button{padding:4px 6px;gap:7px}.cvw .hd .e{text-align:start}.cvw .tw thead{display:none}.cvw .tw :is(table,tbody,tr,td){display:block;width:auto!important}.cvw .tw tr{padding:6px 10px;border-top:1px solid #9fb0c6}.cvw .tw tr:first-child{border:0}.cvw .tw td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:end!important;white-space:normal!important}.cvw .tw td::before{content:attr(data-l);flex:none;color:#45536b;text-align:start}.cvw .tw td>span{min-width:0}}
 `;
 
-type Col = string | [string, "r"];
-function LinkTable({ cols, rows }: { cols: Col[]; rows: ReactNode[][] }) {
+export type LinkCol = string | [string, "r"];
+type Col = LinkCol;
+export function LinkTable({ cols, rows }: { cols: Col[]; rows: ReactNode[][] }) {
   const name = (c: Col) => (typeof c === "string" ? c : c[0]), cls = (c: Col) => (typeof c === "string" ? undefined : "r");
   return <div className="tw"><table><thead><tr>{cols.map((c, i) => <th key={i} className={cls(c)}>{name(c)}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{r.map((x, j) => <td key={j} data-l={name(cols[j])} className={cls(cols[j])}><span>{x}</span></td>)}</tr>)}</tbody></table></div>;

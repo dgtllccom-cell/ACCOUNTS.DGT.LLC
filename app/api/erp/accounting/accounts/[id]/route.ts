@@ -383,8 +383,19 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     }
 
     // Customer Account Profile print (?usage=1): where the account is used, and what the customer record holds about its person
-    let usage: AccountUsage[] | undefined, profile: Record<string, unknown> | undefined;
+    let usage: AccountUsage[] | undefined, profile: Record<string, unknown> | undefined, places: Record<string, unknown> | undefined;
     if (request.nextUrl.searchParams.get("usage") === "1") {
+      // names behind the ids of the saved form, for the account page and its papers
+      const a = account as any;
+      const one = async (table: string, id: unknown, fields: string) => (isUuid(String(id ?? "")) ? ((await admin.from(table).select(fields).eq("id", id).maybeSingle()).data ?? null) : null);
+      const linked = (Array.isArray(a.linked_countries) ? a.linked_countries : []).map((x: any) => String(x?.id ?? x?.countryId ?? x ?? "")).filter((x: string) => isUuid(x));
+      const [country, main, city, aCountry, aState, aCity, linkedRows] = await Promise.all([
+        one("countries", a.country_id, "name"), one("country_branches", a.country_branch_id, "name, code"), one("city_branches", a.city_branch_id, "name, code"),
+        one("countries", a.address_country_id, "name"), one("states_provinces", a.address_state_id, "name"), one("cities", a.address_city_id, "name"),
+        linked.length ? admin.from("countries").select("name").in("id", linked) : Promise.resolve({ data: [] }),
+      ]);
+      places = { country: country?.name ?? null, mainBranch: main?.name ?? null, mainBranchCode: main?.code ?? null, cityBranch: city?.name ?? null, cityBranchCode: city?.code ?? null,
+        addressCountry: aCountry?.name ?? null, addressState: aState?.name ?? null, addressCity: aCity?.name ?? null, linkedCountries: (linkedRows.data ?? []).map((x: any) => x.name) };
       usage = await accountUsage(account.id).catch(() => []);
       if (customer?.id) {
         const { data: person } = await admin.from("customers").select("notes").eq("id", customer.id).maybeSingle();
@@ -398,7 +409,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     }
 
     const localizedAccount = {
-      ...(usage ? { usage, profile: profile ?? null } : {}),
+      ...(usage ? { usage, profile: profile ?? null, places } : {}),
       ...account,
       main_branch_code: mainBranchCode,
       created_by_name: createdByName,

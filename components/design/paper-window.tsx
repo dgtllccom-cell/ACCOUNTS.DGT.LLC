@@ -14,7 +14,7 @@ const LANGS = [["en", "English"], ["ur", "اردو"], ["ps", "پښتو"], ["fa",
 export const paperSmall = "grid h-[26px] min-w-7 place-items-center rounded-md border border-slate-300 bg-white px-1.5 text-sm font-bold text-slate-900 hover:bg-indigo-50 disabled:text-slate-400 disabled:hover:bg-white";
 export const paperPick = "mt-1 block h-9 w-full rounded-lg border border-[#8fa0b8] bg-white px-2 text-[13px] font-semibold text-slate-900";
 const choice = (on: boolean) => `min-h-[32px] rounded-[7px] border px-2.5 py-1 text-start text-xs font-semibold ${on ? "border-[#1b2660] bg-[#1b2660] text-white" : "border-slate-300 bg-white text-slate-900 hover:bg-indigo-50"}`;
-const btn = "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#6f83c4] bg-[#2b3a80] px-3 text-xs font-semibold text-white hover:bg-[#364892]";
+export const paperBtn = "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#6f83c4] bg-[#2b3a80] px-3 text-xs font-semibold text-white hover:bg-[#364892]";
 
 /** On / off switch of one part, with room for its own controls at the end. */
 export function SwitchRow({ label, on, onChange, children, testId }: { label: string; on: boolean; onChange: () => void; children?: ReactNode; testId?: string }) {
@@ -36,9 +36,9 @@ export function Group({ title, children, testId }: { title: string; children: Re
   );
 }
 
-export function PaperWindow({ title, sub, html, landscape, onLandscape, zoom, onZoom, lang, onLang, onReset, onSend, onClose, children, testId }: {
+export function PaperWindow({ title, sub, html, landscape, onLandscape, zoom, onZoom, lang, onLang, onReset, onSend, onClose, children, testId, tools }: {
   title: string; /** number of the bill or account */ sub?: string; html: string; landscape: boolean; onLandscape: (v: boolean) => void; /** text size; left out when the paper sets its own */ zoom?: number; onZoom?: (v: number) => void;
-  lang: string; onLang: (v: string) => void; onReset: () => void; onSend: (start?: "pdf" | "whatsapp") => void; onClose: () => void; /** the settings of this paper */ children: ReactNode; testId: string;
+  lang: string; onLang: (v: string) => void; onReset: () => void; onSend: (start?: "pdf" | "whatsapp") => void; onClose: () => void; /** the settings of this paper */ children: ReactNode; testId: string; /** more buttons beside PDF */ tools?: ReactNode;
 }) {
   const s = useErpScreen("jbc");
   const [side, setSide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 900);
@@ -60,13 +60,14 @@ export function PaperWindow({ title, sub, html, landscape, onLandscape, zoom, on
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title} dir={s.dir} className="fixed inset-0 z-[95] flex flex-col gap-2.5 overflow-hidden bg-[#3a4663] p-3 text-slate-900 print:hidden" data-testid={`${testId}-documents`}>
       <div className="flex flex-wrap items-center gap-2 rounded-[10px] bg-[#1b2660] px-2.5 py-[7px] text-white">
-        <button type="button" onClick={onClose} className={`${btn} !border-white !bg-white !text-[#1b2660]`}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{s.t("back", "Back")}</button>
+        <button type="button" onClick={onClose} className={`${paperBtn} !border-white !bg-white !text-[#1b2660]`}><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{s.t("back", "Back")}</button>
         <h1 className="m-0 me-auto text-sm font-bold">{title}{sub ? <> · <bdi>{sub}</bdi></> : null}</h1>
-        <button type="button" aria-expanded={side} onClick={() => setSide((v) => !v)} className={`${btn} ${side ? "!bg-white !text-[#1b2660]" : ""}`} data-testid={`${testId}-doc-settings`}><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />{s.t("settings", "Settings")}</button>
-        <button type="button" onClick={() => onSend("pdf")} className={btn}><FileDown className="h-3.5 w-3.5" aria-hidden />{s.t("pdf", "PDF")}</button>
-        <button type="button" onClick={() => onSend("whatsapp")} className={btn}><MessageCircle className="h-3.5 w-3.5" aria-hidden />{s.t("whatsapp", "WhatsApp")}</button>
-        <button type="button" onClick={() => onSend()} className={`${btn} !border-green-700 !bg-green-700 hover:!bg-green-800`} data-testid={`${testId}-doc-print`}><Printer className="h-3.5 w-3.5" aria-hidden />{s.t("print", "Print")}</button>
-        <button type="button" onClick={onClose} aria-label={s.t("close", "Close")} className={`${btn} w-8 justify-center !px-0`}><X className="h-4 w-4" aria-hidden /></button>
+        <button type="button" aria-expanded={side} onClick={() => setSide((v) => !v)} className={`${paperBtn} ${side ? "!bg-white !text-[#1b2660]" : ""}`} data-testid={`${testId}-doc-settings`}><SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />{s.t("settings", "Settings")}</button>
+        <button type="button" onClick={() => onSend("pdf")} className={paperBtn}><FileDown className="h-3.5 w-3.5" aria-hidden />{s.t("pdf", "PDF")}</button>
+        {tools}
+        <button type="button" onClick={() => onSend("whatsapp")} className={paperBtn}><MessageCircle className="h-3.5 w-3.5" aria-hidden />{s.t("whatsapp", "WhatsApp")}</button>
+        <button type="button" onClick={() => onSend()} className={`${paperBtn} !border-green-700 !bg-green-700 hover:!bg-green-800`} data-testid={`${testId}-doc-print`}><Printer className="h-3.5 w-3.5" aria-hidden />{s.t("print", "Print")}</button>
+        <button type="button" onClick={onClose} aria-label={s.t("close", "Close")} className={`${paperBtn} w-8 justify-center !px-0`}><X className="h-4 w-4" aria-hidden /></button>
       </div>
       <div className="relative flex min-h-0 flex-1 gap-3">
         {side ? (

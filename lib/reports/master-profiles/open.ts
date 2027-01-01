@@ -44,13 +44,13 @@ async function resolveConfig(args: OpenArgs): Promise<MasterProfileConfig> {
         const response = record.accountId
           ? await apiGet<{ account: {
               full_address?: string | null;
-              account_address?: string | null;
+              account_address?: { fullAddress?: string | null } | string | null;
               contacts?: AccountProfileRecord["contacts"];
             } }>(`/api/erp/accounting/accounts/${encodeURIComponent(record.accountId)}?language=${encodeURIComponent(args.lang)}`).catch(() => null)
           : null;
         config = buildAccountProfileConfig({
           ...record,
-          fullAddress: response?.account?.full_address || response?.account?.account_address || record.fullAddress,
+          fullAddress: response?.account?.full_address || (typeof response?.account?.account_address === "string" ? response.account.account_address : response?.account?.account_address?.fullAddress) || record.fullAddress,
           contacts: response?.account?.contacts ?? record.contacts,
         }, branding, args.lang);
       }
