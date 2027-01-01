@@ -154,9 +154,11 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         .eq("record_table", "sales_orders").eq("record_id", params.id).is("deleted_at", null);
       translationRows = data;
     }
-    const transferProof = transferView ? await readSalesTransferProof(row as any) : undefined;
+    // The transfer page waits for these; the proof (and its receipts) and the context do not depend on each other, so read them together.
+    const [transferProof, transferContext] = transferView
+      ? await Promise.all([readSalesTransferProof(row as any), readSalesTransferContext(params.id, (row as any).form_data)])
+      : [undefined, undefined];
     const transferReceiptSummary = transferProof ? await readSalesTransferReceipts(params.id, transferProof.journalId, String((row as any).currency_code || "")) : undefined;
-    const transferContext = transferView ? await readSalesTransferContext(params.id, (row as any).form_data) : undefined;
     return apiOk({ ...(transferView ? { transferProof } : {}), order: redactSalesFx({ ...(row as any), ...(transferReceiptSummary ? { transferReceiptSummary } : {}), ...(transferContext ?? {}), translations: Object.fromEntries((translationRows || []).map((item: any) => [item.field_name, trustedTranslationMap("sales_orders", item.field_name, item.original_text, item)])) }, canViewSalesFx(session)) });
   } catch (error) {
     return handleApiError(error);
