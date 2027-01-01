@@ -45,11 +45,23 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       code?: string | null;
       zipCode?: string | null;
       isActive?: boolean | null;
+      districtId?: string | null;
     };
 
     const city = await locationsRepository.getCityById(id);
     if (!session.isSuperAdmin && !session.countryIds.includes(city.country_id)) {
       throw new Error("Country scope is not allowed.");
+    }
+
+    // The edit form sends the chosen district. A city may only move to a district of its own state.
+    let districtId: string | undefined;
+    if (body.districtId && body.districtId !== city.district_id) {
+      if (!isUuid(body.districtId)) throw new Error("Invalid district id");
+      const district = await locationsRepository.getDistrictById(body.districtId);
+      if (district.country_id !== city.country_id || district.state_province_id !== city.state_province_id) {
+        throw new Error("The district belongs to another state.");
+      }
+      districtId = district.id;
     }
 
     const updated = await locationsRepository.updateCity({
@@ -58,6 +70,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       code: body.code ?? undefined,
       zipCode: body.zipCode ?? undefined,
       isActive: body.isActive ?? undefined,
+      districtId,
       updatedBy: isUuid(session.userId) ? session.userId : null,
       originalLanguage: session.preferredLanguage ?? "en"
     });
