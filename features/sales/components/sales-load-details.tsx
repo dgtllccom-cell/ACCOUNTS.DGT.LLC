@@ -16,6 +16,9 @@ import { t } from "@/lib/i18n/ui";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { cn } from "@/lib/utils";
 import { BookingRouteFields, type RouteLeg } from "@/features/location-master/components/booking-route-fields";
+import { LoadingPartyLinksFields, type BookingSide } from "@/features/purchases/components/loading-party-pickers";
+import { OptionMasterSelect } from "@/components/ui/option-master-select";
+import { CARRIER_LABEL, carrierKeyOf, carrierNameOf } from "@/lib/loading/carrier-name";
 import { ShippingLinePicker } from "@/features/shipping/components/shipping-line-picker";
 import type { LoadingOrder, LoadingRecord } from "@/lib/sales/loading-workflow";
 import {
@@ -45,6 +48,8 @@ type NotifyParty = { accountId: string; accountNo: string; accountName: string; 
 type BillParties = { dr: Side | null; cr: Side | null; notify: NotifyParty[]; branchCompany: { name: string; address?: string; phone?: string; email?: string; trn?: string } | null };
 type Panel = { mode: "new" | "edit"; recordId?: string; step: 1 | 2; step1: LoadStep1; containers: LoadContainerDraft[]; showErrors: boolean };
 
+/** the bill's own account with its companies, offered before any search */
+const sideOf = (x: Side | null | undefined): BookingSide => (x ? { account: x.account, companies: x.companies, defaultCompanyId: x.companyId } : null);
 const RTL = new Set(["ur", "ar", "fa", "ps"]);
 const DASH = "—";
 /** yyyy-mm-dd → dd/mm/yyyy (display only) */
@@ -145,6 +150,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   const remaining = useMemo(() => remainingByLine(order.goods, records, panel?.mode === "edit" ? panel.recordId : undefined), [order.goods, records, panel?.mode, panel?.recordId]);
   const taken = useMemo(() => new Set(records.filter((r) => r.id !== panel?.recordId).map((r) => r.container_number)), [records, panel?.recordId]);
   const step1Issues = panel ? validateStep1(panel.step1) : [];
+  const by = carrierKeyOf(panel?.step1.transportMode);
   const step2Issues = panel ? validateContainers(panel.containers, { transportMode: panel.step1.transportMode, remainingByLine: remaining, takenContainers: taken }) : [];
   const draftQty = panel ? panel.containers.reduce((s, c) => s + (Number(c.quantity) || 0), 0) : 0;
 
@@ -213,12 +219,12 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
     openBillOfLoading({
       company: bill?.branchCompany ?? null, billNo: loadingNo(r.entry_no), billDate: day(r.loading_date),
       blNo: String(r.details.bl ?? ""), blDate: String(r.details.blDate ?? ""), bookingNo: order.bookingNo,
-      vessel: String(r.details.vessel ?? ""), voyage: String(r.details.voyage ?? ""), shippingLine: String(r.details.shippingLine ?? ""),
+      vessel: carrierNameOf(r.details.transportMode, r.details, String(r.details.vessel ?? "")), ...(carrierKeyOf(r.details.transportMode) === "vessel" ? {} : { vesselLabel: t(lang, ...CARRIER_LABEL[carrierKeyOf(r.details.transportMode)]) }), voyage: String(r.details.voyage ?? ""), shippingLine: String(r.details.shippingLine ?? ""),
       loadingCountry: String(r.details.loadingCountry ?? ""), loadingPort: String(r.details.loadingPort ?? ""), loadingDate: day(r.loading_date),
       receivedCountry: String(r.details.receivedCountry ?? ""), receivedPort: String(r.details.receivedPort ?? ""), receivedDate: r.received_date ? day(r.received_date) : "",
-      shipper: dr ? { name: dr.name, location: loc(dr) } : bill?.dr ? { name: bill.dr.account.name } : null,
-      consignee: cr ? { name: cr.name, location: loc(cr) } : bill?.cr ? { name: bill.cr.account.name } : null,
-      notify: (bill?.notify ?? []).map((n) => ({ name: n.companyName, location: n.location })),
+      shipper: r.details.shipper ? { name: String(r.details.shipper) } : dr ? { name: dr.name, location: loc(dr) } : bill?.dr ? { name: bill.dr.account.name } : null,
+      consignee: r.details.consignee ? { name: String(r.details.consignee) } : cr ? { name: cr.name, location: loc(cr) } : bill?.cr ? { name: bill.cr.account.name } : null,
+      notify: r.details.notifyParty ? [{ name: String(r.details.notifyParty), location: "" }] : (bill?.notify ?? []).map((n) => ({ name: n.companyName, location: n.location })),
       rows: r.goods.map((g) => {
         const line = lineOf(g.line);
         const per = (k: "gross" | "net") => (line && line.quantity > 0 && line[k] > 0 ? round(line[k] / line.quantity) : 0);
@@ -273,13 +279,13 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
       billNo: order.bookingNo,
       bl: str(d.bl),
       parties: {
-        shipper: { name: dr?.name || bill?.dr?.account.name || order.shipper || "", address: loc(dr) },
-        consignee: { name: cr?.name || bill?.cr?.account.name || order.customer || "", address: loc(cr) },
-        notify: { name: notify.map((n) => n.companyName).join(", ") || order.notify || "", address: notify.map((n) => n.location).filter(Boolean).join(", ") },
+        shipper: str(d.shipper) ? { name: str(d.shipper), address: "" } : { name: dr?.name || bill?.dr?.account.name || order.shipper || "", address: loc(dr) },
+        consignee: str(d.consignee) ? { name: str(d.consignee), address: "" } : { name: cr?.name || bill?.cr?.account.name || order.customer || "", address: loc(cr) },
+        notify: str(d.notifyParty) ? { name: str(d.notifyParty), address: "" } : { name: notify.map((n) => n.companyName).join(", ") || order.notify || "", address: notify.map((n) => n.location).filter(Boolean).join(", ") },
         deliveryAgent: "",
       },
       places: { receipt: "", loadingPort: str(d.loadingPort), loadingCountry: str(d.loadingCountry), dischargePort: str(d.receivedPort), dischargeCountry: str(d.receivedCountry), delivery: "" },
-      vessel: str(d.vessel), voyage: str(d.voyage), loadingDate: day(r0.loading_date) === "–" ? "" : day(r0.loading_date), expectedArrival: str(d.expectedArrival),
+      vessel: carrierNameOf(d.transportMode, d, str(d.vessel)), ...(carrierKeyOf(d.transportMode) === "vessel" ? {} : { vesselLabel: t(lang, ...CARRIER_LABEL[carrierKeyOf(d.transportMode)]) }), voyage: str(d.voyage), loadingDate: day(r0.loading_date) === "–" ? "" : day(r0.loading_date), expectedArrival: str(d.expectedArrival),
       unit,
       containers: list.map((r) => ({
         no: r.container_number, size: r.container_type, seal: str(r.details?.seal),
@@ -329,12 +335,12 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
       testId: `sld-entry-${nos[0]}`,
       serial: nos.length > 1 ? `${nos[0]} – ${nos[nos.length - 1]}` : nos[0],
       date: day(r0.loading_date) === "–" ? "" : day(r0.loading_date),
-      shipper: shipperName(),
-      exporter: shipperName(),
-      importer: companyOf(bill?.cr)?.name || bill?.cr?.account.name || "",
+      shipper: str(d.shipper) || shipperName(),
+      exporter: str(d.shipper) || shipperName(),
+      importer: str(d.consignee) || companyOf(bill?.cr)?.name || bill?.cr?.account.name || "",
       notify: str(d.notifyParty),
       goods: distinctGoods(containerGoods.flat()),
-      bl: str(d.bl), blDate: str(d.blDate), vessel: str(d.vessel),
+      bl: str(d.bl), blDate: str(d.blDate), vessel: carrierNameOf(d.transportMode, d, str(d.vessel)),
       qty, gross: rows.reduce((s, r) => s + recW(r, "gross"), 0), net: rows.reduce((s, r) => s + recW(r, "net"), 0),
       amounts: saleShareAmounts(saleMoney, qty),
       loadCountry: str(d.loadingCountry), loadPort: str(d.loadingPort), loadDate: day(r0.loading_date) === "–" ? "" : day(r0.loading_date),
@@ -413,7 +419,7 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                     </select>
                   </label>
                 )}
-                <BookingRouteFields side="loading" shippingMode={panel.step1.loadingMode || panel.step1.transportMode} onModeChange={(mode) => setStep1({ loadingMode: mode })} testId="sld-loading"
+                <BookingRouteFields side="loading" shippingMode={panel.step1.loadingMode || panel.step1.transportMode} onModeChange={(mode) => setStep1({ loadingMode: mode, transportMode: mode })} testId="sld-loading"
                   value={{ countryId: panel.step1.loadingCountryId, countryName: panel.step1.loadingCountry, locationId: panel.step1.loadingLocationId, locationName: panel.step1.loadingPort }}
                   onChange={(l: RouteLeg) => setStep1({ loadingCountryId: l.countryId, loadingCountry: l.countryName, loadingLocationId: l.locationId, loadingPort: l.locationName })} />
                 <BookingRouteFields side="receiving" shippingMode={panel.step1.receivingMode || panel.step1.transportMode} onModeChange={(mode) => setStep1({ receivingMode: mode })} testId="sld-receiving"
@@ -424,31 +430,52 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
                   <label className={label}>{tt("receiving_date", "Receiving date")}<input type="date" className={input} min={panel.step1.loadingDate || undefined} value={panel.step1.receivedDate} onChange={(e) => setStep1({ receivedDate: e.target.value })} /></label>
                 </div>
                 <div className="mt-1 rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-                  <div className="mb-2 flex items-center justify-between text-[10px] font-black uppercase text-slate-600"><span>● {tt("transportation", "Transportation")}</span><span className="text-blue-700">{panel.step1.transportMode}</span></div>
+                  <div className="mb-2 flex items-center justify-between text-[10px] font-black uppercase text-slate-600"><span>● {tt("transportation", "Transportation")}</span><span className="text-blue-700">{tt(`mode_${panel.step1.transportMode.split(" ")[1]?.toLowerCase()}`, panel.step1.transportMode)}</span></div>
                   <div className="grid gap-2">
                     <label className={label}>{tt("transport_mode", "Transport mode")} *
-                      <select className={input} value={panel.step1.transportMode} onChange={(e) => setStep1({ transportMode: e.target.value as SalesTransportMode })}>
+                      <select className={input} value={panel.step1.transportMode} onChange={(e) => setStep1({ transportMode: e.target.value as SalesTransportMode, loadingMode: e.target.value })}>
                         {SALES_TRANSPORT_MODES.map((m) => <option key={m} value={m}>{tt(`mode_${m.split(" ")[1].toLowerCase()}`, m)}</option>)}
                       </select>
                     </label>
                     <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
-                      <label className={label}>{tt("bl_number", "B/L number")}{isSea(panel.step1.transportMode) ? " *" : ""}<input className={input} value={panel.step1.bl} placeholder="BL12345" onChange={(e) => setStep1({ bl: e.target.value })} /></label>
-                      <label className={label}>{tt("vessel", "Vessel name")}{isSea(panel.step1.transportMode) ? " *" : ""}<input className={input} value={panel.step1.vessel} placeholder="MSC Anna" onChange={(e) => setStep1({ vessel: e.target.value })} /></label>
-                      <label className={label}>{tt("voyage", "Voyage no.")}<input className={input} value={panel.step1.voyage} placeholder="024E" onChange={(e) => setStep1({ voyage: e.target.value })} /></label>
-                      <label className={label}>{tt("bl_date", "B/L date")}{isSea(panel.step1.transportMode) ? " *" : ""}<input type="date" className={input} value={panel.step1.blDate} onChange={(e) => setStep1({ blDate: e.target.value })} /></label>
+                      <label className={label}>{by === "vessel" ? `${tt("bl_number", "B/L number")} *` : by === "aircraft" ? t(lang, "plr.awb_no", "AWB Number / Ref") : by === "train" ? t(lang, "plr.rail_ref", "Rail / Wagon Reference") : t(lang, "plr.bilty_ref", "Bilty / Waybill No.")}<input className={input} value={panel.step1.bl} placeholder={by === "vessel" ? "BL12345" : by === "aircraft" ? "AWB-12345678" : by === "train" ? "RW-55021" : "BTY-9801"} onChange={(e) => setStep1({ bl: e.target.value })} /></label>
+                      {by === "vessel" && <>
+                        <label className={label}>{tt("vessel", "Vessel name")} *<input className={input} value={panel.step1.vessel} placeholder="MSC Anna" data-testid="sld-vessel" onChange={(e) => setStep1({ vessel: e.target.value })} /></label>
+                        <label className={label}>{tt("voyage", "Voyage no.")}<input className={input} value={panel.step1.voyage} placeholder="024E" onChange={(e) => setStep1({ voyage: e.target.value })} /></label>
+                        <label className={label}>{tt("bl_date", "B/L date")} *<input type="date" className={input} value={panel.step1.blDate} onChange={(e) => setStep1({ blDate: e.target.value })} /></label>
+                      </>}
+                      {by === "aircraft" && <>
+                        <label className={label}>{t(lang, "ldc.aircraft_name", "Aircraft name")}<input className={input} value={panel.step1.aircraftName} placeholder="Boeing 777F" data-testid="sld-aircraft" onChange={(e) => setStep1({ aircraftName: e.target.value })} /></label>
+                        <label className={label}>{t(lang, "plr.flight_carrier", "Flight No. / Carrier")}<input className={input} value={panel.step1.flight} placeholder="EK-601" onChange={(e) => setStep1({ flight: e.target.value })} /></label>
+                      </>}
+                      {by === "train" && <label className={label}>{t(lang, "ldc.train_name", "Train name")}<input className={input} value={panel.step1.trainName} data-testid="sld-train" onChange={(e) => setStep1({ trainName: e.target.value })} /></label>}
+                      {by === "truck" && <>
+                        <OptionMasterSelect kind="truck_name" testId="sld-truck-name" lang={lang} label={t(lang, "pbk.truck_name", "Truck Name")} value={panel.step1.truckName} onChange={(v) => setStep1({ truckName: v })} />
+                        <label className={label}>{t(lang, "plr.vehicle_no", "Vehicle No.")}<input className={input} value={panel.step1.vehicle} placeholder="T-8492" onChange={(e) => setStep1({ vehicle: e.target.value })} /></label>
+                        <label className={label}>{t(lang, "plr.driver_name", "Driver Name")}<input className={input} value={panel.step1.driver} onChange={(e) => setStep1({ driver: e.target.value })} /></label>
+                        <label className={label}>{t(lang, "plr.driver_mobile", "Driver Contact / Mobile")}<input className={input} dir="ltr" value={panel.step1.driverMobile} onChange={(e) => setStep1({ driverMobile: e.target.value })} /></label>
+                        <OptionMasterSelect kind="transport_company" lang={lang} label={t(lang, "plr.transport_company", "Transport Company")} value={panel.step1.transportCompany} onChange={(v) => setStep1({ transportCompany: v })} />
+                      </>}
                     </div>
+                    {by === "vessel" && <>
                     <ShippingLinePicker label={tt("shipping_line", "Shipping line")} value={panel.step1.shippingLineId} onValueChange={async (id) => {
                       setStep1({ shippingLineId: id });
                       if (!id) return;
                       try { const j = await (await fetch(`/api/erp/shipping-lines/${id}`)).json(); if (j?.shippingLine?.name) setStep1({ shippingLine: j.shippingLine.name }); } catch { /* name stays */ }
                     }} />
                     {panel.step1.shippingLine && !panel.step1.shippingLineId && <p className="text-[10px] font-semibold text-slate-500">{tt("from_booking", "From booking")}: {panel.step1.shippingLine}</p>}
+                    </>}
                     <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
                       <label className={label}>{tt("departure", "Departure date")}<input type="date" className={input} value={panel.step1.departureDate} onChange={(e) => setStep1({ departureDate: e.target.value })} /></label>
                       <label className={label}>{tt("arrival", "Expected arrival")}<input type="date" className={input} min={panel.step1.departureDate || undefined} value={panel.step1.expectedArrival} onChange={(e) => setStep1({ expectedArrival: e.target.value })} /></label>
                     </div>
                     <label className={label}>{tt("transport_remarks", "Transport remarks")}<input className={input} value={panel.step1.transportRemarks} onChange={(e) => setStep1({ transportRemarks: e.target.value })} /></label>
                   </div>
+                </div>
+                <div data-testid="sld-parties">
+                  <div className="mb-1.5 text-[10px] font-black uppercase text-slate-600 dark:text-slate-300">{t(lang, "plrf.tab_parties", "Parties")}</div>
+                  <LoadingPartyLinksFields lang={lang} bookingAccounts={[sideOf(bill?.dr), sideOf(bill?.cr)]} value={panel.step1.partyLinks}
+                    onChange={(role, link) => setStep1({ partyLinks: { ...panel.step1.partyLinks, [role]: link }, oldParties: { ...panel.step1.oldParties, ...(role === "notifyParty" ? { notifyParty: "", notifyPartyCompanyId: "" } : role === "importer" ? { consignee: "" } : { shipper: "" }) } })} />
                 </div>
               </div>
             ) : (

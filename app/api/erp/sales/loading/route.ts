@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
+import { sanitizeLoadingPartyPayload } from "@/lib/purchases/loading-party-links-server";
 import { apiCreated, apiOk, ApiClientError, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, recordInSessionScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { ErpPermissionError, hasRolePermission } from "@/lib/permissions/middleware";
@@ -217,6 +218,7 @@ export async function POST(req: NextRequest) {
         }
       }
       const saved = [];
+      for (const c of planned) if (c.partyLinks) Object.assign(c, await sanitizeLoadingPartyPayload(tx, null, { partyLinks: c.partyLinks, parties: c.parties }));
       for (const { items, containerNumber, containerType, loadingDate, receivedDate, parties, ...details } of planned) {
         // Re-check the destination's required fields on the final truck (after the registry re-read); a Local loading must have one.
         const issues = loadingDestinationIssues(documentSource, details.destination, details.vehicle || containerNumber);
@@ -226,7 +228,7 @@ export async function POST(req: NextRequest) {
             (sales_order_id, sales_booking_no, container_number, container_type, loading_date,
               received_date, details, goods, created_by, created_by_name)
           values (${orderId}::uuid, ${order.sales_order_no}, ${containerNumber}, ${containerType},
-            ${loadingDate}::date, ${receivedDate}::date, ${tx.json({ ...details, ...parties })}, ${tx.json(items)},
+            ${loadingDate}::date, ${receivedDate}::date, ${tx.json({ ...details, ...parties } as never)}, ${tx.json(items)},
             ${session.userId}::uuid, ${session.fullName || session.email || null})
           returning id, entry_no, container_number`;
         saved.push(row);

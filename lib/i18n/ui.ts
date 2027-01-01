@@ -20664,6 +20664,13 @@ export type UiKey =
   | "sld.e_over_remaining"
   | "sld.mode_sea"
   | "sld.mode_road"
+  | "ldc.aircraft_name"
+  | "ldc.train_name"
+  | "ldc.no_company"
+  | "ldc.company_of_account"
+  | "ldc.add_company"
+  | "ldc.link_failed"
+  | "sld.mode_train"
   | "sld.mode_air"
   | "cmf.step_of"
   | "cmf.not_added"
@@ -58519,6 +58526,13 @@ const en: Dict = {
   "sld.e_over_remaining": "Total quantity is more than Remaining to Load ({remaining})",
   "sld.mode_sea": "By Sea",
   "sld.mode_road": "By Road",
+  "ldc.aircraft_name": "Aircraft name",
+  "ldc.train_name": "Train name",
+  "ldc.no_company": "This account has no company yet. Choose its company here once; it is saved on the account.",
+  "ldc.company_of_account": "Company of this account",
+  "ldc.add_company": "Add a company to this account",
+  "ldc.link_failed": "The company could not be saved on this account. Please try again.",
+  "sld.mode_train": "By Train",
   "sld.mode_air": "By Air",
   "cmf.step_of": "Step",
   "cmf.not_added": "Not added",
@@ -96401,6 +96415,13 @@ const ur: Dict = {
   "sld.e_over_remaining": "کل مقدار باقی لوڈنگ ({remaining}) سے زیادہ ہے",
   "sld.mode_sea": "بذریعہ سمندر",
   "sld.mode_road": "بذریعہ سڑک",
+  "ldc.aircraft_name": "ہوائی جہاز کا نام",
+  "ldc.train_name": "ٹرین کا نام",
+  "ldc.no_company": "اس اکاؤنٹ میں ابھی کوئی کمپنی نہیں۔ یہاں ایک بار اس کی کمپنی چنیں، وہ اکاؤنٹ میں محفوظ ہو جائے گی۔",
+  "ldc.company_of_account": "اس اکاؤنٹ کی کمپنی",
+  "ldc.add_company": "اس اکاؤنٹ میں کمپنی شامل کریں",
+  "ldc.link_failed": "کمپنی اس اکاؤنٹ میں محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+  "sld.mode_train": "بذریعہ ٹرین",
   "sld.mode_air": "بذریعہ ہوا",
   "cmf.step_of": "مرحلہ",
   "cmf.not_added": "شامل نہیں",
@@ -134209,6 +134230,13 @@ const ar: Dict = {
   "sld.e_over_remaining": "الكمية الإجمالية أكبر من المتبقي للتحميل ({remaining})",
   "sld.mode_sea": "بحراً",
   "sld.mode_road": "براً",
+  "ldc.aircraft_name": "اسم الطائرة",
+  "ldc.train_name": "اسم القطار",
+  "ldc.no_company": "لا توجد شركة في هذا الحساب بعد. اختر شركته هنا مرة واحدة وستُحفظ في الحساب.",
+  "ldc.company_of_account": "شركة هذا الحساب",
+  "ldc.add_company": "أضف شركة إلى هذا الحساب",
+  "ldc.link_failed": "تعذر حفظ الشركة في هذا الحساب. حاول مرة أخرى.",
+  "sld.mode_train": "بالقطار",
   "sld.mode_air": "جواً",
   "cmf.step_of": "الخطوة",
   "cmf.not_added": "غير مضاف",
@@ -172016,6 +172044,13 @@ const fa: Dict = {
   "sld.e_over_remaining": "مقدار کل بیشتر از باقی‌مانده بارگیری ({remaining}) است",
   "sld.mode_sea": "دریایی",
   "sld.mode_road": "زمینی",
+  "ldc.aircraft_name": "نام هواپیما",
+  "ldc.train_name": "نام قطار",
+  "ldc.no_company": "این حساب هنوز شرکتی ندارد. شرکت آن را یک بار اینجا انتخاب کنید؛ در حساب ذخیره می‌شود.",
+  "ldc.company_of_account": "شرکت این حساب",
+  "ldc.add_company": "افزودن شرکت به این حساب",
+  "ldc.link_failed": "شرکت در این حساب ذخیره نشد. دوباره تلاش کنید.",
+  "sld.mode_train": "ریلی",
   "sld.mode_air": "هوایی",
   "cmf.step_of": "مرحله",
   "cmf.not_added": "اضافه نشده",
@@ -209830,6 +209865,13 @@ const ps: Dict = {
   "sld.e_over_remaining": "ټول مقدار له پاتې بار ({remaining}) څخه زیات دی",
   "sld.mode_sea": "د سمندر له لارې",
   "sld.mode_road": "د سړک له لارې",
+  "ldc.aircraft_name": "د الوتکې نوم",
+  "ldc.train_name": "د اورګاډي نوم",
+  "ldc.no_company": "دا حساب لا شرکت نه لري. شرکت یې دلته یو ځل وټاکئ؛ په حساب کې به خوندي شي.",
+  "ldc.company_of_account": "د دې حساب شرکت",
+  "ldc.add_company": "دې حساب ته شرکت ورزیات کړئ",
+  "ldc.link_failed": "شرکت په دې حساب کې خوندي نه شو. بیا هڅه وکړئ.",
+  "sld.mode_train": "د اورګاډي له لارې",
   "sld.mode_air": "د هوا له لارې",
   "cmf.step_of": "پړاو",
   "cmf.not_added": "نه دی ورزیات شوی",

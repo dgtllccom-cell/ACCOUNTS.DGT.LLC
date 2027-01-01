@@ -201,3 +201,22 @@ it("a branch / agent transfer needs its fields before it is sent", async () => {
   expect(modal.getByTestId("sld-transfer-errors").textContent).toMatch(/highlighted/);
   expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/transfer"))).toBe(false);
 });
+
+it("the name field follows how it goes: vessel, aircraft, train or truck; voyage and shipping line only by sea", async () => {
+  mount([record("a", 1, 500, "MSKU1234567")]);
+  const history = within(screen.getByTestId("sld-history"));
+  fireEvent.click(history.getByTestId("pd-expand"));
+  fireEvent.click(history.getAllByRole("button", { name: "Actions" })[1]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+  const panel = within(await screen.findByTestId("sld-panel"));
+  const mode = panel.getByLabelText(/Transport mode/) as HTMLSelectElement;
+  expect(panel.getByTestId("sld-vessel")).toBeTruthy();
+  for (const [value, id] of [["By Air", "sld-aircraft"], ["By Train", "sld-train"], ["By Road", "sld-truck-name"]]) {
+    fireEvent.change(mode, { target: { value } });
+    expect(panel.getByTestId(id)).toBeTruthy();
+    expect(panel.queryByTestId("sld-vessel")).toBeNull();
+    expect(panel.queryByPlaceholderText("024E")).toBeNull();
+  }
+  expect(panel.getByTestId("party-importer")).toBeTruthy();
+  expect(panel.getByTestId("party-exporter")).toBeTruthy();
+});

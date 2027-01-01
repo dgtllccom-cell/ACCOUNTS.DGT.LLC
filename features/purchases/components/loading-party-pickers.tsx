@@ -12,6 +12,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Building2, Loader2, Search, X } from "lucide-react";
 import { t } from "@/lib/i18n/ui";
+import { CompanyPicker } from "@/features/companies/components/company-picker";
 import type { PartyLink, PartyRole } from "@/lib/purchases/loading-party-links";
 
 type CompanyLite = { id: string; name: string; country: string; city: string };
@@ -59,8 +60,25 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
     return () => window.clearTimeout(timer);
   }, [query, lang]);
 
+  const [linking, setLinking] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  /** The chosen company is saved on the account, so next time it is listed there, and becomes this party at once. */
+  const linkCompany = async (companyId: string) => {
+    if (!account || !companyId || linking) return;
+    setLinking(true); setLinkError("");
+    try {
+      const res = await fetch("/api/erp/purchases/loading-parties", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: account.id, companyId }) });
+      const json = await res.json().catch(() => null);
+      const c = (json?.data?.companies as CompanyLite[] | undefined)?.find((x) => x.id === companyId);
+      if (!res.ok || !c) { setLinkError(json?.error?.message || tt("ldc.link_failed", "The company could not be saved on this account. Please try again.")); return; }
+      setAdding(false);
+      onChange({ accountId: account.id, accountNo: account.no, accountName: account.name, companyId: c.id, companyName: c.name });
+    } catch { setLinkError(tt("ldc.link_failed", "The company could not be saved on this account. Please try again.")); } finally { setLinking(false); }
+  };
+
   const pickAccount = (a: AccountHit) => {
-    setAccount(a); setHits([]); setQuery("");
+    setAccount(a); setHits([]); setQuery(""); setAdding(false); setLinkError("");
     // an account with exactly one company is chosen straight away; more than one asks which
     if (a.companies.length === 1) onChange({ accountId: a.id, accountNo: a.no, accountName: a.name, companyId: a.companies[0].id, companyName: a.companies[0].name });
   };
@@ -101,9 +119,17 @@ export function AccountCompanyPartyPicker({ role, lang, value, onChange, disable
               className="w-full rounded-md border border-dashed border-slate-300 px-2.5 py-1.5 text-start text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900">{tt("tent.party_account_name", "This account has no company yet. Use the account name:")} <b>{account.name}</b></button>
           ) : (
             <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300" data-testid={`party-${role}-no-company`}>
-              {tt("plrf.party_no_company", "This account has no linked company. Link one on Account Setup first.")}
+              {tt("ldc.no_company", "This account has no company yet. Choose its company here once; it is saved on the account.")}
             </p>
           )}
+          {!disabled && (adding || (!account.companies.length && !allowText) ? (
+            <div data-testid={`party-${role}-link`}>
+              <CompanyPicker label={tt("ldc.company_of_account", "Company of this account")} value="" disabled={linking} allowEdit={false} createButtonPlacement="inside" onValueChange={(id) => void linkCompany(id)} />
+            </div>
+          ) : (
+            <button type="button" data-testid={`party-${role}-add-company`} onClick={() => setAdding(true)} className="text-[11px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">+ {tt("ldc.add_company", "Add a company to this account")}</button>
+          ))}
+          {linkError ? <p role="alert" className="text-[11px] font-bold text-rose-700">{linkError}</p> : null}
         </div>
       ) : (
         <div className="relative">

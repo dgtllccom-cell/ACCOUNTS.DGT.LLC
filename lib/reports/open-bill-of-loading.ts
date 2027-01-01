@@ -13,7 +13,7 @@ export type BillOfLoadingRow = { containerNo: string; seal: string; goods: strin
 export type BillOfLoadingData = {
   company: { name: string; address?: string; phone?: string; email?: string; trn?: string } | null;
   billNo: string; billDate: string; blNo: string; blDate: string; bookingNo: string;
-  vessel: string; voyage: string; shippingLine: string;
+  vessel: string; voyage: string; shippingLine: string; vesselLabel?: string;
   loadingCountry: string; loadingPort: string; loadingDate: string;
   receivedCountry: string; receivedPort: string; receivedDate: string;
   shipper: BillOfLoadingParty | null; consignee: BillOfLoadingParty | null; notify: BillOfLoadingParty[];
@@ -68,7 +68,7 @@ table{width:100%;border-collapse:collapse}.refs td{border:1px solid #cbd5e1;padd
 <div class="top"><div class="parties">${party(tt("shipper", "Shipper"), d.shipper)}${party(tt("consignee", "Buyer / Consignee"), d.consignee)}
 <div class="pbox"><div class="lbl">${esc(tt("notify_party", "Notify Party"))}</div><div class="pv">${d.notify.length ? d.notify.map((p) => `${dash(p.name)}${p.location ? `<div class="loc">${esc(p.location)}</div>` : ""}`).join("") : "—"}</div></div></div>
 <table class="refs">${ref(tt("bol_no", "Bill of Loading No."), d.billNo)}${ref(tt("bol_date", "Bill of Loading Date"), d.billDate)}${ref(tt("bl_no", "B/L No."), d.blNo)}${ref(tt("bl_date", "B/L Date"), d.blDate)}
-${ref(tt("booking_no", "Sales Booking No."), d.bookingNo)}${ref(tt("vessel_voyage", "Vessel / Voyage"), [d.vessel, d.voyage].filter(Boolean).join(" / "))}${ref(tt("shipping_line", "Shipping Line"), d.shippingLine)}
+${ref(tt("booking_no", "Sales Booking No."), d.bookingNo)}${ref(d.vesselLabel || tt("vessel_voyage", "Vessel / Voyage"), [d.vessel, d.voyage].filter(Boolean).join(" / "))}${ref(tt("shipping_line", "Shipping Line"), d.shippingLine)}
 ${ref(tt("place_of_loading", "Place of Loading"), [d.loadingPort, d.loadingCountry].filter(Boolean).join(", "))}${ref(tt("final_destination", "Final Destination"), [d.receivedPort, d.receivedCountry].filter(Boolean).join(", "))}</table></div>
 <div class="route"><div><div class="lbl">${esc(tt("loading", "Loading"))}</div><b>${dash(d.loadingCountry)}</b> · ${dash(d.loadingPort)} · ${dash(d.loadingDate)}</div><div class="arrow">${dir === "rtl" ? "←" : "→"}</div>
 <div><div class="lbl">${esc(tt("receiving", "Receiving"))}</div><b>${dash(d.receivedCountry)}</b> · ${dash(d.receivedPort)} · ${dash(d.receivedDate)}</div></div>
