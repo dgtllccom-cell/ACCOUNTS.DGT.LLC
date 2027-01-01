@@ -345,6 +345,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     if (!creditLedgerId) {
       throw new Error("Sales Account Ledger ID is required before transfer to payment.");
     }
+    // One account debited and credited with the same amount is no sale: refuse it before anything is posted.
+    if (String(debitLedgerId) === String(creditLedgerId)) {
+      throw new ApiClientError("Customer account (DR) and sales account (CR) are the same account. Choose the customer, then transfer.", {
+        status: 400, code: "SAME_ACCOUNT",
+      });
+    }
 
     // Managed lots: the full quantity must be reserved BEFORE any money is posted, so a short reservation
     // fails cleanly instead of posting a sale whose stock cannot be deducted.

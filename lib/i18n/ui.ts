@@ -17867,6 +17867,11 @@ export type UiKey =
   | "sales.stk_cancel"
   | "sales.stk_source_warehouse"
   | "pbrep.sug_loading"
+  | "lsrep.sug_delivery"
+  | "lsrep.sug_payment"
+  | "lsrep.sug_goods"
+  | "lsrep.sug_bill"
+  | "jbc.same_account"
   | "pbrep.sug_payment"
   | "pbrep.sug_quantity"
   | "pbrep.sug_journal"
@@ -34272,6 +34277,11 @@ const en: Dict = {
   "idv.layout_dgt_short": "DGT invoice",
   "idv.acc_sales": "Sales Account (Cr)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — loading from {fromPort}, {fromCountry} on {loadDate}; receiving at {toPort}, {toCountry} on {recvDate}. Ship type: {ship}.",
+  "lsrep.sug_delivery": "{qty} {goods} (lot {lots}) — {deliveryType} to {customer} on {deliveryDate}; deliver to: {deliverTo}; delivery cost paid by: {costPaidBy}.",
+  "lsrep.sug_payment": "Payment: {paymentCondition}, by {payBy}. Bill total {total} {cur}; advance {advance} {cur}; balance {remaining} {cur} due by {payByDate} ({creditDays} days).",
+  "lsrep.sug_goods": "{items} item(s): {qty} {goods}; gross {gross} KG, net {net} KG.",
+  "lsrep.sug_bill": "Local sale {no} dated {date}: {qty} {goods} sold to {customer} ({customerCode}); Dr {customerCode} {customer} / Cr {salesCode} {sales}, {total} {cur}.",
+  "jbc.same_account": "Customer account (DR) and sales account (CR) are the same account. Choose the customer, then transfer.",
   "pbrep.sug_payment": "Payment type {paymentType}. Total {amount} {cur} {rate} = {final} {base}. Advance {pct}% = {adv} {base} by {advDate}; balance {bal} {base} due {finalDate}. Status: {status}.",
   "pbrep.sug_quantity": "{items} item(s), {qty} {unit}; gross {gross} MT, net {net} MT; quality: {quality}.",
   "pbrep.sug_journal": "Purchase booking {no} dated {date} — Dr {drCode} {drName} / Cr {crCode} {crName}, {final} {base} ({amount} {cur} {rate}).",
@@ -65560,6 +65570,11 @@ const ur: Dict = {
   "idv.layout_dgt_short": "DGT انوائس",
   "idv.acc_sales": "سیلز اکاؤنٹ (Cr)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — لوڈنگ {fromPort}، {fromCountry} سے {loadDate} کو؛ وصولی {toPort}، {toCountry} پر {recvDate} کو۔ شپ ٹائپ: {ship}۔",
+  "lsrep.sug_delivery": "{qty} {goods} (لاٹ {lots}) — {deliveryType}، {customer} کو {deliveryDate} کو؛ کہاں پہنچانا ہے: {deliverTo}؛ ترسیل کا خرچ: {costPaidBy}۔",
+  "lsrep.sug_payment": "ادائیگی: {paymentCondition}، بذریعہ {payBy}۔ بل کی کل رقم {total} {cur}؛ ایڈوانس {advance} {cur}؛ باقی {remaining} {cur}، آخری تاریخ {payByDate} ({creditDays} دن)۔",
+  "lsrep.sug_goods": "{items} آئٹم: {qty} {goods}؛ کل وزن {gross} کلو، خالص وزن {net} کلو۔",
+  "lsrep.sug_bill": "لوکل سیل {no} بتاریخ {date}: {qty} {goods}، {customer} ({customerCode}) کو فروخت؛ ڈیبٹ {customerCode} {customer} / کریڈٹ {salesCode} {sales}، {total} {cur}۔",
+  "jbc.same_account": "کسٹمر اکاؤنٹ (DR) اور سیلز اکاؤنٹ (CR) ایک ہی اکاؤنٹ ہے۔ پہلے کسٹمر چنیں، پھر ٹرانسفر کریں۔",
   "pbrep.sug_payment": "ادائیگی کی قسم {paymentType}۔ کل {amount} {cur} {rate} = {final} {base}۔ ایڈوانس {pct}% = {adv} {base}، تاریخ {advDate}؛ بقایا {bal} {base}، آخری تاریخ {finalDate}۔ حالت: {status}۔",
   "pbrep.sug_quantity": "{items} آئٹم، {qty} {unit}؛ مجموعی وزن {gross} MT، خالص وزن {net} MT؛ کوالٹی: {quality}۔",
   "pbrep.sug_journal": "پرچیز بکنگ {no} بتاریخ {date} — ڈیبٹ {drCode} {drName} / کریڈٹ {crCode} {crName}، {final} {base} ({amount} {cur} {rate})۔",
@@ -103338,6 +103353,11 @@ const ar: Dict = {
   "idv.layout_dgt_short": "فاتورة DGT",
   "idv.acc_sales": "حساب المبيعات (دائن)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — التحميل من {fromPort}، {fromCountry} بتاريخ {loadDate}؛ الاستلام في {toPort}، {toCountry} بتاريخ {recvDate}. نوع الشحن: {ship}.",
+  "lsrep.sug_delivery": "{qty} {goods} (الدفعة {lots}) — {deliveryType} إلى {customer} بتاريخ {deliveryDate}؛ التسليم إلى: {deliverTo}؛ تكلفة التسليم على: {costPaidBy}.",
+  "lsrep.sug_payment": "الدفع: {paymentCondition}، بواسطة {payBy}. إجمالي الفاتورة {total} {cur}؛ الدفعة المقدمة {advance} {cur}؛ الرصيد {remaining} {cur} مستحق بتاريخ {payByDate} ({creditDays} يومًا).",
+  "lsrep.sug_goods": "{items} صنف: {qty} {goods}؛ الوزن الإجمالي {gross} كغ، الوزن الصافي {net} كغ.",
+  "lsrep.sug_bill": "بيع محلي {no} بتاريخ {date}: {qty} {goods} مباع إلى {customer} ({customerCode})؛ مدين {customerCode} {customer} / دائن {salesCode} {sales}، {total} {cur}.",
+  "jbc.same_account": "حساب العميل (مدين) وحساب المبيعات (دائن) هما الحساب نفسه. اختر العميل ثم قم بالتحويل.",
   "pbrep.sug_payment": "نوع الدفع {paymentType}. الإجمالي {amount} {cur} {rate} = {final} {base}. الدفعة المقدمة {pct}% = {adv} {base} بتاريخ {advDate}؛ الرصيد {bal} {base} مستحق في {finalDate}. الحالة: {status}.",
   "pbrep.sug_quantity": "{items} صنف، {qty} {unit}؛ الوزن الإجمالي {gross} طن، الصافي {net} طن؛ الجودة: {quality}.",
   "pbrep.sug_journal": "حجز الشراء {no} بتاريخ {date} — مدين {drCode} {drName} / دائن {crCode} {crName}، {final} {base} ({amount} {cur} {rate}).",
@@ -141168,6 +141188,11 @@ const fa: Dict = {
   "idv.layout_dgt_short": "فاکتور DGT",
   "idv.acc_sales": "حساب فروش (بستانکار)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — بارگیری از {fromPort}، {fromCountry} در تاریخ {loadDate}؛ تحویل در {toPort}، {toCountry} در تاریخ {recvDate}. نوع حمل: {ship}.",
+  "lsrep.sug_delivery": "{qty} {goods} (لات {lots}) — {deliveryType} به {customer} در تاریخ {deliveryDate}؛ محل تحویل: {deliverTo}؛ هزینه تحویل با: {costPaidBy}.",
+  "lsrep.sug_payment": "پرداخت: {paymentCondition}، از طریق {payBy}. جمع صورت‌حساب {total} {cur}؛ پیش‌پرداخت {advance} {cur}؛ مانده {remaining} {cur} تا تاریخ {payByDate} ({creditDays} روز).",
+  "lsrep.sug_goods": "{items} قلم: {qty} {goods}؛ وزن ناخالص {gross} کیلوگرم، وزن خالص {net} کیلوگرم.",
+  "lsrep.sug_bill": "فروش محلی {no} به تاریخ {date}: {qty} {goods} فروخته شده به {customer} ({customerCode})؛ بدهکار {customerCode} {customer} / بستانکار {salesCode} {sales}، {total} {cur}.",
+  "jbc.same_account": "حساب مشتری (بدهکار) و حساب فروش (بستانکار) یک حساب هستند. ابتدا مشتری را انتخاب کنید، سپس انتقال دهید.",
   "pbrep.sug_payment": "نوع پرداخت {paymentType}. جمع {amount} {cur} {rate} = {final} {base}. پیش‌پرداخت {pct}% = {adv} {base} تا {advDate}؛ مانده {bal} {base} سررسید {finalDate}. وضعیت: {status}.",
   "pbrep.sug_quantity": "{items} قلم، {qty} {unit}؛ وزن ناخالص {gross} تن، خالص {net} تن؛ کیفیت: {quality}.",
   "pbrep.sug_journal": "رزرو خرید {no} به تاریخ {date} — بدهکار {drCode} {drName} / بستانکار {crCode} {crName}، {final} {base} ({amount} {cur} {rate}).",
@@ -178997,6 +179022,11 @@ const ps: Dict = {
   "idv.layout_dgt_short": "د DGT بل",
   "idv.acc_sales": "د پلور حساب (Cr)",
   "pbrep.sug_loading": "{qty} {unit} {goods} — بارول له {fromPort}، {fromCountry} په {loadDate}؛ ترلاسه کول په {toPort}، {toCountry} کې په {recvDate}. د لېږد ډول: {ship}.",
+  "lsrep.sug_delivery": "{qty} {goods} (لاټ {lots}) — {deliveryType} {customer} ته په {deliveryDate}؛ د سپارلو ځای: {deliverTo}؛ د لېږد لګښت: {costPaidBy}.",
+  "lsrep.sug_payment": "تادیه: {paymentCondition}، د {payBy} له لارې. د بل ټوله اندازه {total} {cur}؛ مخکې تادیه {advance} {cur}؛ پاتې {remaining} {cur} تر {payByDate} پورې ({creditDays} ورځې).",
+  "lsrep.sug_goods": "{items} توکي: {qty} {goods}؛ ټول وزن {gross} کیلو، خالص وزن {net} کیلو.",
+  "lsrep.sug_bill": "محلي پلور {no} په نېټه {date}: {qty} {goods} {customer} ({customerCode}) ته وپلورل شو؛ ډیبټ {customerCode} {customer} / کریډټ {salesCode} {sales}، {total} {cur}.",
+  "jbc.same_account": "د پېرودونکي حساب (ډیبټ) او د پلور حساب (کریډټ) یو حساب دی. لومړی پېرودونکی وټاکئ، بیا یې ولېږدوئ.",
   "pbrep.sug_payment": "د تادیې ډول {paymentType}. ټول {amount} {cur} {rate} = {final} {base}. مخکې تادیه {pct}% = {adv} {base} تر {advDate}؛ پاتې {bal} {base} د {finalDate} تر نېټې. حالت: {status}.",
   "pbrep.sug_quantity": "{items} توکي، {qty} {unit}؛ ټول وزن {gross} MT، خالص {net} MT؛ کیفیت: {quality}.",
   "pbrep.sug_journal": "د پېرود بکنګ {no} په نېټه {date} — ډیبټ {drCode} {drName} / کریډټ {crCode} {crName}، {final} {base} ({amount} {cur} {rate}).",
