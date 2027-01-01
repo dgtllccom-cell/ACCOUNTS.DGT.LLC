@@ -45,6 +45,9 @@ export function BookingLedgerTransferDialog(props: {
   onPosted: () => void;
   onOpenPayment: (order: Record<string, any>) => void;
   lang: string;
+  /** opened as the bill's View */
+  viewing?: boolean;
+  onEdit?: () => void;
 }) {
   const { orderId, order, finalCurrency, open, onClose, onPosted, onOpenPayment } = props;
   const s = useErpScreen("btr", props.lang);
@@ -193,7 +196,7 @@ export function BookingLedgerTransferDialog(props: {
     log: !h ? [[s.t("history_failed", "The history could not be read."), ""]] : [[s.t("ev_saved", "Booking saved"), [h.createdBy, day(h.createdAt)].filter(Boolean).join(", ")], ...(posted ? [[s.t("ev_posted", "Transferred to ledger"), [p?.postedBy, dayTime(p?.postedAt ?? null)].filter(Boolean).join(", ")] as const, [h.editedAfterTransfer ? s.t("ev_edited", "Edited after transfer") : s.t("ev_not_edited", "Not edited after transfer"), ""] as const] : [[s.t("ev_waiting", "Waiting for transfer"), s.t("ev_waiting_note", "Nothing is posted to the ledger yet")] as const])] };
 
   return (
-    <TransferWindow {...shell} bill={{ kind: "purchase_booking", id: orderId, stamp: posted }} view={view} side={side} onPrint={print}
+    <TransferWindow {...shell} viewing={props.viewing} onEdit={props.onEdit} bill={{ kind: "purchase_booking", id: orderId, stamp: posted }} view={view} side={side} onPrint={print}
       action={<>
         {atPayment && order && <button type="button" className="fk pr" data-testid="transfer-open-payment" onClick={() => onOpenPayment(order)}>{s.t("open_payment", "Open its payment page")}</button>}
         {posted ? <span role="status" data-testid="transfer-done" className={`fk ${unsure ? "" : "dn"}`} style={{ display: "inline-flex", alignItems: "center" }}>{unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : `${s.t("transferred", "Transferred")} ✓`}</span>

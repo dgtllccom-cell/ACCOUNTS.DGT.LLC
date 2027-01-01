@@ -18,7 +18,7 @@ export default async function SalesOrdersConsolePage({ searchParams }: { searchP
   if (transfer === "1" && view !== "classic") {
     return (
       <div className="w-full px-3 sm:px-6 lg:px-8 py-4">
-        <TransferPaymentBoard kind={localTransfer ? "local_sales" : "sales_booking"} classicHref={`${boardHref}&view=classic`} />
+        <TransferPaymentBoard transfer kind={localTransfer ? "local_sales" : "sales_booking"} classicHref={`${boardHref}&view=classic`} />
       </div>
     );
   }
