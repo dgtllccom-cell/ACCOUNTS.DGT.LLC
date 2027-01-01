@@ -26,6 +26,8 @@ import { PrintDocuments } from "./print-documents";
 
 type Props = React.ComponentProps<typeof RecordWindow> & { bill: { kind: BoardKind; id: string; /** read the bill again when this changes, e.g. after the transfer */ stamp?: unknown }; /** opened as the bill's View */ viewing?: boolean; /** opens the bill's own form; who may edit is decided there */ onEdit?: () => void };
 
+/** How long the transfer page waits for the bill before it opens the earlier window instead. */
+export const TRANSFER_WAIT_MS = 8000;
 const SAVED = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 /** Parts of the earlier record that this page shows in its own way. */
 const COVERED = new Set(["cards", "goods", "three", "final", "loadings", "payments", "post"]);
@@ -51,10 +53,14 @@ export function TransferWindow({ bill, viewing, onEdit, ...old }: Props) {
   useEffect(() => {
     if (!SAVED.test(id)) return;
     let live = true;
+    // Owner 1-Jan-2027: the transfer must never look stuck. When the bill has not come back in time the earlier window (with the
+    // screen's own Transfer button) opens instead, and a late answer is ignored so the page does not jump under the user.
+    const late = window.setTimeout(() => { if (!live) return; live = false; setCheck((c) => (c === undefined ? null : c)); }, TRANSFER_WAIT_MS);
     fetch(`/api/erp/transfer-board/check?kind=${kind}&id=${encodeURIComponent(id)}&lang=${s.lang}`, { credentials: "include", cache: "no-store" })
       .then(async (r) => { const body = await r.json(); if (live) setCheck(r.ok && body?.ok && body.data?.check?.row ? body.data.check : null); })
-      .catch(() => { if (live) setCheck((c) => c ?? null); });
-    return () => { live = false; };
+      .catch(() => { if (live) setCheck((c) => c ?? null); })
+      .finally(() => { live = false; window.clearTimeout(late); });
+    return () => { live = false; window.clearTimeout(late); };
   }, [kind, id, s.lang, stamp]);
 
   // What the user wrote on the bill comes from the record itself.
@@ -113,7 +119,7 @@ export function TransferWindow({ bill, viewing, onEdit, ...old }: Props) {
           <div className="grid gap-3">
             {notice ? <div className="rv grid gap-2">{notice}</div> : null}
             {full ? <div className="jbc" data-testid="transfer-sheet" onClick={(e) => { const at = (e.target as HTMLElement).closest<HTMLElement>("[data-rc]"); if (at) setPaper(at.dataset.rc === "DR" ? "receipt_dr" : "receipt_cr"); }} dangerouslySetInnerHTML={{ __html: html }} />
-              : <p role="status" className="p-8 text-center text-sm text-slate-700">{s.t("loading_bill", "Loading the bill…")}</p>}
+              : <p role="status" data-testid="transfer-loading" className="flex items-center justify-center gap-3 p-8 text-center text-[15px] font-semibold text-slate-800"><span aria-hidden className="h-5 w-5 animate-spin rounded-full border-[3px] border-slate-300 border-t-blue-600" />{s.t("loading_wait", "Loading the bill, please wait…")}</p>}
             <div className="rv grid gap-2 empty:hidden">{full ? more.filter((x) => on({ key: `x_${x.key}`, off: true })).map((x) => <RecordSectionView key={x.key} s={x} extra={extras?.[x.key]} />) : null}{children}</div>
           </div>
         </article>
