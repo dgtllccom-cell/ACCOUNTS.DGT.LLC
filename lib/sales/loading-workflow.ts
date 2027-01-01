@@ -38,10 +38,12 @@ export const loadContainerSchema = receivingSchema.extend({
   // Truck from the central Truck Registration (registered = picked by id, data filled from the registry) or a temporary truck typed in.
   truckRegistrationType: z.enum(["registered", "temporary", ""]).default(""),
   truckId: z.union([z.string().uuid(), z.literal("")]).default(""),
-  truckName: safeText(160),
+  truckName: safeText(160), aircraftName: safeText(160), trainName: safeText(160),
+  // accounts and companies of the parties; the save checks each company against its account (sanitizeLoadingPartyPayload)
+  partyLinks: z.record(z.string(), z.unknown()).optional(),
   truckOwner: safeText(160), transportCompany: safeText(160),
   // Load Details Form (Sales Loading brief, Dec 2026): transport mode, B/L date, departure / arrival, line id, tare, transport remarks.
-  transportMode: z.enum(["By Sea", "By Road", "By Air", ""]).default(""),
+  transportMode: z.enum(["By Sea", "By Road", "By Train", "By Air", ""]).default(""),
   blDate: z.union([z.string().date(), z.literal("")]).default(""),
   departureDate: z.union([z.string().date(), z.literal("")]).default(""),
   expectedArrival: z.union([z.string().date(), z.literal("")]).default(""),
