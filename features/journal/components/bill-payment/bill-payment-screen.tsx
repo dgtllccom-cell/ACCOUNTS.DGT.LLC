@@ -58,6 +58,10 @@ function Line({ label, children, className }: { label: string; children: React.R
   );
 }
 
+/** Width of each column of the payments list, in parts of the approved design; the columns that are shown share the whole width. */
+const WIDTH: Record<EntryColumn, number> = { date: 11, user: 9, branch: 7, type: 7, dr: 15.5, cr: 15.5, roz: 7.5, transfer: 11, rozno: 9, details: 20, amount: 8.5, rate: 5.5, final: 8.5, balance: 8.5 };
+const ACTION_WIDTH = 3.5;
+
 const NUM = "whitespace-nowrap text-end tabular-nums";
 
 function AccountCell({ side, account }: { side: "DR" | "CR"; account: BillAccount }) {
@@ -216,7 +220,7 @@ function ColumnsChooser({ say, options, hidden, onChange }: { say: Say; options:
   return (
     <div ref={wrap} className="relative">
       <button type="button" data-testid="bpe-columns" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-400 bg-white px-3 font-semibold text-[#12325e] hover:bg-slate-50"><Settings2 className="h-4 w-4" />{say("columns", "Columns")}</button>
+        className="inline-flex h-[30px] items-center gap-2 rounded-lg border border-[#9fb0c8] bg-white px-3 text-xs font-medium text-[#24344f] hover:bg-slate-50"><Settings2 className="h-[15px] w-[15px]" />{say("columns", "Columns")}</button>
       {open && (
         <div className="absolute end-0 top-full z-50 mt-1 w-60 rounded-xl border border-slate-300 bg-white p-2.5 shadow-2xl dark:border-slate-700 dark:bg-slate-900" data-testid="bpe-columns-menu">
           <b className="mb-1 block text-sm text-slate-900 dark:text-white">{say("show_columns", "Show columns")}</b>
@@ -271,7 +275,8 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const sales = bill.side === "sales";
   const twoCurrencies = bill.billCurrency !== bill.finalCurrency;
   const rateText = shownRate(bill.factor, bill.operator);
-  const cur = (value: number, code: string) => `${money2(value)} ${code}`;
+  // in a right-to-left sentence an amount stays one piece with its currency
+  const cur = (value: number, code: string) => (s.dir === "rtl" ? `\u2066${money2(value)} ${code}\u2069` : `${money2(value)} ${code}`);
   const statusText = status.state === "paid" ? s.t("st_paid", "Fully paid") : status.state === "unpaid" ? s.t("st_unpaid", "Not paid yet") : `${s.t("st_partly", "Partly paid")}, ${status.percent}%`;
   const totalLabel = sales ? s.t("total_sale", "Total sale") : s.t("total_purchase", "Total purchase");
   const paidLabel = adv ? (sales ? s.t("advance_received", "Advance received") : s.t("advance_paid", "Advance paid")) : s.t("paid", "Paid");
@@ -305,11 +310,11 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const sign = (code: string, value: number) => <bdi dir="ltr"><CurrencySign code={code} /> {money2(value)}</bdi>;
   const cell = (row: BillPaymentRow, v: EntryView, key: EntryColumn) => {
     switch (key) {
-      case "date": return <td key={key} className="whitespace-nowrap"><button type="button" data-testid="bpe-open-receipt" className="font-semibold text-blue-700 underline-offset-2 hover:underline" onClick={() => setReceipt(row)}><bdi dir="ltr">{v.serial}</bdi></button>{sub(v.date)}</td>;
+      case "date": return <td key={key} className="whitespace-nowrap"><button type="button" data-testid="bpe-open-receipt" className="underline-offset-2 hover:text-blue-700 hover:underline" onClick={() => setReceipt(row)}><bdi dir="ltr">{v.serial}</bdi></button>{sub(v.date)}</td>;
       case "user": return <td key={key} className="whitespace-nowrap"><bdi>{v.userCode}</bdi>{sub(v.userName)}</td>;
       case "branch": return <td key={key} className="whitespace-nowrap">{role === "super"
-        ? <span title={v.branchTip} className="cursor-help border-b border-dotted border-slate-500"><bdi>{v.branch}</bdi></span> : <bdi>{v.branch}</bdi>}</td>;
-      case "type": return <td key={key} className="whitespace-nowrap"><span className="font-semibold">{v.type}</span>{sub(v.typeSub)}</td>;
+        ? <span title={v.branchTip} className="cursor-help"><bdi>{v.branch}</bdi></span> : <bdi>{v.branch}</bdi>}</td>;
+      case "type": return <td key={key} className="whitespace-nowrap">{v.type}{sub(v.typeSub)}</td>;
       case "dr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.drNo}</bdi></span>{sub(v.drName)}</td>;
       case "cr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.crNo}</bdi></span>{sub(v.crName)}</td>;
       case "roz": return <td key={key} className="whitespace-nowrap">{v.rozType}{sub(v.manualNo)}</td>;
@@ -322,9 +327,11 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       case "balance": return <td key={key} className={cn(NUM, "font-semibold text-red-700")}>{sign(bill.billCurrency, row.balance)}</td>;
     }
   };
+  const wide = cols.reduce((sum, key) => sum + WIDTH[key], ACTION_WIDTH);
   const entryTable = (list: BillPaymentRow[], testId: string) => (
         <div className="tw">
-          <table data-testid={testId} data-no-cards>
+          <table data-testid={testId} data-no-cards style={{ tableLayout: "fixed", minWidth: Math.round(wide * 10.2) }}>
+            <colgroup>{cols.map((key) => <col key={key} style={{ width: `${(WIDTH[key] / wide) * 100}%` }} />)}<col style={{ width: `${(ACTION_WIDTH / wide) * 100}%` }} /></colgroup>
             <thead><tr>
               {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn("whitespace-nowrap", h.num && "r")}>{h.label}</th>; })}
               <th><span className="sr-only">{s.t("action", "Action")}</span></th>
@@ -361,13 +368,13 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const billCard: RecordCard = { title: loadingInfo?.loadingNo ? (sales ? s.t("rem_c1_s", "Sales booking & loading") : s.t("rem_c1", "Purchase booking & loading")) : w("bill_details", "Bill details"), c: "bl", main: bill.billNo.split(" · ")[0], under: `${w("bill_date", "Bill date")} ${day(bill.date)}`, rows: ([
     [s.t("rem_loading_serial", "Loading serial"), loadingInfo?.loadingNo], [s.t("rem_entry_of", "Entry of the bill"), loadingInfo?.entry ? `${loadingInfo.entry[0]} / ${loadingInfo.entry[1]}` : ""], [s.t("rem_bl_vessel", "B/L · vessel"), [loadingInfo?.bl, loadingInfo?.vessel].filter(Boolean).join(" · ")],
     [s.t("branch", "Branch"), bill.branch], [s.t("payment_type", "Payment type"), bill.paymentType],
-    [s.t("goods_name", "Goods name"), [[...new Set(bill.goods.map((g) => g.name).filter(Boolean))].join(" / "), `${plain(bill.quantity)} ${bill.unit}`.trim()].filter(Boolean).join(" · ")],
+    [s.t("goods_name", "Goods name"), [[[...new Set(bill.goods.map((g) => g.name).filter(Boolean))].join(" / "), [...new Set(bill.goods.map((g) => g.origin).filter(Boolean))].join(" / ")].filter(Boolean).join(", "), `${plain(bill.quantity)} ${bill.unit}`.trim()].filter(Boolean).join(" · ")],
     [s.t("gross_net", "Gross / Net weight"), `${plain(bill.gross)} / ${plain(bill.net)} ${s.t("kgs", "KGs")}`],
     [s.t("rem_loading", "Loading"), loadingInfo?.loadPlace || bill.loading], [s.t("rem_receiving", "Receiving"), loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : bill.receiving], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
   ] as RecordRow[]).filter(([, v]) => v && v !== "—") };
   const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", wide: true, main: due, under: of, rows: [
-    ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, money2(adv.amount)] as const, [w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []),
-    [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText]], bar };
+    ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, money2(adv.amount)] as const] : []),
+    [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(adv ? [[w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []), ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText]], bar };
   const [brand, setBrand] = useState<Branding | null>(null);
   useEffect(() => { let live = true; Promise.resolve(fetchBranding(bill.countryId ?? null)).then((x) => { if (live) setBrand(x ?? null); }).catch(() => {}); return () => { live = false; }; }, [bill.countryId]);
   // our own account without a company of its own belongs to the company of the bill's country, the one on top of the print
@@ -382,7 +389,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
     sections: [
       { key: "cards", title: w("cards", "Bill and accounts"), cards: [billCard, ...accountCards, payCard] },
       { key: "goods", title: remainingView ? (loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")) : s.t("goods", "Goods"), table: {
-        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("final_amount", "Final amount"), 1] as const] : [])],
+        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("goods_final", "Final amount"), 1] as const] : [])],
         rows: bill.goods.map((g, i) => [String(i + 1), [g.name || "—", [g.brand, g.size].filter(Boolean).join(", "), g.hsCode ? `HS ${g.hsCode}` : ""], g.origin || "—", [plain(g.quantity), g.qtyName || ""],
           { pairs: [[s.t("gw", "G.W"), `${plain(g.gross)} ${s.t("kgs", "KGs")}`], [s.t("nw", "N.W"), `${plain(g.net)} ${s.t("kgs", "KGs")}`]] as const }, [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || ""], [cur(g.amount, bill.billCurrency)], ...(twoCurrencies ? [[cur(g.final, bill.finalCurrency)]] : [])]),
         empty: s.t("no_goods", "No goods are saved on this bill."),
@@ -398,7 +405,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
           { key: "print", label: s.t("print", "Print"), icon: <Printer className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0 }) },
           { key: "whatsapp", label: s.t("send_whatsapp", "Send PDF on WhatsApp"), icon: <MessageCircle className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0, start: "whatsapp" }) },
         ]} />}
-        notice={notice ? <div className="sc nts">{notice}</div> : null}>
+        notice={notice ? <div className="sc nts" role="status">{notice}</div> : null}>
         <section className="sc">
           <div className="hrow"><h2>{sales ? s.t("payments_received", "Payments received") : s.t("payments_made", "Payments made")}</h2>
             <ColumnsChooser say={s.t} hidden={hidden} onChange={changeHidden} options={visibleEntryColumns(bill, showBranch, []).map((key) => ({ key, label: entryColumnLabel(s.t, bill, key).label }))} /></div>
