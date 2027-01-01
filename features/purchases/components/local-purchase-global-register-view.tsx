@@ -866,16 +866,16 @@ export function LocalPurchaseGlobalRegisterView({
             ...(stage === 0 || full || (byLoading && held) ? [] : [{ key: "load", label: w("new_loading", "New loading"), testId: "lp-menu-loading", run: newLoading, ...(b.payFirst || draft ? {} : { next: "blue" as const }) }]),
             ...(stage === 2 ? [{ key: "pay", label: w("payment", "Payment"), next: "green" as const, run: pay }] : []),
             { key: "bill", label: w("view_full_bill", "View full bill"), run: () => openWindow("bill", b.id) },
+            { key: "templates", label: t(lang as any, "jbc.print_view" as any, "Print view"), run: () => onInvoiceTemplates(r), testId: "lp-menu-print-view" },
             { key: "edit", label: tr("Edit Purchase"), run: () => onEditPurchase(r) },
             ...(b.transferred ? [{ key: "goods", label: tr("Loading & Goods Transfer"), run: goTransfer }, { key: "statement", label: w("view_statement", "View payment statement"), run: () => openWindow("pay", b.id), testId: "lp-menu-pay-view" }, { key: "voucher", label: tr("View Voucher"), run: () => onViewVoucher(r) }] : []),
             ...(b.lines.some((l) => !l.draft) ? [{ key: "report", label: w("print_loading_report", "Print loading report"), run: () => printLoadings("report", b.id) }, { key: "billprint", label: w("print_bill_loadings", "Print bill with loadings"), run: () => printLoadings("bill", b.id) }] : []),
-            { key: "templates", label: t(lang as any, "invtpl.menu_item" as any, "Invoice Template"), run: () => onInvoiceTemplates(r) },
             { key: "delete", label: tr("Delete"), danger: true, run: () => { if (confirm(tr("Are you sure you want to delete this purchase entry?"))) void onDeletePurchase(b.id); } },
           ];
         }}
       />
 
-      {shownBill && <LocalBillWindow key={shownBill.id + shownBill.kind} id={shownBill.id} no={flowBills.find((b) => b.id === shownBill.id)?.no} kind={shownBill.kind} lang={lang} reload={billReload} busy={transferringId === shownBill.id} onClose={() => { setShownBill(null); setTransferError(""); leaveList(); }}
+      {shownBill && <LocalBillWindow key={shownBill.id + shownBill.kind} id={shownBill.id} no={flowBills.find((b) => b.id === shownBill.id)?.no} kind={shownBill.kind} lang={lang} reload={billReload} onEdit={() => { const r = rowOf(shownBill.id); if (r) { setShownBill(null); onEditPurchase(r); } }} busy={transferringId === shownBill.id} onClose={() => { setShownBill(null); setTransferError(""); leaveList(); }}
         notice={transferError ? <div className="sc"><p role="alert" className="wrong">{transferError}</p></div> : null}
         action={(d) => {
           const bill = flowBills.find((b) => b.id === shownBill.id);

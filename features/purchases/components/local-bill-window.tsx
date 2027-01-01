@@ -11,7 +11,7 @@ import { fetchLocalPurchasePaymentStatement, openLocalPurchasePaymentStatement }
 import { localBillView, type LocalBillKind } from "@/lib/purchases/local-bill-view";
 import type { LocalPurchasePaymentStatementData } from "@/lib/purchases/local-purchase-payment-statement";
 
-export function LocalBillWindow({ id, no, kind, lang, onClose, action, notice, busy, printedBy, reload = 0 }: { id: string; no?: string; kind: LocalBillKind; lang: string; onClose: () => void; action?: (d: LocalPurchasePaymentStatementData) => React.ReactNode; notice?: React.ReactNode; busy?: boolean; printedBy?: string; /** read the bill again */ reload?: number }) {
+export function LocalBillWindow({ id, no, kind, lang, onClose, action, notice, busy, printedBy, reload = 0, onEdit }: { onEdit?: () => void; id: string; no?: string; kind: LocalBillKind; lang: string; onClose: () => void; action?: (d: LocalPurchasePaymentStatementData) => React.ReactNode; notice?: React.ReactNode; busy?: boolean; printedBy?: string; /** read the bill again */ reload?: number }) {
   const s = useErpScreen("rv", lang), [d, setD] = useState<LocalPurchasePaymentStatementData | null>(null), [error, setError] = useState(""), [again, setAgain] = useState(0);
   useEffect(() => { let live = true; setError(""); fetchLocalPurchasePaymentStatement(id, s.lang).then((x) => { if (live) setD(x); }).catch((e) => { if (live) setError(e instanceof Error && e.message ? e.message : s.t("not_read", "The bill could not be read. Try again.")); }); return () => { live = false; }; }, [id, s.lang, s.t, reload, again]);
   const view = useMemo(() => (d ? localBillView(s.t, d, kind, (u) => (u ? translateValue(s.lang, u) : "")) : null), [d, kind, s.t, s.lang]);
@@ -39,6 +39,6 @@ export function LocalBillWindow({ id, no, kind, lang, onClose, action, notice, b
   const shell = { lang, view, side, onClose, busy, formKey: `record|local-${kind}`, testId: "local-bill", action: action?.(d),
     scope: { countryId: d.location.countryId, countryBranchId: d.location.countryBranchId, cityBranchId: d.location.cityBranchId }, onPrint: kind === "pay" ? () => { void openLocalPurchasePaymentStatement(d, { lang: s.lang as never, printedBy }); } : undefined,
     notice: <>{kind === "pay" && <p role="status" data-testid="lpp-read-only" className="nte y">{translateHeader(s.lang, "Payment history may be incomplete. Settlement not verified.")}</p>}{notice}</> };
-  // The transfer has the page of the four bill types; the bill and its payment statement keep the record window.
-  return kind === "move" ? <TransferWindow {...shell} bill={{ kind: "local_purchase", id, stamp: `${reload}${d.posted}` }} /> : <RecordWindow {...shell} />;
+  // The bill and its transfer have the page of the four bill types; the payment statement keeps the record window.
+  return kind !== "pay" ? <TransferWindow {...shell} viewing={kind === "bill"} onEdit={onEdit} bill={{ kind: "local_purchase", id, stamp: `${reload}${d.posted}` }} /> : <RecordWindow {...shell} />;
 }

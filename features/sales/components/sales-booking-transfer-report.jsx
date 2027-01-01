@@ -44,7 +44,7 @@ export function isHalfPostedSalesTransfer(order = {}) {
 
 export function SalesBookingTransferReport({
   open, onClose, form = {}, goods = [], order = {}, confirmation, busy = false, error, onPost, onDocument, lang = "en", localSale = false,
-  postBlockedReason = "", onEdit,
+  postBlockedReason = "", onEdit, viewing = false, /** may a transferred bill be edited by this user */ canEdit = false,
 }) {
   const tr = label => translateHeader(lang, label);
   const title = tr(localSale ? "Local Sales Transfer Verification Report" : "Sales Booking Transfer Verification Report");
@@ -157,7 +157,7 @@ export function SalesBookingTransferReport({
     total: { label: w("total_value", "Total transfer amount"), value: money(finalTotal, final) },
     rows: [...(postingReferences.length ? postingReferences : [["DR", wait], ["CR", wait]]), [w("transferred_on", "Transferred on"), postedAt || wait], [w("transferred_by", "Transferred by"), by || wait], [w("branch", "Branch"), where(branch, country)]] };
   // Saved bills open in the transfer page of the four bill types; without a saved bill the record window stays.
-  const Window = order.id ? TransferWindow : RecordWindow, bill = order.id ? { bill: { kind: localSale ? "local_sales" : "sales_booking", id: order.id, stamp: `${posted}${confirmation ? "1" : ""}` } } : {};
+  const Window = order.id ? TransferWindow : RecordWindow, bill = order.id ? { viewing, onEdit: onEdit && (!transferred || canEdit) && !(!onPost && !transferred && postBlockedReason) ? onEdit : undefined, bill: { kind: localSale ? "local_sales" : "sales_booking", id: order.id, stamp: `${posted}${confirmation ? "1" : ""}` } } : {};
   const scope = { countryId: order.country_id || form.countryId || null, countryBranchId: order.country_branch_id || form.countryBranchId || null, cityBranchId: order.city_branch_id || form.cityBranchId || null };
   const line = (item) => ({ qty: `${number(item.qtyNo ?? item.quantity, 3)} ${item.qtyName || item.unit || ""}`.trim(), goods: item.goodsName || item.productName || "", warehouse: goodsWarehouse(item, form, warehouseNames) || "—", lot: goodsLotNo(item) || "—" });
 
@@ -194,7 +194,7 @@ export function SalesBookingTransferReport({
           <span><bdi>{fill("{customer} will be debited {amount}; {sales} will be credited.", { customer: debit || "—", amount: money(finalAmount, final), sales: credit || "—" })}</bdi></span>
         </div>}
       </>}>
-      {(journalUrl || (posted && onDocument)) && <div className="sc links">{posted && onDocument && <button type="button" className="lnk" onClick={onDocument}>{tr("Sales Booking")}</button>}{journalUrl && <a className="lnk" href={journalUrl} target="_blank" rel="noreferrer">{tr("View Journal")}</a>}</div>}
+      {(journalUrl || onDocument) && <div className="sc links">{onDocument && <button type="button" className="lnk" onClick={onDocument}>{tr("Sales Booking")}</button>}{journalUrl && <a className="lnk" href={journalUrl} target="_blank" rel="noreferrer">{tr("View Journal")}</a>}</div>}
     </Window>
   );
 }
