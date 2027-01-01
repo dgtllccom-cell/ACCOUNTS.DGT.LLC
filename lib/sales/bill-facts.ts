@@ -10,11 +10,16 @@ export function isSalesTransferEntry(order: Rec | null | undefined, payment: Rec
   if (s(payment.payment_kind).toLowerCase() === "booking") return true;
   const data = order?.form_data ?? {}, ids = [data.workflow?.transferPostedPaymentId, data.transferTrace?.paymentId].map(s).filter(Boolean);
   if (ids.includes(s(payment.id))) return true;
-  const journal = s(payment.roznamcha_entry_id);
+  const journal = s(payment.roznamcha_entry_id), posted = s(data.transferTrace?.roznamchaEntryId);
+  if (journal !== "" && journal === posted) return true;
   // a receipt credits the customer; only the transfer debits him
-  const customer = s(order?.whole?.customer_ledger_id ?? order?.customer_ledger_id), debit = (Array.isArray(payment.voucher_lines) ? payment.voucher_lines : []).find((l: Rec) => Number(l.debit) > 0);
-  if (customer && debit && s(debit.ledger_id) === customer) return true;
-  return journal !== "" && [data.workflow?.lastRoznamchaEntryId, data.transferTrace?.roznamchaEntryId].map(s).includes(journal);
+  const customer = s(order?.whole?.customer_ledger_id ?? order?.customer_ledger_id ?? data.transferTrace?.debitLedgerId);
+  const lines: Rec[] = Array.isArray(payment.voucher_lines) ? payment.voucher_lines : [], on = (side: "debit" | "credit") => s(lines.find((l) => Number(l[side]) > 0)?.ledger_id);
+  if (customer && on("debit") === customer) return true;
+  if (customer && on("credit") === customer) return false;
+  // "last journal" is overwritten by every receipt, so it names the transfer only on an old bill that has no other mark and no receipt yet
+  const receiptSaved = s(data.workflow?.sourceTransactionType) === "sales_payment";
+  return journal !== "" && !ids.length && !posted && !receiptSaved && s(data.workflow?.lastRoznamchaEntryId) === journal;
 }
 
 /** "PO AE-001-0015" is a purchase number standing where the name of the goods belongs. */

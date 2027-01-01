@@ -38,14 +38,15 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       const posted = ["posted", "transferred"].includes(String(o.ledger_posting_status ?? "").toLowerCase())
         || fd.workflow?.transferStatus === "transferred";
 
-      let entryId = asUuid(fd.lastPaymentTrace?.roznamchaEntryId) ?? asUuid(fd.transferTrace?.roznamchaEntryId)
-        ?? asUuid(fd.workflow?.lastRoznamchaEntryId);
+      // the transfer's own journal first: "last payment" and "last journal" are overwritten by every receipt
+      let entryId = asUuid(fd.transferTrace?.roznamchaEntryId);
       const paymentId = asUuid(fd.workflow?.transferPostedPaymentId) ?? asUuid(fd.transferTrace?.paymentId);
       if (posted && !entryId && paymentId) {
         const [pay] = await sql`select roznamcha_entry_id from public.sales_order_payments
           where id = ${paymentId}::uuid and sales_order_id = ${id}::uuid`;
         entryId = asUuid(pay?.roznamcha_entry_id);
       }
+      entryId ??= asUuid(fd.lastPaymentTrace?.roznamchaEntryId) ?? asUuid(fd.workflow?.lastRoznamchaEntryId);
 
       const [entry] = posted && entryId
         ? await sql`select id, type, voucher_no, reference_no, status, entry_date, posted_at, created_at, created_by, approved_by,
