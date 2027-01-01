@@ -22,6 +22,9 @@ const plain = (value: number) => Number(value || 0).toLocaleString("en-US", { ma
 export const shownRate = (factor: number, operator: "mul" | "div") => `${operator === "div" ? "÷" : "×"} ${typedRate(factor, operator).toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
 const day = (value: string) => (/^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split("-").reverse().join("/") : value || "—");
 
+/** An address as people write it: a map link and its coordinates stay in the account, they do not belong in a small card. */
+export const plainAddress = (address?: string | null) => String(address ?? "").split("|").map((x) => x.trim()).filter((x) => x && !/^https?:\/\//i.test(x) && !/^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/.test(x)).join(", ");
+
 export const kindText = (say: Say, side: string, kind: string) =>
   side === "sales"
     ? kind === "advance" ? say("kind_advance_s", "Advance receipt") : kind === "credit" ? say("kind_credit_s", "Credit receipt") : say("kind_remaining_s", "Remaining receipt")
@@ -357,12 +360,12 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
           </table>
         </div>
   );
-  const percent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0), whole = (part: number, all: number) => `${Math.round(percent(part, all))}%`;
+  const percent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0), whole = (part: number, all: number) => { const p = Math.round(percent(part, all)); return `${part > 0.004 && part < all - 0.004 ? Math.min(99, Math.max(1, p)) : p}%`; };
   const both = (...parts: Array<string | null | undefined>) => (parts.some((x) => x) ? parts.map((x) => x || "—").join(" / ") : "");
   const card = (title: string, c: RecordCard["c"], a: BillAccount, co: AccountCompany | null, tag: "DR" | "CR"): RecordCard => ({ title, c, tag, main: a.name || a.no || "—", under: a.name ? a.no : "", rows: [
     [s.t("company_name", "Company name"), co?.name || a.company], [s.t("country_currency", "Country / Currency"), [co?.country, a.currency || bill.billCurrency].filter(Boolean).join(" / ")],
     [s.t("reg_tax", "Reg. / Tax no."), both(co?.registrationNo, co?.taxNo)], [s.t("contact_person", "Contact person"), co?.contactPerson],
-    [s.t("phone_email", "Phone / Email"), both(co?.phone, co?.email)], [s.t("reg_address", "Registered address"), co?.address]] });
+    [s.t("phone_email", "Phone / Email"), both(co?.phone, co?.email)], [s.t("reg_address", "Registered address"), plainAddress(co?.address)]] });
   const bar: RecordCard["bar"] = [[s.t("paid", "Paid"), percent(bill.paid, bill.total), "#15803d", whole(bill.paid, bill.total)], [s.t("balance", "Balance"), percent(bill.balance, bill.total), "#e2b48a", whole(bill.balance, bill.total)]];
   const due = `${cur(bill.balance, bill.billCurrency)} ${w("left", "Left")}`, of = `${totalLabel}: ${cur(bill.total, bill.billCurrency)}${twoCurrencies ? `, ${cur(bill.totalFinal, bill.finalCurrency)}` : ""}`;
   const billCard: RecordCard = { title: loadingInfo?.loadingNo ? (sales ? s.t("rem_c1_s", "Sales booking & loading") : s.t("rem_c1", "Purchase booking & loading")) : w("bill_details", "Bill details"), c: "bl", main: bill.billNo.split(" · ")[0], under: `${w("bill_date", "Bill date")} ${day(bill.date)}`, rows: ([
@@ -372,11 +375,10 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
     [s.t("gross_net", "Gross / Net weight"), `${plain(bill.gross)} / ${plain(bill.net)} ${s.t("kgs", "KGs")}`],
     [s.t("rem_loading", "Loading"), loadingInfo?.loadPlace || bill.loading], [s.t("rem_receiving", "Receiving"), loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : bill.receiving], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
   ] as RecordRow[]).filter(([, v]) => v && v !== "—") };
-  // Credit and local bills have few figures: their payment is the fourth card, the goods get a column for every detail (owner, 1-Jan-2027)
-  const fourCards = bill.kind === "credit" || bill.module === "local_purchase" || bill.module === "local_sales";
-  const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", wide: !fourCards, main: due, under: of, rows: [
+  // the payment is the fourth card on every bill, and the goods have a column for every detail (owner, 1-Jan-2027)
+  const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", main: due, under: of, rows: [
     ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, money2(adv.amount)] as const] : []),
-    [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(adv ? [[w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []), ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText], ...(fourCards && printed.length ? [[sales ? s.t("payments_received", "Payments received") : s.t("payments_made", "Payments made"), `${printed.length} · ${day(printed.map((x) => x.date).sort().pop() ?? "")}`] as const] : [])], bar };
+    [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(adv ? [[w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []), ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText], ...(printed.length ? [[sales ? s.t("payments_received", "Payments received") : s.t("payments_made", "Payments made"), `${printed.length} · ${day(printed.map((x) => x.date).sort().pop() ?? "")}`] as const] : [])], bar };
   const [brand, setBrand] = useState<Branding | null>(null);
   useEffect(() => { let live = true; Promise.resolve(fetchBranding(bill.countryId ?? null)).then((x) => { if (live) setBrand(x ?? null); }).catch(() => {}); return () => { live = false; }; }, [bill.countryId]);
   // our own account without a company of its own belongs to the company of the bill's country, the one on top of the print
@@ -391,8 +393,8 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
     sections: [
       { key: "cards", title: w("cards", "Bill and accounts"), cards: [billCard, ...accountCards, payCard] },
       { key: "goods", title: remainingView ? (loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")) : s.t("goods", "Goods"), table: {
-        cols: [["#"], [s.t("goods_name", "Goods name")], ...(fourCards ? [[s.t("brand", "Brand")], [s.t("size", "Size")], [s.t("hs_code", "HS code")]] as const : []), [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("goods_final", "Final amount"), 1] as const] : [])],
-        rows: bill.goods.map((g, i) => [String(i + 1), ...(fourCards ? [[g.name || "—"], g.brand || "—", g.size || "—", g.hsCode || "—"] : [[g.name || "—", [g.brand, g.size].filter(Boolean).join(", "), g.hsCode ? `HS ${g.hsCode}` : ""]]), g.origin || "—", [plain(g.quantity), g.qtyName || ""],
+        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("brand", "Brand")], [s.t("size", "Size")], [s.t("hs_code", "HS code")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("goods_final", "Final amount"), 1] as const] : [])],
+        rows: bill.goods.map((g, i) => [String(i + 1), [g.name || "—"], g.brand || "—", g.size || "—", g.hsCode || "—", g.origin || "—", [plain(g.quantity), g.qtyName || ""],
           { pairs: [[s.t("gw", "G.W"), `${plain(g.gross)} ${s.t("kgs", "KGs")}`], [s.t("nw", "N.W"), `${plain(g.net)} ${s.t("kgs", "KGs")}`]] as const }, [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || ""], [cur(g.amount, bill.billCurrency)], ...(twoCurrencies ? [[cur(g.final, bill.finalCurrency)]] : [])]),
         empty: s.t("no_goods", "No goods are saved on this bill."),
       } },

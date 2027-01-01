@@ -95,7 +95,7 @@ describe("GoodsTransferJournalView — single loading table + Edit reopens share
     await act(async () => {
       render(<GoodsTransferJournalView purchaseId={purchaseId} lang="en" />);
     });
-    await screen.findByText("LP-JRN-00000010");
+    expect((await screen.findAllByText("LP-JRN-00000010")).length).toBeGreaterThan(0);
 
     // Duplicate right-side transfer form must be gone
     expect(screen.queryByRole("button", { name: /Confirm & Transfer/i })).toBeNull();

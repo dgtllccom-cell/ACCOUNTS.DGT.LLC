@@ -2748,8 +2748,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const entryClosedRef = React.useRef(false);
   const [invoiceRow, setInvoiceRow] = useState<PurchaseOrderRow | null>(null);
   const [fullBillRow, setFullBillRow] = useState<PurchaseOrderRow | null>(null);
+  // View shows the whole bill; on Remaining an entry always belongs to one loading, so no payment is entered from a whole bill there
+  const [viewOnlyId, setViewOnlyId] = useState("");
   const selectOrder = (id: string) => {
     entryClosedRef.current = false;
+    setViewOnlyId("");
     // The next bill must never inherit the previous bill's selected container.
     setSelectedLoadingRecord(null);
     setCalcAmount("");
@@ -2761,6 +2764,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setEntryInDialog(false);
     setIsDoubleEntryExpanded(true);
   };
+  const viewBill = (id: string) => { selectOrder(id); setViewOnlyId(id); };
   const lockedSource = purchaseSourceFilter(source);
   const [sourceFilterState, setSourceFilterState] = useState<"all" | "purchase_booking" | "local_purchase">(lockedSource ?? "all");
   const sourceFilter = lockedSource ?? sourceFilterState;
@@ -3897,6 +3901,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [loadingGroupIds, setLoadingGroupIds] = useState<string[]>([]);
   const [loadingRecords, setLoadingRecords] = useState<any[]>([]);
   const [, setLoadingLoadingRecords] = useState(false);
+  const viewOnly = Boolean(selected && viewOnlyId === selected.id);
   const isLocalSelected = Boolean(selected && (selected as any).order_type === "local_purchase");
   // Never permit a payment from stale list data. The selected bill is always
   // fetched again through the authoritative per-order financial endpoint.
@@ -4155,6 +4160,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
     const urlLoadingIds = params.get("fromLoading") === "true" ? splitLoadingIds(params.get("loadingRecordId")) : [];
     const urlLoadingId = urlLoadingIds.find((id) => payableLoadingChoices.some((loading) => String(loading.id) === id)) || urlLoadingIds[0] || null;
+    if (viewOnly) return;
     const requestedId = pendingLoadingPick.current || urlLoadingId;
     const choice = payableLoadingChoices.find((loading) => String(loading.id) === String(requestedId));
     const chosen = choice || (!requestedId && payableLoadingChoices.length === 1 ? payableLoadingChoices[0] : null);
@@ -4655,8 +4661,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
 
   // Endorsement / Advance / Remaining open as ONE in-page document instead of the 4-tab modal. `overLimit` is reported by that document
   // (the typed amount is more than the remaining balance); the payment API enforces the same rule, this only stops the click earlier.
-  // a local bill opens on the same bill page from every list, Final and History too (owner, 1-Jan-2027)
-  const docMode = Boolean(selected) && (activeMode !== "final" || isLocalSelected);
+  // every bill opens on the same bill page from every list, Final and History too (owner, 1-Jan-2027)
+  const docMode = Boolean(selected);
   // The document replaces the register in place. Focus its real mount target
   // after a bill/batch changes; a timer targeting a missing id left short batch
   // selectors above the retained scroll position and made Journal look inert.
@@ -4876,7 +4882,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setViewingRow(row);
+                  viewBill(row.id);
                 }}
                 className="text-[#2563eb] dark:text-blue-400 font-extrabold hover:underline font-mono text-[13px] text-left"
               >
@@ -5134,7 +5140,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                   <button
                     className="flex w-full items-center px-3 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
                     onClick={() => {
-                      setViewingRow(row);
+                      viewBill(row.id);
                       close();
                     }}
                   >
@@ -5182,7 +5188,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 expandedIds={expandedIds}
                 setExpandedIds={setExpandedIds}
                 logClientError={logClientError}
-                onOpenFullBill={() => setViewingRow(row)}
+                onOpenFullBill={() => viewBill(row.id)}
                 loadingRemainingLoadingRecords={loadingRemainingLoadingRecords}
                 onPrintPaymentVoucher={openPostedPurchaseVoucher}
               />
@@ -5390,7 +5396,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         <FinalPaymentReconciliation
           rows={displayRows} dueBills={registryDueBills} ready={registryDueReady} error={error}
           sourceFilter={sourceFilter} sourceLocked={Boolean(lockedSource)} onSourceChange={setSourceFilter} lang={currentLanguage}
-          onOpenFullBill={(row: any) => setViewingRow(row)} onPrintStatement={(row: any) => {
+          onOpenFullBill={(row: any) => viewBill(row.id)} onPrintStatement={(row: any) => {
             const r = finalPaymentReconciliation(row, registryDueBills.find(bill => String(bill.id) === String(row.id)));
             const tr = (key: string, fallback: string) => tGlobal(currentLanguage, key, fallback);
             const money = (amount: number) => `${r.currency} ${amount.toLocaleString(currentLanguage, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -5437,7 +5443,11 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
         counts={{ all: sourceCounts.all, booking: sourceCounts.booking, local: sourceCounts.local }}
         lang={currentLanguage}
         onSelectOrder={(id: any) => selectOrder(id)}
-        onOpenFullBill={(row: any) => (isLocalRow(row) ? selectOrder(row.id) : setViewingRow(row))}
+        onOpenFullBill={(row: any, loadingId?: string) => {
+          // on Remaining, View opens the loading of that line while it still owes something
+          const owes = activeMode === "remaining" && loadingId && registryDueBills.find((bill) => String(bill.id) === String(row.id))?.loadings?.some((entry: any) => String(entry.id) === String(loadingId) && Number(entry.outstanding || 0) > 0.05);
+          if (isLocalRow(row)) selectOrder(row.id); else if (owes) { pendingLoadingPick.current = String(loadingId); selectOrder(row.id); } else viewBill(row.id);
+        }}
         onPrintStatement={(row: any) => handleOpenA4PDF(row, true)}
         onInvoice={(row: any) => setInvoiceRow(row)}
         onFullBill={(row: any) => setFullBillRow(row)}
@@ -5579,8 +5589,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             // ── The bill payment screen: three cards, goods, payment entries. One screen for Advance, Remaining, Credit and Endorsement, for
             //    Purchase Booking and Local Purchase. A Remaining entry always belongs to one saved loading. ──
             let docNode: React.ReactNode = null;
-            if (activeMode !== "remaining" || isLocalSelected || selectedLoadingDue) {
-              const due = activeMode === "remaining" && !isLocalSelected ? selectedLoadingDue : null;
+            if (activeMode !== "remaining" || isLocalSelected || viewOnly || selectedLoadingDue) {
+              const due = activeMode === "remaining" && !isLocalSelected && !viewOnly ? selectedLoadingDue : null;
               const operator = fxDivides ? "div" as const : "mul" as const;
               const factor = poCurrencyHeader === baseCurrency ? 1 : toLocal;
               const total = due ? due.value : statementPurchaseForeign;
@@ -5596,7 +5606,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 return ledger ? ledgerAccount(ledger) : { no: "", name: fallback };
               };
               const bill: BillPaymentBill = {
-                side: "purchase", module: isLocalSelected ? "local_purchase" : "purchase_booking", stage: (activeMode as string) === "endorsement" ? "endorsement" : undefined, kind: activeMode === "remaining" ? "remaining" : activeMode === "credit" || (isLocalSelected && /credit/i.test(String(form.paymentType || ""))) ? "credit" : "advance",
+                side: "purchase", module: isLocalSelected ? "local_purchase" : "purchase_booking", stage: (activeMode as string) === "endorsement" ? "endorsement" : undefined, kind: activeMode === "remaining" && !(viewOnly && !isLocalSelected) ? "remaining" : activeMode === "credit" || (!["advance", "endorsement"].includes(activeMode) && /credit/i.test(String(form.paymentType || form.paymentCondition || ""))) || (isLocalSelected && /credit/i.test(String(form.paymentType || ""))) ? "credit" : "advance",
                 billNo: [selected.purchase_order_no || selected.id, due?.loadingNo].filter(Boolean).join(" · "),
                 country: countryName, branch: branchName, user: userName, role: userRoleLabel, date: String(form.purchaseDate || form.bookingDate || selected.created_at || "").slice(0, 10),
                 quantity: due ? due.quantity : Number(totalQtyDisplay || 0), unit: String(goods[0]?.qtyName || goods[0]?.unit || ""),
@@ -5645,7 +5655,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
               docNode = (
                 <>
                   <BillPaymentScreen
-                    lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party) && balance > 0.005 && (activeMode as string) !== "final"}
+                    lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party) && balance > 0.005 && (activeMode as string) !== "final" && !(viewOnly && activeMode === "remaining" && !isLocalSelected)}
                     loadingInfo={loadingInfo} advanceRows={advanceRows}
                     onBack={returnToPaymentRegister} onPrintBill={() => handleOpenA4PDF(selected, true)} onPrintEntry={(row) => void openPostedPurchaseVoucher(selected.id, row.id)}
                     onNew={() => { setPaymentError(""); setPaymentSuccess(""); setEntryWindow("new"); }}

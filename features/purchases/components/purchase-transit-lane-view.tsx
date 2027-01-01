@@ -72,6 +72,7 @@ import {
   type TransferType,
 } from "@/lib/purchases/lane-rules";
 import { Th } from "@/components/ui/translated-th";
+import { translateValue } from "@/lib/i18n/table-values";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -85,7 +86,16 @@ import { LaneExpenseBillsPanel } from "./lane-expense-bills-panel";
 import { BillEntryBlocks, SentToSummary, billEntryGroups, expenseBreakdown } from "./transfer-journal-entries";
 import { JournalCards, TxChip, TxCurtain, buildTxEntries, expenseDestinationOf, laneBillsOf, laneUnpaid, type TxEntry } from "./transfer-journal-parts";
 import { AddExpenseBillModal } from "./lane-add-expense-bill-modal";
-import { RegisterHero, regGhostBtn, registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
+import { registerLevelOf, registerViewLevel, soleOf, useRegisterScope } from "@/components/registers/register-chrome";
+import { DemoTopBar, demoGhostBtn, demoInput, demoSelect } from "@/components/design/demo-kit";
+import { SearchFilterField, SearchFilters, inDateRange, optionsOf, sfControl } from "@/components/filters/search-filters-modal";
+import { CheckTable, TableSettings, useCheckTable } from "@/components/bill-check/check-table";
+import { LoadingPapers } from "@/components/bill-check/loading-papers";
+import { CHECK_CSS, CHECK_PHONE_CSS } from "@/lib/bill-check/style";
+import { GmailPagination } from "@/components/ui/gmail-pagination";
+import { useGmailPage } from "@/components/ui/use-gmail-page";
+import { useErpPageMenu } from "@/components/layout/erp-page-menu";
+import { JOURNAL_HEAD, journalColumns, journalRow, nextKinds } from "./transfer-journal-table";
 import { loadingJournalLinks } from "@/lib/purchases/loading-journal";
 import { WarehouseHistoryDialog, WarehouseHistoryMenu, type WarehouseHistoryAction, type WarehouseWrite } from "./warehouse-transfer-workflow";
 
@@ -277,7 +287,10 @@ export function PurchaseTransitLaneView({
   const baseLevel = registerLevelOf(session);
   const [countryPick, setCountryPick] = useState("");
   const [branchPick, setBranchPick] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [fDates, setFDates] = useState({ from: "", to: "" });
+  const [fCity, setFCity] = useState("");
+  const [fSupplier, setFSupplier] = useState("");
+  const [fullBill, setFullBill] = useState<Row | null>(null);
   const [txOpen, setTxOpen] = useState(false);
   const [txPick, setTxPick] = useState<number | null>(null);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
@@ -287,7 +300,8 @@ export function PurchaseTransitLaneView({
   const [side, setSide] = useState<"all" | "purchase" | "sales">("all");
   const sideRows = useMemo(() => (side === "all" ? rows : rows.filter((r) => ((r.source_type === "sales_booking" || r.source_type === "local_sales") ? "sales" : "purchase") === side)), [rows, side]);
   const groupRows = useMemo(() => (countryPick ? sideRows.filter((r) => String(r.country_name || "—") === countryPick) : sideRows), [sideRows, countryPick]);
-  const viewRows = useMemo(() => (branchPick ? groupRows.filter((r) => String(r.branch_name || r.owner_country_branch_name || "—") === branchPick) : groupRows), [groupRows, branchPick]);
+  const viewRows = useMemo(() => groupRows.filter((r) => (!branchPick || String(r.branch_name || r.owner_country_branch_name || "—") === branchPick) && inDateRange(r.loading_date || r.created_at, fDates.from, fDates.to)
+    && (!fCity || r.owner_city_branch_name === fCity) && (!fSupplier || r.supplier_name === fSupplier)), [groupRows, branchPick, fDates, fCity, fSupplier]);
   /** The journal shows ONE row per loading entry: quantity / gross / net are the entry totals, the containers are listed inside. */
   const entryRows = useMemo(() => {
     const m = new Map<string, Row[]>();
@@ -300,6 +314,10 @@ export function PurchaseTransitLaneView({
       net_weight: list.reduce((a, x) => a + (Number(x.net_weight) || 0), 0),
     } as Row);
   }, [viewRows]);
+  const kinds = useMemo(() => nextKinds(entryRows), [entryRows]);
+  const columns = useMemo(() => journalColumns(T, viewLevel, kinds, (k) => s.tGlobal(`ebl.kind_${k}`, k.replace(/_/g, " "))), [T, viewLevel, kinds, s]);
+  const table = useCheckTable(`ps-journal:${viewLevel}`, columns);
+  const gp = useGmailPage(entryRows, 50);
   const scopeLabel = useRegisterScope(s.lang, viewLevel, countryPick || soleOf(rows.map((r) => String(r.country_name || ""))), branchPick || soleOf(viewRows.map((r) => String(r.branch_name || ""))));
   const txEntries = useMemo(() => buildTxEntries(viewRows, {
     kind: (k) => s.tGlobal(`ebl.kind_${k}`, k.replace(/_/g, " ")),
@@ -524,6 +542,109 @@ export function PurchaseTransitLaneView({
     }
   };
 
+  const roleName = baseLevel === "super" ? s.tGlobal("reg.view_super", "Super Admin View") : baseLevel === "country" ? s.tGlobal("reg.view_country", "Country View") : s.tGlobal("reg.view_branch", "Branch View");
+  const word = (x: string) => translateValue(s.lang, x);
+  const sumOf = (k: string) => viewRows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  const txChips = (r: Row) => {
+    const mine = txByLane.get(String(r.id)) ?? [];
+    const unpaid = laneUnpaid(r);
+    if (mine.length) return (
+      <div>
+        <span className="flex flex-wrap gap-1">{mine.map((e) => <TxChip key={e.no} T={T} e={e} onOpen={openTx} />)}</span>
+        <span className="mt-0.5 block text-[10px] font-semibold text-slate-500" data-testid="tx-bills-dest">
+          {T("tx_bills_to", "{n} bills → {dest}").replace("{n}", String(mine.length)).replace("{dest}", mine[0].dest)}
+        </span>
+      </div>
+    );
+    if (unpaid) return (
+      <span className="inline-block rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700" data-testid="tx-locked">
+        🔒 {T("tx_bill_unpaid", "Bill not paid")}
+        <span className="block font-mono text-[10px] font-bold" dir="ltr">{unpaid.unpaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {unpaid.currency}</span>
+      </span>
+    );
+    return <span className="inline-block rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700" data-testid="tx-not-yet">{T("tx_no_bill_short", "No bill yet")}</span>;
+  };
+  const tableRow = (r: Row) => {
+    const open = openGroups.has(String(r.id));
+    return journalRow(r, T, viewLevel, kinds, {
+      word,
+      containers: `${(r.mates ?? []).length} ${s.tGlobal("lsx.containers", "containers")}`,
+      pick: (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <input type="checkbox" checked={(r.mates ?? [r]).every((x: Row) => selected.has(x.id))} disabled={r.lane_status === "completed"} aria-label={`${T("select", "Select")} ${r.purchase_ref_no ?? ""}`} className="h-4 w-4 accent-[#1b2660]"
+            onChange={() => { const ids: string[] = (r.mates ?? [r]).filter((x: Row) => x.lane_status !== "completed").map((x: Row) => x.id); const all = ids.every((id) => selected.has(id)); setSelected((p) => { const nn = new Set(p); ids.forEach((id) => (all ? nn.delete(id) : nn.add(id))); return nn; }); }} />
+          <button type="button" aria-expanded={open} data-testid="lane-entry-toggle" aria-label={T("entry_details", "Loading details")}
+            onClick={() => setOpenGroups((prev) => { const x = new Set(prev); const k = String(r.id); if (x.has(k)) x.delete(k); else x.add(k); return x; })}
+            className={`inline-grid h-6 w-6 place-items-center rounded-md border border-[#8fa0b8] text-sm font-bold ${open ? "bg-[#1b2660] text-white" : "bg-white text-[#1b2660]"}`}>{open ? "−" : "+"}</button>
+        </span>
+      ),
+      bill: (
+        <span className="block">
+          <button type="button" onClick={() => void openDetail(r.id)} className="font-bold text-[#1d4ed8] underline-offset-2 hover:underline" dir="ltr">{r.purchase_ref_no || "—"}</button>{" "}
+          <b className="nw" data-testid="lane-entry-no">{T("entry", "Entry {n}").replace("{n}", String(entryNoByLane.get(String(r.id)) ?? 1))}</b>
+          <span className="l font-semibold text-[#1e40af]">{billTypeLabel(r.source_type)}</span>
+          <span className={`pill ${r.lane_status === "completed" || r.lane_status === "customs_cleared" ? "green" : /pending/.test(r.lane_status) ? "yellow" : "blue"}`}>{stLabel(r.lane_status)}</span>
+        </span>
+      ),
+      tx: (
+        <span className="block space-y-1">
+          {txChips(r)}
+          {(txByLane.get(String(r.id)) ?? []).length
+            ? <Link href={`/dashboard/expenses/${r.source_type === "sales_booking" || r.source_type === "local_sales" ? "sales" : "purchase"}`} className="block font-semibold text-[#0f6a35] underline-offset-2 hover:underline" dir="ltr" data-testid="sent-total">{expenseBreakdown(r.mates ?? [r], kindLabel).totals.map((x) => `${money2(x.total)} ${x.currency}`.trim()).join(" + ")}</Link>
+            : sentDestOf(r) ? <SentToSummary T={T} row={r} destLabel={sentDestOf(r)} kindLabel={kindLabel} breakdown={expenseBreakdown(r.mates ?? [r], kindLabel)} /> : <span className="l mu" data-testid="sent-none">{T("sent_none", "Not transferred yet")}</span>}
+        </span>
+      ),
+    });
+  };
+  const rowActions = (r: Row) => {
+    const expenseDestination = expenseDestinationOf(r);
+    const expenseDestinationLabel = expenseDestination === "bill_expenses" ? billExpensesLabel
+      : expenseDestination === "general_expenses" ? generalExpensesLabel : r.expense_status === "transferred" ? unknownExpenseDestinationLabel : undefined;
+    return (
+      <div className="flex flex-col items-center gap-1">
+        <Popover open={openActionId === r.id} onOpenChange={(open) => setOpenActionId(open ? r.id : null)}>
+          <PopoverTrigger asChild>
+            <button type="button" aria-label={`${s.tGlobal("common.actions", "Actions")}: ${r.purchase_ref_no || r.loading_record_no || r.id}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+              <MoreVertical aria-hidden="true" className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" collisionPadding={8} dir={s.dir} aria-label={s.tGlobal("common.actions", "Actions")}
+            className="w-64 max-w-[calc(100vw-1rem)] p-1.5">
+            <p className="px-3 py-1 text-[11px] text-slate-500"><bdi>{r.purchase_ref_no || r.loading_record_no || "—"}</bdi></p>
+            <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); void openDetail(r.id); }}>
+              <Eye aria-hidden="true" className="h-4 w-4 shrink-0" /> {T("act_view", "View")}
+            </button>
+            <button type="button" className={journalAction} data-testid="lane-full-bill" onClick={() => { setOpenActionId(null); setFullBill(r); }}>
+              <ClipboardList aria-hidden="true" className="h-4 w-4 shrink-0" /> {T("act_full_bill", "Full bill")}
+            </button>
+            <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); printLaneRow(r, expenseDestinationLabel); }}>
+              <Printer aria-hidden="true" className="h-4 w-4 shrink-0" /> {s.tGlobal("common.print", "Print")}
+            </button>
+            <div className="my-1 border-t dark:border-slate-800" />
+            <button type="button" className={journalAction} disabled={expenseDestination === "general_expenses" || busy || (!isSuperAdmin && !session?.canViewFinancials)}
+              onClick={() => { setOpenActionId(null); setBillExpenseTarget(r); }}
+              data-testid="add-expense-bill">
+              {laneUnpaid(r) ? <span aria-hidden="true" className="w-4 shrink-0 text-center">🔒</span> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
+              {T("act_add_expense_bill", "Add Expense Bill")}
+            </button>
+          </PopoverContent>
+        </Popover>
+        {expenseDestinationLabel && expenseDestination !== "bill_expenses" && <span className="max-w-32 text-[10px] text-slate-600 dark:text-slate-300">{expenseDestinationLabel}</span>}
+      </div>
+    );
+  };
+  function exportJournal() {
+    const cell = (x: unknown) => `"${String(x ?? "").replace(/^([=+@])/, "'$1").replace(/"/g, '""')}"`, cols = journalColumns(T, viewLevel, kinds, kindLabel).slice(1, -1);
+    const lines = entryRows.map((r) => journalRow(r, T, viewLevel, kinds, { word, pick: null, bill: null, tx: null, containers: `${(r.mates ?? []).length}` }).cells.slice(1, -1).map((c, i) => (i === 0 ? [r.purchase_ref_no, billTypeLabel(r.source_type), stLabel(r.lane_status)].filter(Boolean).join(" / ") : c.map((l) => [l.label, l.t].filter(Boolean).join(" ")).join(" / "))));
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + [cols.map((c) => c.label), ...lines].map((x) => x.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" })), el = document.createElement("a");
+    el.href = url; el.download = `ps-transfer-journal-${new Date().toISOString().slice(0, 10)}.csv`; el.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  useErpPageMenu([
+    { key: "refresh", label: T("refresh", "Refresh"), icon: <RefreshCw className="h-3.5 w-3.5" aria-hidden />, onSelect: () => void load() },
+    { key: "export", label: T("export", "Export"), icon: <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />, onSelect: exportJournal, disabled: entryRows.length === 0 },
+  ], { hideDefaults: [] });
+
   return (
     <section
       dir={s.dir}
@@ -531,68 +652,44 @@ export function PurchaseTransitLaneView({
       data-testid="plane-general-transfer"
     >
       <div className="w-full space-y-3 px-1 py-4 sm:px-2">
-        {/* Top bar (owner design 18-Dec-2026): title, view level, search, filter, refresh */}
-        <RegisterHero
-          lang={s.lang}
-          view={viewLevel}
-          title={T("title_journal", "P/S General Transfer Journal")}
-          scopeLabel={scopeLabel}
-          crumbs={[s.tGlobal("nav.dashboard", "Dashboard"), T("src_all", "All 4 Bill Types")]}
-          icon={<ArrowRightLeft className="h-5 w-5" aria-hidden="true" />}
-          search={q}
-          onSearch={setQ}
-          searchPlaceholder={T("search_ph", "Search bill no., container, BL, supplier, goods…")}
-          filterCount={(sourceType ? 1 : 0) + (status ? 1 : 0)}
-          onFilter={() => setFiltersOpen((v) => !v)}
-          testId="lane-hero"
-          below={filtersOpen ? <>
-            <div className="inline-flex overflow-hidden rounded-lg border border-white/35" role="tablist" data-testid="lane-side">
-              {([["all", T("side_all", "All transfers")], ["purchase", T("side_purchase", "Purchase Transfer")], ["sales", T("side_sales", "Sales Transfer")]] as const).map(([k, label]) => (
-                <button key={k} type="button" role="tab" aria-selected={side === k} data-testid={`lane-side-${k}`} onClick={() => setSide(k)}
-                  className={`h-9 px-3 text-xs font-bold ${side === k ? "bg-white text-slate-900" : "text-white hover:bg-white/15"}`}>{label}</button>
-              ))}
-            </div>
-            <select
-              value={sourceType}
-              onChange={(e) => setSourceType(e.target.value)}
-              className="h-9 rounded-lg border-0 bg-white px-2.5 text-xs font-bold text-slate-800"
-              aria-label={T("source", "Source")}
-              data-testid="lane-source"
-            >
-              <option value="">{T("src_all", "All 4 Bill Types")}</option>
-              <option value="purchase_booking">{T("src_booking", "Purchase Booking")}</option>
-              <option value="local_purchase">{T("src_local", "Local Purchase")}</option>
-              <option value="sales_booking">{T("src_sales_booking", "Sales Booking")}</option>
-              <option value="local_sales">{T("src_local_sales", "Local Sales")}</option>
-            </select>
-            {/* Status: ONE dropdown instead of a row of small buttons (owner-approved demo design) */}
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="h-9 rounded-lg border-0 bg-white px-2.5 text-xs font-bold text-slate-800"
-              aria-label={T("movement_status", "Movement status")}
-              data-testid="lane-status"
-            >
-              <option value="">{T("all", "All")} ({rows.length})</option>
-              {LANE_STATUSES.map((st) => (
-                <option key={st} value={st}>{stLabel(st)} ({summary[st] ?? 0})</option>
-              ))}
-            </select>
-          </> : undefined}
-        >
-          <span className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold text-white/90" data-testid="lane-stock-wrap">
-            <span data-testid="lane-count">{T("lane_title", "Transfer Lane — Loads")}{scopeLabel ? ` · ${scopeLabel}` : ""}: <b>{viewRows.length}</b></span>
-            <span data-testid="lane-stock">{T("lane_stock", "Quantity in lane")}: <b>{laneStock.toLocaleString()}</b></span>
-          </span>
-          <button type="button" onClick={() => void load()} className={regGhostBtn} data-testid="lane-refresh">
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {T("refresh", "Refresh")}
-          </button>
-        </RegisterHero>
-
-        {/* Transfer Expenses curtain: every load sent to Expenses gets the next TX number */}
-        <TxCurtain T={T} entries={txEntries} notYet={viewRows.filter((r) => laneBillsOf(r).length === 0)}
-          open={txOpen} onOpen={setTxOpen} pick={txPick} onPick={setTxPick} />
+        {/* One bar: role + country / branch, transfer type, source, status, search, filters, table settings; refresh and export are in its Actions menu */}
+        <style dangerouslySetInnerHTML={{ __html: CHECK_CSS + CHECK_PHONE_CSS }} />
+        <DemoTopBar testId="lane-hero" level={viewLevel} title={T("title_journal", "P/S General Transfer Journal")} icon={<ArrowRightLeft aria-hidden="true" />}>
+          <select value={baseLevel === "super" ? countryPick : branchPick} disabled={baseLevel === "branch"} aria-label={T("view_scope", "View and country / branch")} className={`${demoSelect} max-w-full`} data-testid="lane-scope"
+            onChange={(e) => { if (baseLevel === "super") { setCountryPick(e.target.value); setBranchPick(""); } else setBranchPick(e.target.value); }}>
+            <option value="">{roleName} · {baseLevel === "super" ? s.tGlobal("reg.scope_global", "Global — All Countries") : scopeLabel}</option>
+            {(baseLevel === "super" ? optionsOf(rows, (r) => r.country_name) : baseLevel === "country" ? optionsOf(rows, (r) => r.branch_name || r.owner_country_branch_name) : []).map((o) => <option key={o.value} value={o.value}>{roleName} · {baseLevel === "super" ? word(o.label) : o.label}</option>)}
+          </select>
+          <select value={side} onChange={(e) => setSide(e.target.value as typeof side)} aria-label={T("transfer_type", "Transfer type")} className={demoSelect} data-testid="lane-side">
+            <option value="all">{T("side_all", "All transfers")}</option><option value="purchase">{T("side_purchase", "Purchase Transfer")}</option><option value="sales">{T("side_sales", "Sales Transfer")}</option>
+          </select>
+          <select value={sourceType} onChange={(e) => setSourceType(e.target.value)} aria-label={T("source", "Source")} className={demoSelect} data-testid="lane-source">
+            <option value="">{T("src_all", "All 4 Bill Types")}</option>
+            {["purchase_booking", "local_purchase", "sales_booking", "local_sales"].map((x) => <option key={x} value={x}>{billTypeLabel(x)}</option>)}
+          </select>
+          <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={T("movement_status", "Movement status")} className={demoSelect} data-testid="lane-status">
+            <option value="">{T("all", "All")} ({rows.length})</option>
+            {LANE_STATUSES.map((st) => <option key={st} value={st}>{stLabel(st)} ({summary[st] ?? 0})</option>)}
+          </select>
+          <label className="relative block w-full sm:w-56">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={T("search_ph", "Search bill no., container, BL, supplier, goods…")} title={T("search_ph", "Search bill no., container, BL, supplier, goods…")} aria-label={T("search_ph", "Search bill no., container, BL, supplier, goods…")} className={`${demoInput} w-full ps-8`} data-testid="lane-hero-search" />
+          </label>
+          <SearchFilters testId="lane-hero-filter" level={baseLevel}
+            activeCount={[countryPick, branchPick, status, sourceType, q, fCity, fSupplier, fDates.from || fDates.to].filter(Boolean).length}
+            country={countryPick} onCountryChange={(v) => { setCountryPick(v); setBranchPick(""); }} countryOptions={optionsOf(rows, (r) => r.country_name)}
+            branch={branchPick} onBranchChange={setBranchPick} branchOptions={optionsOf(groupRows, (r) => r.branch_name || r.owner_country_branch_name)}
+            city={fCity} onCityChange={setFCity} cityOptions={optionsOf(groupRows, (r) => r.owner_city_branch_name)}
+            status={status} onStatusChange={(v) => setStatus(v || "")} statuses={[{ value: "", label: T("all", "All"), count: rows.length }, ...LANE_STATUSES.map((st) => ({ value: st as string, label: stLabel(st), count: summary[st] ?? 0 }))]}
+            dateRange={fDates} onDateRangeChange={(from, to) => setFDates({ from, to })} searchQuery={q} onSearchQueryChange={setQ} searchPlaceholder={T("search_ph", "Search bill no., container, BL, supplier, goods…")}
+            onReset={() => { setCountryPick(""); setBranchPick(""); setStatus(""); setSourceType(""); setQ(""); setFCity(""); setFSupplier(""); setFDates({ from: "", to: "" }); }}
+            saveKey="erp_filter_preset:ps_journal" preset={{ countryPick, branchPick, status, sourceType, q, fCity, fSupplier, ...fDates }}>
+            <SearchFilterField label={T("col_supplier", "Supplier")}>
+              <select value={fSupplier} onChange={(e) => setFSupplier(e.target.value)} className={sfControl}><option value="">{T("all", "All")}</option>{optionsOf(groupRows, (r) => r.supplier_name).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+            </SearchFilterField>
+          </SearchFilters>
+          <TableSettings prefs={table} title={T("title_journal", "P/S General Transfer Journal")} className={demoGhostBtn} testId="lane-settings" />
+        </DemoTopBar>
 
         {/* Summary · movement status · country-wise (branch-wise for a country) */}
         <JournalCards T={T} rows={viewRows} allRows={groupRows} byBranch={byBranch}
@@ -600,7 +697,11 @@ export function PurchaseTransitLaneView({
           onPick={(k) => { if (byBranch) setBranchPick(branchPick === k ? "" : k); else { setCountryPick(k); setBranchPick(""); } }}
           onBack={branchPick ? () => setBranchPick("") : countryPick && baseLevel === "super" ? () => { setCountryPick(""); setBranchPick(""); } : null}
           backLabel={branchPick ? T("all_branches", "All Branches") : T("all_countries", "All Countries")}
-          statusLabel={stLabel} />
+          statusLabel={stLabel} placeName={word} />
+
+        {/* Transfer Expenses curtain: every load sent to Expenses gets the next TX number */}
+        <TxCurtain T={T} entries={txEntries} notYet={viewRows.filter((r) => laneBillsOf(r).length === 0)}
+          open={txOpen} onOpen={setTxOpen} pick={txPick} onPick={setTxPick} />
 
         {/* Status Alerts */}
         {error && (
@@ -655,6 +756,9 @@ export function PurchaseTransitLaneView({
             setNotice(message);
             await load();
           }} />}
+        {fullBill && <LoadingPapers
+          request={{ kind: fullBill.source_type, billId: String(fullBill.purchase_order_id || fullBill.local_purchase_id || fullBill.sales_order_id || fullBill.source_id), ids: (fullBill.mates ?? [fullBill]).map((x: Row) => String(x.source_id ?? "")).filter(Boolean) }}
+          onClose={() => setFullBill(null)} fallback={<SimpleModal isOpen onClose={() => setFullBill(null)} title={String(fullBill.purchase_ref_no ?? "")}><p className="p-4 text-sm" role="status">{T("full_bill_unread", "The full bill could not be opened. Print still works from the row's menu.")}</p></SimpleModal>} />}
         {/* Content Body */}
         {loading ? (
           <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-12 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -669,176 +773,19 @@ export function PurchaseTransitLaneView({
           </div>
         ) : (
           <>
-            {/* Main Table */}
-            <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900">
-              <table className="w-full text-start text-xs" data-testid="lane-table" data-lane-table>
-                <thead className="sticky top-0 z-10 border-b border-slate-200/80 bg-slate-100/95 text-[10.5px] font-black uppercase tracking-wider text-slate-600 backdrop-blur dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300">
-                  <tr>
-                    <Th className="p-2.5 w-8" />
-                    <Th className="p-2.5 w-8" />
-                    <Th className="p-2.5 text-start">{T("col_bill_entry", "Bill No. · Entry")}</Th>
-                    <Th className="p-2.5 text-start">{T("col_date", "Date")}<span className="block text-[10px] font-medium normal-case">{T("col_loading_sno", "Loading S.No.")}</span></Th>
-                    <Th className="p-2.5 text-start">{T("col_serials", "4 Serials")}<span className="block text-[10px] font-medium normal-case">{T("col_serials_sub", "Super Admin · Country · Branch · Entry")}</span></Th>
-                    <Th className="p-2.5 text-start">{T("col_account", "Account")}<span className="block text-[10px] font-medium normal-case">{T("col_account_sub", "Purchase bill → Purchase A/c · Sales bill → Sales A/c")}</span></Th>
-                    <Th className="p-2.5 text-start">{T("col_goods2", "Goods Name")}<span className="block text-[10px] font-medium normal-case">{T("col_goods_sub", "Size · Brand")}</span></Th>
-                    <Th className="p-2.5 text-end">{T("col_qty2", "Qty")}<span className="block text-[10px] font-medium normal-case">{T("col_qty_sub", "Qty name")}</span></Th>
-                    <Th className="p-2.5 text-end">{T("col_weight2", "Gross Wt")}<span className="block text-[10px] font-medium normal-case">{T("col_weight_sub", "Net Wt (kg)")}</span></Th>
-                    <Th className="p-2.5 text-start">{T("col_tx", "Transferred (TX)")}</Th>
-                    <Th className="p-2.5 text-end">{T("col_action", "Action")}</Th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {(() => {
-                    const n = (v: unknown) => Number(v) || 0;
-                    const txChips = (r: Row) => {
-                      const mine = txByLane.get(String(r.id)) ?? [];
-                      const unpaid = laneUnpaid(r);
-                      if (mine.length) return (
-                        <div>
-                          <span className="flex flex-wrap gap-1">{mine.map((e) => <TxChip key={e.no} T={T} e={e} onOpen={openTx} />)}</span>
-                          <span className="mt-0.5 block text-[10px] font-semibold text-slate-500" data-testid="tx-bills-dest">
-                            {T("tx_bills_to", "{n} bills → {dest}").replace("{n}", String(mine.length)).replace("{dest}", mine[0].dest)}
-                          </span>
-                        </div>
-                      );
-                      if (unpaid) return (
-                        <span className="inline-block rounded-md border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700" data-testid="tx-locked">
-                          🔒 {T("tx_bill_unpaid", "Bill not paid")}
-                          <span className="block font-mono text-[10px] font-bold" dir="ltr">{unpaid.unpaid.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {unpaid.currency}</span>
-                        </span>
-                      );
-                      return <span className="inline-block rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-extrabold text-rose-700" data-testid="tx-not-yet">{T("tx_no_bill_short", "No bill yet")}</span>;
-                    };
-                    const isSalesRow = (r: Row) => r.source_type === "sales_booking" || r.source_type === "local_sales";
-                    const renderRow = (r: Row) => {
-                      const expenseDestination = expenseDestinationOf(r);
-                      const isTransferredExp = r.expense_status === "transferred" || expenseDestination !== null;
-                      const expenseDestinationLabel = expenseDestination === "bill_expenses" ? billExpensesLabel
-                        : expenseDestination === "general_expenses" ? generalExpensesLabel : isTransferredExp ? unknownExpenseDestinationLabel : undefined;
-                      const entryNo = entryNoByLane.get(String(r.id)) ?? 1;
-                      const open = openGroups.has(String(r.id));
-                      const sales = isSalesRow(r);
-                      const serial = (label: string, v: unknown) => <span className="whitespace-nowrap">{label} <b className="font-mono text-slate-900 dark:text-slate-100">{v ? String(v) : "—"}</b></span>;
-                      return [
-                      <tr
-                        key={r.id}
-                        className={`align-top transition-colors hover:bg-blue-50/50 dark:hover:bg-slate-800/50 ${open ? "bg-blue-50/30 dark:bg-slate-800/30" : ""}`}
-                        data-testid={`lane-row-${r.container_number || r.id}`}
-                      >
-                        <td className="p-2.5" data-label={HL("select", "Select")}>
-                          <input
-                            type="checkbox"
-                            checked={(r.mates ?? [r]).every((x: Row) => selected.has(x.id))}
-                            disabled={r.lane_status === "completed"}
-                            onChange={() => { const ids: string[] = (r.mates ?? [r]).filter((x: Row) => x.lane_status !== "completed").map((x: Row) => x.id); const all = ids.every((id) => selected.has(id)); setSelected((p) => { const nn = new Set(p); ids.forEach((id) => (all ? nn.delete(id) : nn.add(id))); return nn; }); }}
-                            aria-label={T("select", "Select")}
-                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                          />
-                        </td>
-                        <td className="p-2.5">
-                          <button type="button" aria-expanded={open} data-testid="lane-entry-toggle" aria-label={T("entry_details", "Loading details")}
-                            onClick={() => setOpenGroups((prev) => { const x = new Set(prev); const k = String(r.id); if (x.has(k)) x.delete(k); else x.add(k); return x; })}
-                            className={`inline-grid h-6 w-6 place-items-center rounded-md text-[11px] font-black ${open ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"}`}>{open ? "▾" : "▸"}</button>
-                        </td>
-                        <td data-label={HL("col_bill_entry", "Bill No. · Entry")} className="p-2.5">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-400" dir="ltr">{r.purchase_ref_no || "—"}</span>
-                            <span className="rounded bg-blue-600 px-1.5 py-px text-[10px] font-extrabold text-white" data-testid="lane-entry-no">{T("entry", "Entry {n}").replace("{n}", String(entryNo))}</span>
-                          </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                            <span className={`inline-flex rounded border px-1.5 py-px text-[9.5px] font-bold uppercase ${SOURCE_TONE[r.source_type] || "bg-slate-100 text-slate-700 border-slate-200"}`}>{billTypeLabel(r.source_type)}</span>
-                            <span className={`inline-flex rounded-full border px-1.5 py-px text-[9.5px] font-black uppercase ${STATUS_TONE[r.lane_status] || "bg-slate-100 text-slate-700 border-slate-300"}`}>{stLabel(r.lane_status)}</span>
-                          </div>
-                        </td>
-                        <td data-label={HL("col_date", "Date")} className="p-2.5 text-xs">
-                          <div className="font-mono" dir="ltr">{r.loading_date ? String(r.loading_date).slice(0, 10) : (r.created_at ? String(r.created_at).slice(0, 10) : "—")}</div>
-                          <div className="font-mono text-[10.5px] font-bold text-slate-600 dark:text-slate-300" dir="ltr">{r.mates ? `${r.mates.length} ${s.tGlobal("lsx.containers", "containers")}` : (r.loading_record_no || r.container_number || r.bl_number || "—")}</div>
-                        </td>
-                        <td data-label={HL("col_serials", "4 Serials")} className="p-2.5 text-[10.5px] leading-relaxed text-slate-500" dir="ltr">
-                          <div className="flex flex-wrap gap-x-2">{serial("SA", r.sa_serial)}{serial("CTY", r.country_serial_no)}</div>
-                          <div className="flex flex-wrap gap-x-2">{serial("BR", r.branch_serial_no)}{serial("ENT", r.entry_serial_no)}</div>
-                        </td>
-                        <td data-label={HL("col_account", "Account")} className="p-2.5 text-xs">
-                          <div className="font-semibold text-slate-800 dark:text-slate-100"><bdi>{(sales ? r.cr_name : r.dr_name) || "—"}</bdi></div>
-                          <div className="text-[10px] text-slate-500">{sales ? T("col_cr", "Sales Account") : T("col_dr", "Purchase Account")}{(sales ? r.cr_no : r.dr_no) ? <> · <bdi className="font-mono">{sales ? r.cr_no : r.dr_no}</bdi></> : null}</div>
-                        </td>
-                        <td data-label={HL("col_goods2", "Goods Name")} className="p-2.5 text-xs">
-                          <div className="font-semibold text-slate-800 dark:text-slate-100"><bdi>{r.goods_name || "—"}</bdi></div>
-                          {(r.goods_size || r.goods_brand) && <div className="text-[10px] text-slate-500"><bdi>{[r.goods_size, r.goods_brand].filter(Boolean).join(" · ")}</bdi></div>}
-                        </td>
-                        <td data-label={HL("col_qty2", "Qty")} className="p-2.5 text-end text-xs">
-                          <div className="font-mono font-bold text-slate-900 dark:text-white" dir="ltr">{n(r.loaded_quantity).toLocaleString()}</div>
-                          <div className="text-[10px] text-slate-500"><bdi>{r.unit || ""}</bdi></div>
-                        </td>
-                        <td data-label={HL("col_weight2", "Gross Wt")} className="p-2.5 text-end font-mono text-xs" dir="ltr">
-                          <div className="font-semibold text-slate-800 dark:text-slate-200">{n(r.gross_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                          <div className="text-[10px] text-slate-500">{n(r.net_weight).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                        </td>
-                        <td data-label={HL("col_tx", "Transferred (TX)")} className="p-2.5 align-top">
-                          <div className="space-y-1.5">
-                            {txChips(r)}
-                            <SentToSummary T={T} row={r} destLabel={sentDestOf(r)} kindLabel={kindLabel} breakdown={expenseBreakdown(r.mates ?? [r], kindLabel)} />
-                          </div>
-                        </td>
-                        {/* Actions */}
-                          <td data-label={HL("col_action", "Action")} className="p-2.5 text-end">
-                            <div className="flex flex-col items-end gap-1">
-                              <Popover open={openActionId === r.id} onOpenChange={(open) => setOpenActionId(open ? r.id : null)}>
-                                <PopoverTrigger asChild>
-                                  <button type="button" aria-label={`${s.tGlobal("common.actions", "Actions")}: ${r.purchase_ref_no || r.loading_record_no || r.id}`}
-                                    className="inline-flex h-11 w-11 items-center justify-center rounded-lg border bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                                    <MoreVertical aria-hidden="true" className="h-4 w-4" />
-                                  </button>
-                                </PopoverTrigger>
-                                <PopoverContent align="end" collisionPadding={8} dir={s.dir} aria-label={s.tGlobal("common.actions", "Actions")}
-                                  className="w-64 max-w-[calc(100vw-1rem)] p-1.5">
-                                  <p className="px-3 py-1 text-[11px] text-slate-500"><bdi>{r.purchase_ref_no || r.loading_record_no || "—"}</bdi></p>
-                                  <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); void openDetail(r.id); }}>
-                                    <Eye aria-hidden="true" className="h-4 w-4 shrink-0" /> {T("act_view", "View")}
-                                  </button>
-                                  <button type="button" className={journalAction} onClick={() => { setOpenActionId(null); printLaneRow(r, expenseDestinationLabel); }}>
-                                    <Printer aria-hidden="true" className="h-4 w-4 shrink-0" /> {s.tGlobal("common.print", "Print")}
-                                  </button>
-                                  <div className="my-1 border-t dark:border-slate-800" />
-                                  <button type="button" className={journalAction} disabled={expenseDestination === "general_expenses" || busy || (!isSuperAdmin && !session?.canViewFinancials)}
-                                    onClick={() => { setOpenActionId(null); setBillExpenseTarget(r); }}
-                                    data-testid="add-expense-bill">
-                                    {laneUnpaid(r) ? <span aria-hidden="true" className="w-4 shrink-0 text-center">🔒</span> : <Receipt aria-hidden="true" className="h-4 w-4 shrink-0" />}
-                                    {T("act_add_expense_bill", "Add Expense Bill")}
-                                  </button>
-                                </PopoverContent>
-                              </Popover>
-                              {expenseDestinationLabel && <span className="max-w-32 text-[10px] text-slate-600 dark:text-slate-300">{expenseDestinationLabel}</span>}
-                            </div>
-                          </td>
-                      </tr>,
-                      ...(open ? [
-                        <tr key={`${r.id}-detail`} className="bg-blue-50/40 dark:bg-slate-800/30" data-testid="lane-entry-detail">
-                          <td colSpan={11} className="border-s-4 border-blue-300 p-3">
-                            <BillEntryBlocks T={T} groups={billGroupsOf(r)} statusLabel={stLabel} destName={sentDestOf} kindLabel={kindLabel}
-                              currency={rowPay(r, payInfo[payKey(r)])?.currency ?? ""}
-                              amountOf={(x) => payInfo[payKey(x)]?.loadingValues?.[String(x.source_id)]} />
-                          </td>
-                        </tr>,
-                      ] : []),
-                      ];
-                    };
-                    return entryRows.flatMap((r) => renderRow(r));
-                  })()}
-                </tbody>
-                <tfoot className="border-t-2 border-slate-200 bg-slate-50 text-xs font-black dark:border-slate-700 dark:bg-slate-800/60">
-                  <tr>
-                    <td colSpan={7} className="p-2.5 text-end">{T("total_row", "Total")} ({T("entries", "{n} entries").replace("{n}", String(entryRows.length))})</td>
-                    <td className="p-2.5 text-end font-mono" dir="ltr">{viewRows.reduce((a, r) => a + (Number(r.loaded_quantity) || 0), 0).toLocaleString()}</td>
-                    <td className="p-2.5 text-end font-mono" dir="ltr">
-                      <div>{viewRows.reduce((a, r) => a + (Number(r.gross_weight) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                      <div className="text-[10px] font-semibold text-slate-500">{viewRows.reduce((a, r) => a + (Number(r.net_weight) || 0), 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                    </td>
-                    <td colSpan={2} />
-                  </tr>
-                </tfoot>
-              </table>
+            {/* Main table */}
+            <div className="jbc hidden md:block" data-lane-table>
+              <CheckTable prefs={table} head={JOURNAL_HEAD[viewLevel]} testId="lane-table" rows={gp.pageRows.map(tableRow)} empty={T("no_match", "No load matches the filters.")}
+                rowTestId={(x) => { const r = entryRows.find((e) => String(e.id) === x.id); return `lane-row-${r?.container_number || x.id}`; }}
+                actions={(x) => { const r = entryRows.find((e) => String(e.id) === x.id); return r ? rowActions(r) : null; }}
+                detail={(x) => { const r = openGroups.has(String(x.id)) ? entryRows.find((e) => String(e.id) === x.id) : undefined; return r ? <div data-testid="lane-entry-detail">
+                  <BillEntryBlocks T={T} groups={billGroupsOf(r)} statusLabel={stLabel} destName={sentDestOf} kindLabel={kindLabel}
+                    currency={rowPay(r, payInfo[payKey(r)])?.currency ?? ""} amountOf={(y) => payInfo[payKey(y)]?.loadingValues?.[String(y.source_id)]} />
+                </div> : null; }} />
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-2 text-xs text-slate-700 dark:text-slate-200">
+                <span data-testid="lane-count"><b>{T("total_row", "Total")} ({T("entries", "{n} entries").replace("{n}", String(entryRows.length))})</b> · {T("qty", "Quantity")} <bdi dir="ltr">{sumOf("loaded_quantity").toLocaleString("en-US")}</bdi> · {T("gross", "Gross")} <bdi dir="ltr">{money2(sumOf("gross_weight"))}</bdi> · {T("net", "Net")} <bdi dir="ltr">{money2(sumOf("net_weight"))} kg</bdi> · <span data-testid="lane-stock">{T("lane_stock", "Quantity in lane")} <bdi dir="ltr">{laneStock.toLocaleString("en-US")}</bdi></span></span>
+                <GmailPagination total={entryRows.length} {...gp.pager} />
+              </div>
             </div>
 
             {/* Mobile Cards */}

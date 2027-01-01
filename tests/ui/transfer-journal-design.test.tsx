@@ -37,10 +37,13 @@ it("one row per loading entry (Entry 1 / Entry 2 of the same bill), TX on the ro
   expect(within(table).getAllByTestId("tx-chip-2")).toHaveLength(1);
   expect(within(table).getByTestId("tx-bills-dest").textContent).toBe("2 bills → Purchase Expenses");
   expect(within(table).getAllByTestId("tx-not-yet")).toHaveLength(2);
+  const heads = within(table).getAllByRole("columnheader").map((h) => h.textContent); // every kind of expense bill is its own column
+  expect(heads.filter((h) => h?.startsWith("Next"))).toHaveLength(2);
+  expect(within(table).getAllByText("TRK-0001")).toHaveLength(1);
   expect(within(table).getByText("Sales A/c Z")).toBeTruthy();          // sales bill → sales account
   expect(within(table).queryByText("Customer Y")).toBeNull();
   expect(within(table).queryByText("Supplier X")).toBeNull();          // purchase bill → purchase account only
-  fireEvent.click(screen.getByTestId("lane-side-sales"));
+  fireEvent.change(screen.getByTestId("lane-side"), { target: { value: "sales" } });
   expect(within(screen.getByTestId("lane-table")).getAllByTestId("lane-entry-no")).toHaveLength(1);
   fireEvent.click(screen.getByTestId("tx-curtain-toggle"));
   expect(screen.getByTestId("tx-curtain-body")).toBeTruthy();

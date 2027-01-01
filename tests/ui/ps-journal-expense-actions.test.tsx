@@ -27,7 +27,7 @@ it("owner 19-Dec-2026: the row menu has View, Print and Add Expense Bill; Print 
   state.get.mockResolvedValue({ rows: [row] });
   render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
   const pop = await menu();
-  expect(within(pop).getAllByRole("button").map(b => b.textContent?.trim())).toEqual(["View", "Print", "Add Expense Bill"]);
+  expect(within(pop).getAllByRole("button").map(b => b.textContent?.trim())).toEqual(["View", "Full bill", "Print", "Add Expense Bill"]);
   fireEvent.click(within(pop).getByRole("button", { name: "Print" }));
   expect(state.print).toHaveBeenCalledWith(expect.stringContaining("&lt;b&gt;DEV&lt;/b&gt;"), "Bill No. / Ref · DEV-SO-001", { lang: "en" });
   expect(state.post).not.toHaveBeenCalled();

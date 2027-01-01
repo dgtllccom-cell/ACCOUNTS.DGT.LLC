@@ -3291,7 +3291,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   // A bill that was opened stays open after its last payment is saved, although it leaves this list: its entries can still be seen, printed, corrected.
   const selected = selectedId
     ? filtered.find((row) => row.id === selectedId && mayOpenPayment(row))
-      ?? (openedBillId === selectedId ? orders.find((row) => row.id === selectedId && ((row as any).order_type === "local_sales" || Boolean(reviewedSalesSettlement(row.form_data?.transferTrace?.settlement)))) : null) ?? null
+      ?? (openedBillId === selectedId ? orders.find((row) => row.id === selectedId) : null) ?? null
     : null;
 
   // Container Selection local state (moved here to allow access to 'selected' initialization)
@@ -3883,9 +3883,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     );
   }
   const reviewedSettlement = selected?.form_data?.transferTrace?.settlement;
-  const useSharedReceiptFor = (_row: PurchaseOrderRow) => sharedReceiptPage || (_row as any).order_type === "local_sales" ||
-    // every advance opens in the one payment window; a bill without a verified settlement says so there and keeps its earlier form one press away
-    activeMode === "advance";
+  // every bill opens in the one bill page, also where no payment can be entered (History, a settled bill); a bill without a verified
+  // settlement says so there and keeps its earlier form one press away
+  const useSharedReceiptFor = (_row: PurchaseOrderRow) => true;
   const hasClassicReceipt = Boolean(selected && !selected.form_data?.transferTrace?.settlement && !receiptQueue &&
     !invoiceReceipt && [null, "credit"].includes(salesReceiptPaymentKind(selected)) &&
     // The classic path was already available in the Credit, Remaining and Final journals.
@@ -4074,7 +4074,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       ?? savedPartyLedger([row.form_data?.transferTrace?.debitLedgerId, row.customer_ledger_id, form.customerAccountLedgerId], form.customerAccountNo, reviewedParty);
     const customer: BillAccount = party ? ledgerAccount(party) : { no: String(form.customerAccountNo || ""), name: reviewedParty };
     const bill: BillPaymentBill = {
-      side: "sales", module: isLocalSalesFormData(order.form_data) || row.order_type === "local_sales" ? "local_sales" : "sales_booking", stage: activeMode === "final" ? "final" : undefined, kind: selectedLinkedStage?.kind === "credit" || activeMode === "credit" || (row.order_type === "local_sales" && !selectedLinkedStage && /credit/i.test(String(form.paymentCondition || form.paymentType || ""))) ? "credit" : (selectedLinkedStage?.kind ?? activeMode) === "advance" ? "advance" : "remaining",
+      side: "sales", module: isLocalSalesFormData(order.form_data) || row.order_type === "local_sales" ? "local_sales" : "sales_booking", stage: activeMode === "final" ? "final" : undefined, kind: selectedLinkedStage?.kind === "credit" || activeMode === "credit" || (!selectedLinkedStage && !["advance", "remaining"].includes(activeMode) && /credit/i.test(String(form.paymentCondition || form.paymentType || ""))) ? "credit" : (selectedLinkedStage?.kind ?? activeMode) === "advance" ? "advance" : "remaining",
       billNo: order.sales_order_no || "", country: rowCountryName(order) || "", branch: rowBranchName(order) || "", user: order.audit?.userName || "", role: String((order.audit as any)?.userRole || "").replace(/_/g, " "),
       date: String(form.saleDate || form.bookingDate || order.created_at || "").slice(0, 10),
       quantity: goods.reduce((sum, g) => sum + Number(g.qtyNo || g.quantity || 0), 0), unit: String(goods[0]?.qtyName || goods[0]?.unit || ""),
@@ -4236,7 +4236,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setViewingRow(row);
+                  selectOrder(row.id);
                 }}
                 className="text-[#2563eb] dark:text-blue-400 font-extrabold hover:underline font-mono text-xs text-left"
               >
@@ -4436,7 +4436,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   <button
                     className="flex w-full items-center px-3 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition"
                     onClick={() => {
-                      setViewingRow(row);
+                      selectOrder(row.id);
                       close();
                     }}
                   >
@@ -4482,7 +4482,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                 expandedIds={expandedIds}
                 setExpandedIds={setExpandedIds}
                 logClientError={logClientError}
-                onOpenFullBill={() => setViewingRow(row)}
+                onOpenFullBill={() => selectOrder(row.id)}
               />
             </td>
           </tr>
@@ -4522,7 +4522,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       <tr key={(row as any).__rowKey || row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
         <td className={rgTd}><b>{String(pageIndex * pageSize + index + 1).padStart(2, "0")}</b></td>
         <td className={cn(rgTd, "whitespace-nowrap")}>
-          <button type="button" title={serials.join("\n")} onClick={(e) => { e.stopPropagation(); setViewingRow(row); }}
+          <button type="button" title={serials.join("\n")} onClick={(e) => { e.stopPropagation(); selectOrder(row.id); }}
             className="cursor-help border-b border-dotted border-blue-400 font-mono font-extrabold text-[#1d4ed8] hover:underline dark:text-blue-300" dir="ltr">{row.sales_order_no ? `S#${row.sales_order_no}` : no}</button>
           <RgSub><span dir="ltr">{String(form.saleDate || form.bookingDate || row.created_at || "").slice(0, 10) || "—"}</span></RgSub>
         </td>
@@ -4566,7 +4566,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           >
             {(close) => (
               <div className="py-1 text-xs">
-                <button className="flex w-full items-center px-3 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded" onClick={() => { setViewingRow(row); close(); }}>
+                <button className="flex w-full items-center px-3 py-2 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded" onClick={() => { selectOrder(row.id); close(); }}>
                   <Eye className="me-2 h-4 w-4 text-blue-500" /><span>{translateHeader(currentLanguage, "View")}</span>
                 </button>
                 {mayOpenPayment(row) && (
