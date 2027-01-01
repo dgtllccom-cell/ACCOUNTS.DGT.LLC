@@ -278,3 +278,36 @@ it("View of a local purchase opens the new bill page from Credit and from Final,
     cleanup();
   }
 });
+
+// View of a booking opens the same new bill page from every list, not the earlier window with eight cards (owner, 1-Jan-2027)
+it.each(["advance", "credit", "final"] as const)("the bill number of a purchase booking opens the bill page (%s)", async (mode) => {
+  permitFixturePayment = true;
+  if (mode === "advance") fixtureOrder = { ...order, advance_paid: 0, remaining_due: 1158750 };
+  if (mode === "credit") fixtureOrder = { ...order, form_data: { ...order.form_data, form: { ...order.form_data.form, paymentType: "Credit" } } } as any;
+  render(<PurchaseOrderPaymentJournal mode={mode} paymentPage />);
+  const row = (await screen.findAllByText(new RegExp(order.purchase_order_no)))[0].closest("tr")!;
+  const number = within(row).queryByRole("button", { name: new RegExp(order.purchase_order_no) });
+  if (number && mode !== "advance") fireEvent.click(number);
+  else {
+    fireEvent.click(within(row).queryByRole("button", { name: /action/i }) ?? within(row).getAllByRole("button")[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^(full )?view/i }));
+  }
+  const bill = await screen.findByTestId("bill-payment-screen");
+  expect(bill.textContent).toContain(order.purchase_order_no);
+  expect(bill.textContent).toContain("Walnut");
+  if (mode === "final") expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(true);
+  expect(postedPayload).toBeNull();
+});
+
+it.each([[false, /Remaining payment/, false], [true, /Purchase Booking, Advance payment/, true]] as const)("View on Remaining (loading settled: %s) opens the bill page", async (settled, heading, locked) => {
+  permitFixturePayment = true;
+  if (settled) batches = [{ ...due.loadings[0], paid: 104287.5, outstanding: 0, complete: true } as any, { ...due.loadings[0], id: "33333333-3333-4333-8333-333333333333", loadingNo: "LOAD-2" }];
+  render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
+  const row = (await screen.findAllByText(order.purchase_order_no))[0].closest("tr")!;
+  fireEvent.click(within(row).getByRole("button", { name: /action/i }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^view/i }));
+  const bill = await screen.findByTestId("bill-payment-screen");
+  if (locked) { expect(bill.textContent).toMatch(heading); expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(true); }
+  else expect(await screen.findByTestId("ppe-selected-loading-summary")).toBeTruthy();
+  expect(postedPayload).toBeNull();
+});

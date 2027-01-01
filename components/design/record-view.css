@@ -677,3 +677,16 @@ html:lang(ur) .rv.cmp :is(.hd h2,.mn1 b,.kv2,.wrw b,.wrw span,.sc .tw th,.sc .tw
 /* a message of the page is one line on the strip, not a box in a box */
 .rv.cmp .sc.nts>*{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:12px}
 .rv.cmp .rws .kv2 span{flex:none}
+.rv.cmp .rws .kv2 b{overflow-wrap:anywhere}
+/* tablet: four cards stand two by two, never three and one */
+@media (min-width:600px) and (max-width:1099px){.rv.cmp .c3v.c4v{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* owner 1-Jan-2027: a bill never stretches over a wide screen. Sheet and side list stay together in the middle, on every bill window */
+.rv .fb{width:100%;max-width:1676px;margin-inline:auto}
+.rv.cmp .fb{max-width:1551px}
+.rv .sheet,.rv.cmp .sheet{max-width:1280px;margin-inline:auto}
+/* cards and goods inside a page that already is the white sheet */
+.rv.cmp.flat .c3v{padding:0 0 12px}
+.rv.cmp.flat .sc{padding:0;border:0;margin:0}
+.rv.cmp.flat [data-testid=record-goods] table{table-layout:auto;min-width:1000px}
+.rv.cmp.flat [data-testid=record-goods] th:nth-child(n){width:auto}
+.rv.cmp.flat [data-testid=record-goods] :is(th,td).r{width:1%}
