@@ -430,3 +430,14 @@ describe("Daily Payment Entry options fix the source (no All / Booking / Local p
     expect(screen.queryByRole("button", { name: /^Local Sales \(/i })).toBeNull();
   });
 });
+
+// View of a local sale opens the new bill page, not the earlier window with eight cards, also when nothing can be paid any more
+it.each([["CR", () => CreditPage({ searchParams: Promise.resolve({ source: "local" }) })], ["CL", () => FinalPage({ searchParams: Promise.resolve({ source: "local" }) })]] as const)("the bill number of a local sale (%s) opens the bill page", async (tag, page) => {
+  render(await page());
+  fireEvent.click(await screen.findByRole("button", { name: `S#LS-${tag}` }));
+  const bill = await screen.findByTestId("bill-payment-screen");
+  expect(bill.textContent).toContain(`LS-${tag}`);
+  expect(bill.textContent).toContain("Credit receipt");
+  if (tag === "CL") expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(true);
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});
