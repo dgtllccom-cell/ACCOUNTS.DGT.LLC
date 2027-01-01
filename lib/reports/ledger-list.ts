@@ -9,3 +9,17 @@ export function usdOf(v: number, currency: string, rates: Record<string, number>
   const rate = currency.toUpperCase() === "USD" ? 1 : rates[currency.toUpperCase()];
   return rate > 0 ? Math.round((v / rate) * 100) / 100 : null;
 }
+
+const hasBalance = (a: AccountLedger) => Math.abs(Number(a.balance) || 0) >= 0.005;
+const hasEntries = (a: AccountLedger) => (Number(a.debit) || 0) !== 0 || (Number(a.credit) || 0) !== 0 || Boolean(a.first || a.last);
+
+/**
+ * The ledger's first page (owner rule 1-Jan-2027): accounts that carry a DR / CR balance first, then accounts that had entries
+ * but stand at zero now; accounts without any entry are left out (they are still found and opened from the account search).
+ * The order inside each group is kept. `hidden` is how many were left out.
+ */
+export function orderLedgerList(rows: AccountLedger[]): { rows: AccountLedger[]; hidden: number } {
+  const withBalance = rows.filter(hasBalance);
+  const settled = rows.filter((a) => !hasBalance(a) && hasEntries(a));
+  return { rows: [...withBalance, ...settled], hidden: rows.length - withBalance.length - settled.length };
+}

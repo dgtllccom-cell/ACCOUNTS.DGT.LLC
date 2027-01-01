@@ -146,6 +146,15 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  /** pass a waiting item of an absent user to another user (owner rule 1-Jan-2027) */
+  const [passUsers, setPassUsers] = useState<AssigneeUser[] | null>(null);
+  const [passTo, setPassTo] = useState("");
+  const loadPassUsers = async () => {
+    if (passUsers) return;
+    try { setPassUsers((await apiGet<{ users: AssigneeUser[] }>("/api/erp/users/eligible-assignees")).users || []); } catch { setPassUsers([]); }
+  };
+  /** ledger access request (owner rule 1-Jan-2027): the approver sets the last day the ledger may be seen */
+  const [validUntil, setValidUntil] = useState(() => new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
   const [actionError, setActionError] = useState<string | null>(null);
   const [reasonModal, setReasonModal] = useState<{ kind: "return" | "reject" } | null>(null);
   const [reasonText, setReasonText] = useState("");
@@ -210,7 +219,7 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, typeFilter]);
 
-  async function runAction(action: "accept" | "return" | "reject" | "resubmit" | "complete", extra?: Record<string, unknown>) {
+  async function runAction(action: "accept" | "return" | "reject" | "resubmit" | "complete" | "reassign", extra?: Record<string, unknown>) {
     if (!selected) return;
     setActionBusy(true);
     setActionError(null);
@@ -390,10 +399,16 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
                   <div className="flex flex-wrap items-center gap-2">
                     {selected.status === "pending" && (
                       <>
+                        {selected.metadata?.kind === "ledger_access" ? (
+                          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200" data-testid="tc-valid-until">
+                            {s.t("ledger_valid_until", "Ledger may be seen until")}
+                            <input type="date" value={validUntil} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setValidUntil(e.target.value)} className="h-8 rounded-md border border-slate-300 px-2 text-xs dark:bg-slate-900" />
+                          </label>
+                        ) : null}
                         <Button
                           size="sm"
                           disabled={actionBusy}
-                          onClick={() => void runAction("accept")}
+                          onClick={() => void runAction("accept", selected.metadata?.kind === "ledger_access" ? { validUntil } : undefined)}
                           className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" /> {s.t("action_accept", "Accept")}
@@ -416,6 +431,17 @@ export function TransferHandoverCenter({ lang: langProp }: { lang?: string | nul
                         >
                           <XCircle className="h-3.5 w-3.5" /> {s.t("action_reject", "Reject")}
                         </Button>
+                        {selected.metadata?.kind !== "ledger_access" ? (
+                          <span className="flex items-center gap-1.5" data-testid="tc-pass-to">
+                            <select value={passTo} onFocus={() => void loadPassUsers()} onChange={(e) => setPassTo(e.target.value)} className="h-8 max-w-[220px] rounded-md border border-slate-300 px-2 text-xs dark:bg-slate-900">
+                              <option value="">{s.t("pass_to_user", "Pass to another user…")}</option>
+                              {(passUsers ?? []).map((u) => <option key={u.id} value={u.id}>{u.name} ({u.userCode}) — {u.cityBranchName || u.countryName}</option>)}
+                            </select>
+                            <Button size="sm" variant="outline" disabled={actionBusy || !passTo} onClick={() => void runAction("reassign", { receiverUserId: passTo }).then(() => setPassTo(""))} className="text-xs font-bold">
+                              {s.t("pass_btn", "Pass on")}
+                            </Button>
+                          </span>
+                        ) : null}
                       </>
                     )}
                     {selected.status === "returned" && (

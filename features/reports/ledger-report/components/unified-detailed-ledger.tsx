@@ -5,7 +5,7 @@ import { LedgerList, StatementHead, StatementPaper, useAccountFacts } from "@/co
 import type { Cell, Column, Row } from "@/lib/bill-check/sections";
 import { CHECK_CSS, CHECK_PHONE_CSS } from "@/lib/bill-check/style";
 import { useUsdRates } from "@/lib/purchase-ui/use-usd-rates";
-import type { AccountLedger } from "@/lib/reports/ledger-list";
+import { orderLedgerList, type AccountLedger } from "@/lib/reports/ledger-list";
 import { sideOf, type StatementData } from "@/lib/reports/ledger-paper";
 import { localizeGoods, localizeName } from "@/lib/i18n/transliteration";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
@@ -163,6 +163,26 @@ export function UnifiedDetailedLedgerView() {
   // balance before fromDate (server-computed, on the account's normal side) — the running balance starts here
   const [openingBalance, setOpeningBalance] = useState(0);
   const [openingBalanceUsd, setOpeningBalanceUsd] = useState(0);
+  /** another branch's / country's account: only the entries of the login's own branch / country are shown */
+  const [onlyOwnEntries, setOnlyOwnEntries] = useState(false);
+  // "Ask to see the whole ledger" → a request in the Transfer & Handover Center (owner rule 1-Jan-2027)
+  const [accessAsk, setAccessAsk] = useState<"idle" | "busy" | "sent">("idle");
+  const [accessError, setAccessError] = useState("");
+  const askWholeLedger = async () => {
+    const ledgerId = header?.ledgerId;
+    if (!ledgerId) return;
+    const reason = typeof window === "undefined" ? "" : window.prompt(centralT(lang, "lgdet.access_reason", "Why do you need the whole ledger? (optional)")) ?? null;
+    if (reason === null) return;
+    setAccessAsk("busy"); setAccessError("");
+    try {
+      const res = await fetch("/api/erp/ledger-access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ledgerId, reason }) });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok !== false) setAccessAsk("sent");
+      else { setAccessAsk("idle"); setAccessError(json?.error?.message || centralT(lang, "lgdet.access_failed", "The request was not sent.")); }
+    } catch {
+      setAccessAsk("idle"); setAccessError(centralT(lang, "lgdet.access_failed", "The request was not sent."));
+    }
+  };
   const [loading, setLoading] = useState(false);
   const [ledgerOptions, setLedgerOptions] = useState<SearchSelectOption[]>([]);
   const [searchingLedgers, setSearchingLedgers] = useState(false);
@@ -188,6 +208,8 @@ export function UnifiedDetailedLedgerView() {
         setLines(fetchedLines);
         setOpeningBalance(Number(res.totals?.openingBalance ?? 0) || 0);
         setOpeningBalanceUsd(Number((res.totals as any)?.openingBalanceUsd ?? 0) || 0);
+        setOnlyOwnEntries(Boolean((res as any).onlyOwnEntries));
+        setAccessAsk("idle"); setAccessError("");
         if (autoRange) {
           const today = new Date().toISOString().slice(0, 10);
           const dates = fetchedLines
@@ -329,6 +351,8 @@ export function UnifiedDetailedLedgerView() {
     const asked = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("account") || "";
     const pick = visibleOptions.length === 1 ? visibleOptions[0].value : !selectedLedgerId && asked ? visibleOptions.find((o) => o.code === asked || o.value.split(",").includes(asked))?.value : undefined;
     if (pick) { setSelectedLedgerId(pick); loadStatement(pick, undefined, undefined, true); }
+    // another branch's account asked by number (owner rule 1-Jan-2027): it opens with only the login's own entries
+    else if (!selectedLedgerId && asked) { setSelectedLedgerId(asked); loadStatement(asked, undefined, undefined, true); }
     else { setSelectedLedgerId(null); setHeader(null); setLines([]); setFromDate(""); setToDate(""); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleOptions]);
@@ -500,6 +524,10 @@ export function UnifiedDetailedLedgerView() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tv only depends on the language
   }, [visibleOptions, ledgerRows, facts, lang]);
+
+  // Owner rule 1-Jan-2027: accounts with a DR / CR balance on top, accounts that had entries but now stand at zero below,
+  // accounts without any entry left out of the list (still found and opened from the account search above).
+  const listShown = useMemo(() => orderLedgerList(accountList), [accountList]);
 
   // ── Head of the statement: customer, logo and dates, company of the account's branch ──
   const [brand, setBrand] = useState<Awaited<ReturnType<typeof resolveLedgerBranding>> | null>(null);
@@ -910,9 +938,15 @@ export function UnifiedDetailedLedgerView() {
       </div>
 
       {!selectedLedgerId ? (
-        <LedgerList rows={accountList} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} />
+        <LedgerList rows={listShown.rows} hidden={listShown.hidden} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} />
       ) : (
         <>
+          {statement && onlyOwnEntries ? <div role="status" data-testid="ledger-only-own" className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+            <span className="min-w-0 flex-1">{centralT(lang, "lgdet.only_own_entries", "This account belongs to another branch: only the entries your branch made on it are shown.")}</span>
+            {accessAsk === "sent" ? <span data-testid="ledger-access-sent" className="text-emerald-800">{centralT(lang, "lgdet.access_sent", "Request sent. It waits in the Transfer & Handover Center.")}</span>
+              : <button type="button" data-testid="ledger-access-ask" disabled={accessAsk === "busy"} onClick={() => void askWholeLedger()} className="rounded-md bg-amber-600 px-3 py-1 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-60">{centralT(lang, "lgdet.access_ask", "Ask to see the whole ledger")}</button>}
+            {accessError ? <span role="alert" className="w-full text-xs text-red-700">{accessError}</span> : null}
+          </div> : null}
           {statement ? <StatementHead data={statement} count={calculatedTotals.lines.length} /> : null}
           <section className="jbc space-y-2" data-testid="detailed-ledger-entries-area">
             <style dangerouslySetInnerHTML={{ __html: CHECK_CSS + CHECK_PHONE_CSS }} />
