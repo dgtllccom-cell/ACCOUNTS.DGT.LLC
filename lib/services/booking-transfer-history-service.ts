@@ -3,7 +3,7 @@
  * dates, its loadings and its expense bills. Read-only. The caller has already checked that the user may read this bill.
  */
 import type { ErpSession } from "@/lib/auth/session";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withReadPg } from "@/lib/db/local-postgres";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { ledgerReportService } from "@/lib/services/ledger-report-service";
 import { buildTransferEvidenceMap, legacyClaimFromOrderRow } from "@/lib/purchases/transfer-evidence";
@@ -25,7 +25,7 @@ async function accountCards(session: ErpSession, debitId: string | null, creditI
 
 export async function loadBookingTransferHistory(input: { session: ErpSession; orderId: string; debitId: string | null; creditId: string | null; lang: SupportedLanguage }): Promise<BookingTransferHistory | null> {
   const { session, orderId, debitId, creditId, lang } = input;
-  const row = await withLocalPg(async (sql) => {
+  const row = await withReadPg(async (sql) => {
     const rows = await sql`
       select po.id, po.country_id, po.created_at, po.form_data, po.ledger_posting_status, po.is_edited_since_transfer, po.currency_code, pr.full_name as created_by_name,
              po.super_admin_serial_number as bill_global, po.country_transaction_serial_number as bill_country, po.branch_transaction_serial_number as bill_branch,

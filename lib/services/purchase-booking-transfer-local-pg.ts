@@ -2,7 +2,7 @@ import type { ErpSession } from "@/lib/auth/session";
 import { billFxOperator, checkPostingAgainstSaved, effectiveFxRate } from "@/lib/purchases/fx-operator";
 import { buildPostingSummary, describePostingMismatch, postedDebitTotal } from "@/lib/purchases/posting-summary";
 import { ApiClientError } from "@/lib/api/response";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { getSharedPg, retryLostPath, withLocalPg } from "@/lib/db/local-postgres";
 import { assertBalancedPostedLines, assertDistinctBookingLedgers } from "@/lib/services/posting-verification";
 import { resolvePurchaseBookingTransferDestination } from "@/lib/services/purchase-booking-transfer-routing";
 import { buildLedgerTransferPreview } from "@/lib/purchases/ledger-transfer-preview";
@@ -107,7 +107,11 @@ export async function transferPurchaseBookingViaLocalPg(input: {
   dryRun?: boolean;
 }) {
   const { session, orderId, body, dryRun = false } = input;
-  return await withLocalPg(async (sql) => {
+  // The preview writes nothing, so it borrows the shared pool instead of opening a new connection (2-5 s each against the remote
+  // pooler; owner 1-Jan-2027: the transfer page took ~15 s to open). The real transfer keeps its own short-lived connection.
+  const shared = dryRun ? getSharedPg() : null;
+  const run = <T,>(fn: (sql: NonNullable<ReturnType<typeof getSharedPg>>) => Promise<T>) => (shared ? retryLostPath(() => fn(shared)) : withLocalPg(fn));
+  return await run(async (sql) => {
     return await sql.begin(async (tx) => {
       await tx`
         select set_config(

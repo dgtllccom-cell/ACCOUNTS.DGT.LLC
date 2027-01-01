@@ -1,5 +1,5 @@
 import { scopeSerials, type ScopeSerials } from "./sales-transfer-serials";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withReadPg } from "@/lib/db/local-postgres";
 
 export type SalesTransferProof = {
   journalId: string;
@@ -15,7 +15,7 @@ export async function readSalesTransferProof(order: { id: string; form_data?: an
   const savedJournal = order.form_data?.transferVerification?.journalId;
   const explicitJournal = String(savedJournal || trace?.roznamchaEntryId || "").trim();
   const linked = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(explicitJournal) ? explicitJournal : null;
-  const result = await withLocalPg(async (sql) => {
+  const result = await withReadPg(async (sql) => {
     const journals = await sql`
       select id, journal_no, voucher_no, posted_at,
         super_admin_serial_number, country_transaction_serial_number, main_branch_transaction_serial, city_branch_transaction_serial
@@ -50,7 +50,7 @@ export async function readSalesTransferProof(order: { id: string; form_data?: an
 
 
 export async function readSalesTransferReceipts(orderId: string, transferJournalId: string, finalCurrency: string) {
-  const result = await withLocalPg(async (sql) => {
+  const result = await withReadPg(async (sql) => {
     const receipts = await sql`
       select case when count(*) filter (where amount is null) = 0 then coalesce(sum(amount), 0) end as received,
              case when count(*) filter (where amount is null and kind = 'advance') = 0
