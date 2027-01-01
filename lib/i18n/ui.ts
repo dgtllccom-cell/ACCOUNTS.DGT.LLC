@@ -16,6 +16,8 @@ export type UiKey =
   | "pjy.col_receiving"
   | "pjy.col_sub"
   | "pjy.where"
+  | "plane.bill_added"
+  | "plane.exb_admin_open"
   | "aview.money_own"
   | "plane.next_col"
   | "aview.title"
@@ -23541,6 +23543,8 @@ const en: Dict = {
   "pjy.col_receiving": "Receiving",
   "pjy.col_sub": "Country · port · date",
   "pjy.where": "Where the goods are",
+  "plane.bill_added": "Bill added",
+  "plane.exb_admin_open": "Still unpaid: {amount}. You can add expense bills before the payment is complete.",
   "aview.money_own": "The totals need the whole ledger of this account, which your login does not open.",
   "plane.next_col": "Next",
   "aview.title": "Account View",
@@ -61574,6 +61578,8 @@ const ur: Dict = {
   "pjy.col_receiving": "وصولی",
   "pjy.col_sub": "ملک · پورٹ · تاریخ",
   "pjy.where": "مال کہاں ہے",
+  "plane.bill_added": "بل شامل ہو گیا",
+  "plane.exb_admin_open": "ابھی باقی ہے: {amount}۔ آپ ادائیگی پوری ہونے سے پہلے بھی خرچے کے بل شامل کر سکتے ہیں۔",
   "aview.money_own": "ٹوٹل کے لیے اس اکاؤنٹ کا پورا لیجر چاہیے، جو آپ کے لاگ اِن سے نہیں کھلتا۔",
   "plane.next_col": "اگلا",
   "aview.title": "اکاؤنٹ ویو",
@@ -99574,6 +99580,8 @@ const ar: Dict = {
   "pjy.col_receiving": "الاستلام",
   "pjy.col_sub": "البلد · الميناء · التاريخ",
   "pjy.where": "أين البضاعة",
+  "plane.bill_added": "أُضيفت الفاتورة",
+  "plane.exb_admin_open": "المتبقي: {amount}. يمكنك إضافة فواتير المصاريف قبل اكتمال الدفع.",
   "aview.money_own": "تحتاج الإجماليات إلى دفتر هذا الحساب كاملًا، ولا يفتحه تسجيل دخولك.",
   "plane.next_col": "التالي",
   "aview.title": "عرض الحساب",
@@ -137575,6 +137583,8 @@ const fa: Dict = {
   "pjy.col_receiving": "دریافت",
   "pjy.col_sub": "کشور · بندر · تاریخ",
   "pjy.where": "کالا کجاست",
+  "plane.bill_added": "بل افزوده شد",
+  "plane.exb_admin_open": "هنوز پرداخت نشده: {amount}. می‌توانید پیش از تکمیل پرداخت بل هزینه بیفزایید.",
   "aview.money_own": "جمع‌ها به دفتر کل کامل این حساب نیاز دارد که با ورود شما باز نمی‌شود.",
   "plane.next_col": "بعدی",
   "aview.title": "نمای حساب",
@@ -175575,6 +175585,8 @@ const ps: Dict = {
   "pjy.col_receiving": "ترلاسه کول",
   "pjy.col_sub": "هېواد · بندر · نېټه",
   "pjy.where": "مال چېرته دی",
+  "plane.bill_added": "بل زیات شو",
+  "plane.exb_admin_open": "لا پاتې دي: {amount}. تاسو د تادیې تر بشپړېدو مخکې هم د لګښت بلونه زیاتولی شئ.",
   "aview.money_own": "ټولټال د دې حساب بشپړ لېجر ته اړتیا لري، چې ستاسو په ننوتلو نه پرانیستل کېږي.",
   "plane.next_col": "بل",
   "aview.title": "د حساب لید",

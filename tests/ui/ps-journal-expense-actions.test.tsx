@@ -42,9 +42,9 @@ it("Add Expense Bill opens one modal: where the bills stand and the bill type li
   expect(kinds.options.length).toBe(14); // placeholder + 12 charge types + "+ New" (owner 23-Dec-2026)
   expect(state.post).not.toHaveBeenCalled();
 });
-it("a purchase bill that is not fully paid shows the lock with the unpaid amount and Open Payment, and saves nothing", async () => {
+it("for a branch, a purchase bill that is not fully paid shows the lock with the unpaid amount and Open Payment, and saves nothing", async () => {
   state.get.mockResolvedValue({ rows: [{ ...row, source_type: "local_purchase", local_purchase_id: "lp-1", payment_details_visible: true, pay_total: 1000, pay_paid: 300, pay_outstanding: 700, pay_currency: "AED" }] });
-  render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
+  render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: false, canViewFinancials: true, roles: ["city_branch_admin"] }} />);
   expect((await screen.findByTestId("tx-locked")).textContent).toContain("700.00 AED");
   fireEvent.click(within(await menu()).getByRole("button", { name: "Add Expense Bill" }));
   const lock = await screen.findByTestId("add-expense-locked");
@@ -52,6 +52,22 @@ it("a purchase bill that is not fully paid shows the lock with the unpaid amount
   expect(screen.getByTestId("add-expense-open-payment").getAttribute("href")).toBe("/dashboard/purchase/local-purchase/lp-1/payment");
   expect(screen.queryByTestId("lane-expense-kind")).toBeNull();
   expect(state.post).not.toHaveBeenCalled();
+});
+it.each([["Super Admin", { isSuperAdmin: true }], ["Country Admin", { canViewFinancials: true, roles: ["country_admin"] }]])("owner 1-Jan-2027: %s adds expense bills to an unpaid bill, and is told what is still unpaid", async (_who, session) => {
+  state.get.mockResolvedValue({ rows: [{ ...row, source_type: "local_purchase", local_purchase_id: "lp-1", payment_details_visible: true, pay_total: 1000, pay_paid: 300, pay_outstanding: 700, pay_currency: "AED" }] });
+  render(<PurchaseTransitLaneView lang="en" session={session} />);
+  fireEvent.click(within(await menu()).getByRole("button", { name: "Add Expense Bill" }));
+  expect(await screen.findByTestId("lane-expense-kind")).toBeTruthy();
+  expect(screen.queryByTestId("add-expense-locked")).toBeNull();
+  expect(screen.getByTestId("add-expense-unpaid-note").textContent).toContain("700.00 AED");
+});
+it("a bill type gets its own column as soon as it is added, before its amount; a type named in Settings by its own name", async () => {
+  state.get.mockResolvedValue({ rows: [{ ...row, expense_transfer_destination: "bill_expenses", expense_bill_id: "be", expense_bills: [
+    { id: "p1", serialNo: "", kind: "truck", billDate: null, createdAt: "2027-01-01T10:00:00Z", posted: false, pending: true }, { id: "p2", serialNo: "", kind: "other", label: "Fumigation", billDate: null, createdAt: "2027-01-01T11:00:00Z", posted: false, pending: true }] }] });
+  render(<PurchaseTransitLaneView lang="en" session={{ isSuperAdmin: true }} />);
+  const table = await screen.findByTestId("lane-table"), heads = within(table).getAllByRole("columnheader").map((h) => h.textContent ?? "").filter((h) => h.startsWith("Next"));
+  expect(heads).toHaveLength(2); expect(heads[1]).toContain("Fumigation");
+  expect(within(table).getAllByText("Amount pending")).toHaveLength(2);
 });
 it("a load already sent to General Expenses keeps that destination and cannot add expense bills", async () => {
   state.get.mockResolvedValue({ rows: [{ ...row, expense_transfer_destination: "general_expenses", expense_status: "transferred" }] });

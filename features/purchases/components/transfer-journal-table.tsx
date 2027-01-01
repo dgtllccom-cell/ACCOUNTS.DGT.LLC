@@ -18,16 +18,18 @@ const day = (v: unknown) => (v ? String(v).slice(0, 10) : "\u2014");
 const bold = (t: unknown, more: Partial<Line> = {}): Line => ({ t: t ? String(t) : "\u2014", bold: true, ...more });
 const soft = (t: unknown): Line[] => (t ? [{ t: String(t), muted: true }] : []);
 
+/** A type named in Settings has its own column; the built-in ones go by their kind. */
+export const nextKey = (b: LaneExpenseBill) => (b.label ? `other:${b.label}` : b.kind || "other");
 /** The kinds of expense bill used in these rows, in the order they were first added: each becomes a column. */
 export function nextKinds(rows: Row[]): string[] {
   const out: string[] = [];
   for (const b of rows.flatMap((r) => (r.mates ?? [r]) as Row[]).flatMap(laneBillsOf).sort((a, b) => String(a.createdAt ?? a.billDate ?? "").localeCompare(String(b.createdAt ?? b.billDate ?? "")))) {
-    const k = b.kind || "other"; if (!out.includes(k)) out.push(k);
+    const k = nextKey(b); if (!out.includes(k)) out.push(k);
   }
   return out;
 }
 /** A bill shared by the containers of one entry counts once. */
-const billsOf = (r: Row, kind: string): LaneExpenseBill[] => [...new Map(((r.mates ?? [r]) as Row[]).flatMap(laneBillsOf).filter((b) => (b.kind || "other") === kind).map((b) => [b.id, b])).values()];
+const billsOf = (r: Row, kind: string): LaneExpenseBill[] => [...new Map(((r.mates ?? [r]) as Row[]).flatMap(laneBillsOf).filter((b) => nextKey(b) === kind).map((b) => [b.id, b])).values()];
 
 export function journalColumns(T: Tf, level: RegisterLevel, kinds: string[], kindLabel: (k: string) => string): Column[] {
   return [
@@ -45,7 +47,7 @@ export function journalColumns(T: Tf, level: RegisterLevel, kinds: string[], kin
     { key: "hs", label: T("col_hs", "HS Code"), w: 7, off: true },
     { key: "qty", label: T("col_qty2", "Qty"), w: 7, num: true },
     { key: "weight", label: `${T("col_weight2", "Gross Wt")} / ${T("col_weight_sub", "Net Wt (kg)")}`, w: 8.5, num: true },
-    ...kinds.map((k) => ({ key: `next_${k}`, label: `${T("next_col", "Next")}: ${kindLabel(k)}`, w: 9.5, bg: "#eefaf2" })),
+    ...kinds.map((k) => ({ key: `next_${k}`, label: `${T("next_col", "Next")}: ${k.startsWith("other:") ? k.slice(6) : kindLabel(k)}`, w: 9.5, bg: "#eefaf2" })),
     { key: "tx", label: T("col_tx", "Transferred (TX)"), w: 12 },
   ];
 }
@@ -65,7 +67,7 @@ export function journalRow(r: Row, T: Tf, level: RegisterLevel, kinds: string[],
       [bold(r.dr_name), ...soft(r.dr_no)], [bold(r.cr_name), ...soft(r.cr_no)], [bold(r.goods_brand)], [bold(r.goods_origin ? own.word(String(r.goods_origin)) : "")], [bold(r.goods_hs)],
       [bold((Number(r.loaded_quantity) || 0).toLocaleString("en-US")), ...soft(r.unit ? own.word(String(r.unit)) : "")],
       [bold(two(r.gross_weight)), ...soft(two(r.net_weight))],
-      ...kinds.map((k) => { const list = billsOf(r, k); return list.length ? list.flatMap((b): Line[] => [bold(b.serialNo), { t: day(b.billDate ?? b.createdAt), muted: true, nowrap: true }, ...(b.total != null ? [{ t: `${two(b.total)} ${b.currency ?? ""}`.trim(), bold: true, color: "#0f6a35" }] : [])]) : [{ t: "\u2014" }]; }),
+      ...kinds.map((k) => { const list = billsOf(r, k); return list.length ? list.flatMap((b): Line[] => b.pending ? [{ t: T("bill_added", "Bill added"), bold: true, color: "#0f6a35" }, { t: day(b.createdAt), muted: true, nowrap: true }, { t: T("exb_amount_pending", "Amount pending"), tone: "yellow" }] : [bold(b.serialNo), { t: day(b.billDate ?? b.createdAt), muted: true, nowrap: true }, ...(b.total != null ? [{ t: `${two(b.total)} ${b.currency ?? ""}`.trim(), bold: true, color: "#0f6a35" }] : [])]) : [{ t: "\u2014" }]; }),
       [{ t: "", node: own.tx }],
     ],
   };

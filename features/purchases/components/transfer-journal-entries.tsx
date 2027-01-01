@@ -36,6 +36,7 @@ export function expenseBreakdown(rows: Row[], kindLabel: KindLabel): ExpenseBrea
       if (seen.has(b.id)) continue; // a bill shared by the containers of one entry counts once
       seen.add(b.id);
       count += 1;
+      if (b.pending) continue; // its name is known, its amount is not
       const cur = String(b.currency ?? "");
       const amount = num(b.total);
       tot.set(cur, (tot.get(cur) ?? 0) + amount);
