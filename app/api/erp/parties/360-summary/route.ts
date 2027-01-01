@@ -18,7 +18,8 @@ export async function GET(request: NextRequest) {
       customerId,
       name,
       employeeId,
-      lang
+      lang,
+      session
     });
 
     return apiOk({ summary });
