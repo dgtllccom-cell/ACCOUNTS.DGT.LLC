@@ -300,7 +300,8 @@ async function resolveHierarchyScopes(
   //    represent a genuine country-level grant (no countryBranchId/cityBranchId
   //    also set on that same assignment row), never a narrower assignment's
   //    denormalized parent country_id.
-  if (downwardCountryIds.length > 0) {
+  const fromCountries = async () => {
+    if (!downwardCountryIds.length) return;
     try {
       const [cbRes, cityRes] = await Promise.all([
         supabase.from("country_branches").select("id").in("country_id", downwardCountryIds).is("deleted_at", null),
@@ -311,7 +312,7 @@ async function resolveHierarchyScopes(
     } catch (e) {
       console.error("Error resolving downward from country IDs:", e);
     }
-  }
+  };
 
   // 2. Resolve DOWNWARD from country branch roots — only countryBranchIds that
   //    represent a genuine main-branch-level grant (no cityBranchId also set
@@ -320,7 +321,8 @@ async function resolveHierarchyScopes(
   //    a grant over every sibling city branch — using the unfiltered set here
   //    was the root cause of a city-scoped user's cityBranchIds silently
   //    widening to every city under the same main branch.
-  if (downwardCountryBranchIds.length > 0) {
+  const fromMainBranches = async () => {
+    if (!downwardCountryBranchIds.length) return;
     try {
       const { data: cityRes } = await supabase
         .from("city_branches")
@@ -331,7 +333,7 @@ async function resolveHierarchyScopes(
     } catch (e) {
       console.error("Error resolving downward from country branch IDs:", e);
     }
-  }
+  };
 
   // 3. Resolve UPWARD from city-branch roots to their parent country branch
   //    and country. Without this, a user scoped ONLY at the city-branch level
@@ -344,7 +346,8 @@ async function resolveHierarchyScopes(
   //    their branch. This was the root cause of Purchase/Sales accounts not
   //    loading for a city-branch-scoped user (e.g. Al Ras / Dubai) despite
   //    valid accounts existing at the country-branch level.
-  if (initialCityBranchIds.length > 0) {
+  const fromCityBranches = async () => {
+    if (!initialCityBranchIds.length) return;
     try {
       const { data: cityRows } = await supabase
         .from("city_branches")
@@ -358,7 +361,10 @@ async function resolveHierarchyScopes(
     } catch (e) {
       console.error("Error resolving upward from city branch IDs:", e);
     }
-  }
+  };
+
+  // Steps 1-3 only add ids and do not read each other's result, so they run together; step 4 needs all of them.
+  await Promise.all([fromCountries(), fromMainBranches(), fromCityBranches()]);
 
   // 4. Resolve UPWARD from country-branch roots (including any just added in
   //    step 3) to their parent country, for the same reason as step 3.
@@ -460,6 +466,14 @@ const BOOTSTRAP_TEMP_UUIDS = new Set([
   "00000000-0000-4000-8000-000000000004",
 ]);
 
+/** The assignment columns, newest schema first; an older database is read with the shorter lists. */
+const ASSIGNMENT_COLUMNS = [
+  "role, country_id, country_branch_id, city_branch_id, clearing_agent_id, ledger_visibility, operational_domain, mobile_profile, access_profile, shipping_line_id, effective_from, effective_to, warehouse_ids",
+  "role, country_id, country_branch_id, city_branch_id, clearing_agent_id, ledger_visibility, operational_domain, mobile_profile",
+  "role, country_id, country_branch_id, city_branch_id, clearing_agent_id, ledger_visibility",
+  "role, country_id, country_branch_id, city_branch_id",
+];
+
 /**
  * The single source of truth for a session's live state. Given an identity
  * (userId/email) and any `{ from(table) }` client, it re-reads the user's
@@ -478,13 +492,25 @@ async function resolveErpSessionFromDb(
 ): Promise<ErpSession | null> {
   const isBootstrapEmail = bootstrapBypassEnabled() && Boolean(identity.email && BOOTSTRAP_EMAILS.has(identity.email.toLowerCase()));
 
+  // The three reads below depend only on the user id, so they start together (each is a round trip to the database). Every check
+  // still uses them in the order written here. A read that is not needed in the end must not surface as an unhandled rejection.
+  const startRead = <T = any>(read: () => PromiseLike<T>): Promise<T> => {
+    const started = (async () => read())();
+    started.catch(() => undefined);
+    return started;
+  };
+  const readAssignments = (columns: string) => db.from("user_role_assignments").select(columns).eq("user_id", identity.userId).eq("is_active", true).is("deleted_at", null);
+  const profileRead = startRead(() => db.from("profiles").select("full_name, preferred_language_code, deleted_at, must_change_password").eq("id", identity.userId).maybeSingle());
+  const assignmentsRead = startRead(() => readAssignments(ASSIGNMENT_COLUMNS[0]));
+  const permissionSetRead = startRead(() => db.from("user_permission_sets").select("permissions, source").eq("user_id", identity.userId).maybeSingle());
+
   // 1. Current profile — a soft-deleted profile is a disabled account.
   //    An infrastructure error (client misconfigured) THROWS so the caller can
   //    fall back to the signed cookie rather than nuking every session.
   let profile: { full_name: string | null; preferred_language_code: SupportedLanguage | null; deleted_at?: string | null; must_change_password?: boolean | null } | null = null;
   let profileErrored = false;
   {
-    let r = await db.from("profiles").select("full_name, preferred_language_code, deleted_at, must_change_password").eq("id", identity.userId).maybeSingle();
+    let r = await profileRead;
     if (r?.error) r = await db.from("profiles").select("full_name, preferred_language_code, deleted_at").eq("id", identity.userId).maybeSingle();
     if (r?.error) r = await db.from("profiles").select("full_name, preferred_language_code").eq("id", identity.userId).maybeSingle();
     if (r?.error) profileErrored = true;
@@ -501,14 +527,8 @@ async function resolveErpSessionFromDb(
 
   // 2. Current active assignments (schema-drift tolerant).
   let assignmentsResult: { data: AssignmentRow[] | null; error?: { message: string } | null } = { data: null };
-  const selects = [
-    "role, country_id, country_branch_id, city_branch_id, clearing_agent_id, ledger_visibility, operational_domain, mobile_profile, access_profile, shipping_line_id, effective_from, effective_to, warehouse_ids",
-    "role, country_id, country_branch_id, city_branch_id, clearing_agent_id, ledger_visibility, operational_domain, mobile_profile",
-    "role, country_id, country_branch_id, city_branch_id, clearing_agent_id, ledger_visibility",
-    "role, country_id, country_branch_id, city_branch_id",
-  ];
-  for (const sel of selects) {
-    assignmentsResult = await db.from("user_role_assignments").select(sel).eq("user_id", identity.userId).eq("is_active", true).is("deleted_at", null);
+  for (const [index, columns] of ASSIGNMENT_COLUMNS.entries()) {
+    assignmentsResult = await (index === 0 ? assignmentsRead : readAssignments(columns));
     if (!assignmentsResult.error) break;
   }
   if (assignmentsResult.error) {
@@ -523,14 +543,13 @@ async function resolveErpSessionFromDb(
     const rows = (assignmentsResult.data ?? []) as AssignmentRow[];
     const cityIds = [...new Set(rows.map((r) => r.city_branch_id).filter((v): v is string => Boolean(v)))];
     const mainIds = [...new Set(rows.map((r) => r.country_branch_id).filter((v): v is string => Boolean(v)))];
-    if (cityIds.length) {
-      const r = (await db.from("city_branches").select("id, deleted_at, status").in("id", cityIds)) as { data: Array<{ id: string; deleted_at: string | null; status: string | null }> | null; error?: unknown };
-      if (!r.error) deadCityBranchIds = new Set((r.data ?? []).filter((b) => b.deleted_at || b.status === "inactive" || b.status === "closed").map((b) => b.id));
-    }
-    if (mainIds.length) {
-      const r = (await db.from("country_branches").select("id, deleted_at, status").in("id", mainIds)) as { data: Array<{ id: string; deleted_at: string | null; status: string | null }> | null; error?: unknown };
-      if (!r.error) deadCountryBranchIds = new Set((r.data ?? []).filter((b) => b.deleted_at || b.status === "inactive" || b.status === "closed").map((b) => b.id));
-    }
+    type BranchState = { data: Array<{ id: string; deleted_at: string | null; status: string | null }> | null; error?: unknown };
+    const deadBranches = async (table: string, ids: string[]): Promise<Set<string>> => {
+      if (!ids.length) return new Set();
+      const r = (await db.from(table).select("id, deleted_at, status").in("id", ids)) as BranchState;
+      return new Set(r.error ? [] : (r.data ?? []).filter((b) => b.deleted_at || b.status === "inactive" || b.status === "closed").map((b) => b.id));
+    };
+    [deadCityBranchIds, deadCountryBranchIds] = await Promise.all([deadBranches("city_branches", cityIds), deadBranches("country_branches", mainIds)]);
   } catch {
     /* tolerate — keep unfiltered */
   }
@@ -593,7 +612,7 @@ async function resolveErpSessionFromDb(
   // recompute below (otherwise "Deny amounts and balances" on a role-default user would be silently dropped).
   let fieldLevelTokens: string[] = [];
   try {
-    const permResult = (await db.from("user_permission_sets").select("permissions, source").eq("user_id", identity.userId).maybeSingle()) as { data: PermissionSetRow | null };
+    const permResult = (await permissionSetRead) as { data: PermissionSetRow | null };
     const source = permResult?.data?.source ?? null;
     const stored = Array.isArray(permResult?.data?.permissions) ? permResult!.data!.permissions : [];
     fieldLevelTokens = stored.filter((p) => p === "finance_amounts:deny" || p === "finance_amounts:read");

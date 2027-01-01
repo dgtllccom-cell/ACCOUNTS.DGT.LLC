@@ -1,5 +1,6 @@
 "use client";
 
+import { keepRows, lastRows } from "@/lib/api/last-rows";
 import { DemoCard, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
@@ -3311,25 +3312,20 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
     setLoading(true);
     setError("");
     try {
-      const [poRes, lpRes] = await Promise.allSettled([
-        fetch("/api/erp/purchases/orders?limit=200", { cache: "no-store", credentials: "include" }),
-        fetch("/api/erp/purchases/local-purchase", { cache: "no-store", credentials: "include" })
-      ]);
+      // A register that cannot be read shows no rows, as before; the other one is not held up by it.
+      const read = (url: string, toRows: (body: any) => PurchaseOrderRow[]) => fetch(url, { cache: "no-store", credentials: "include" })
+        .then(async (response) => (response.ok ? toRows(await response.json()) : []), () => [] as PurchaseOrderRow[]);
 
-      let poRows: PurchaseOrderRow[] = [];
-      if (poRes.status === "fulfilled" && poRes.value.ok) {
-        const body = await poRes.value.json();
+      const readingBookings = read("/api/erp/purchases/orders?limit=200", (body) => {
         const payload = (body?.data ?? body) as OrdersPayload | PurchaseOrderRow[];
         const rawPo = Array.isArray(payload) ? payload : payload.orders ?? [];
-        poRows = rawPo.map((po: any) => ({
+        return rawPo.map((po: any) => ({
           ...po,
           order_type: "purchase_booking"
         }));
-      }
+      });
 
-      let lpRows: any[] = [];
-      if (lpRes.status === "fulfilled" && lpRes.value.ok) {
-        const lpBody = await lpRes.value.json();
+      const readingLocals = read("/api/erp/purchases/local-purchase", (lpBody) => {
         const rawLp = Array.isArray(lpBody?.data?.purchases)
           ? lpBody.data.purchases
           : Array.isArray(lpBody?.purchases)
@@ -3339,7 +3335,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           : Array.isArray(lpBody)
           ? lpBody
           : (lpBody?.records || []);
-        lpRows = rawLp.map((lp: any) => {
+        return rawLp.map((lp: any) => {
           const rawTotal = Number(lp.final_cost || lp.purchase_cost || 0);
           const rawAdvance = Number(lp.posted_advance_amount || 0);
           const pMode = String(lp.payment_mode || "Credit").trim();
@@ -3420,10 +3416,18 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             }
           };
         });
-      }
+      });
 
-      const rows = [...poRows, ...lpRows];
+      const both = Promise.all([readingBookings, readingLocals]);
+      both.catch(() => undefined); // reported below, where it is awaited
+      // The list on screen is one kind of bill: it shows as soon as its own rows are in, without waiting for the other kind.
+      if (sourceFilter !== "all") {
+        const shown = await (sourceFilter === "local_purchase" ? readingLocals : readingBookings);
+        if (shown.length) setOrders((before) => (before.length ? before : shown));
+      }
+      const rows = (await both).flat();
       setOrders(rows);
+      keepRows("purchase-payments", rows);
       // Auto-select by URL param
       const urlOrderNo = urlParamPurchaseOrderNo || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("purchaseOrderNo") || "" : "");
       if (urlOrderNo && !entryClosedRef.current) {
@@ -3443,6 +3447,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   }
 
   useEffect(() => {
+    const kept = lastRows<PurchaseOrderRow[]>("purchase-payments");
+    if (kept) setOrders(kept);
     void loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

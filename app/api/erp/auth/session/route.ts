@@ -2,7 +2,7 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { resolveReportScope } from "@/lib/permissions/middleware";
 import { dashboardByRole, enterpriseRoleScopes } from "@/lib/permissions/enterprise-roles";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withReadPg } from "@/lib/db/local-postgres";
 
 export async function GET() {
   try {
@@ -10,7 +10,7 @@ export async function GET() {
     const primaryRole = session.roles[0] ?? null;
     const reportScope = resolveReportScope(session);
 
-    const [countryRow, countryBranchRow, cityBranchRow] = (await withLocalPg(async (sql) => {
+    const [countryRow, countryBranchRow, cityBranchRow] = (await withReadPg(async (sql) => {
       const [country, countryBranch, cityBranch] = await Promise.all([
         session.countryIds[0]
           ? sql`select id, name, iso2 as code from public.countries where id = ${session.countryIds[0]}::uuid limit 1`

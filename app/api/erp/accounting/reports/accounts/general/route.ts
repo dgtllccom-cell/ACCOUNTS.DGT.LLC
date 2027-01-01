@@ -988,9 +988,6 @@ export async function GET(request: NextRequest) {
     }
     const sessionUserIdIsUuid = uuidSchema.safeParse(session.userId).success;
 
-    const profileRes = sessionUserIdIsUuid
-      ? await supabase.from("profiles").select("id, full_name, default_company_id").eq("id", session.userId).maybeSingle()
-      : { data: null, error: null };
 
     let accountQuery = supabase
       .from("enterprise_accounts")
@@ -1034,22 +1031,37 @@ export async function GET(request: NextRequest) {
     if (effectiveQuery.fromDate) accountQuery = accountQuery.gte("created_at", `${effectiveQuery.fromDate}T00:00:00.000Z`);
     if (effectiveQuery.toDate) accountQuery = accountQuery.lte("created_at", `${effectiveQuery.toDate}T23:59:59.999Z`);
 
-    const accountRes = await accountQuery.limit(effectiveQuery.limit);
-
-    if (profileRes.error) throw new Error(profileRes.error.message);
-    if (accountRes.error) throw new Error(accountRes.error.message);
-
-    const accountRows = await filterInvestmentRows(session, "account", (accountRes.data ?? []) as EnterpriseAccountRow[], (r) => r.id);
-    try {
-      const { data: coreCountryData } = await supabase
+    // Four independent requests: together they take the time of one. The two country-ledger reads are optional, as below.
+    const optionalRead = async (read: () => PromiseLike<any>): Promise<{ data: any[] | null }> => {
+      try { return await read(); } catch (err) { console.warn("Failed to load core country accounts alongside branch accounts:", err); return { data: null }; }
+    };
+    const [profileRes, accountRes, coreCountryRes, standaloneRes] = await Promise.all([
+      sessionUserIdIsUuid
+        ? supabase.from("profiles").select("id, full_name, default_company_id").eq("id", session.userId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      accountQuery.limit(effectiveQuery.limit),
+      optionalRead(() => supabase
         .from("enterprise_accounts")
         .select(
           "id, scope, country_id, country_branch_id, city_branch_id, parent_id, customer_id, company_id, bank_id, code, account_number, customer_number, account_serial_number, country_serial_number, branch_serial_number, manual_reference_number, super_admin_serial, country_serial, branch_serial, creation_date, branch_code, branch_account_sequence, name, kind, category, category_id, currency, opening_balance, current_balance, status, is_control_account, contacts, created_by, created_at, updated_at"
         )
         .is("deleted_at", null)
         .in("code", ALLOWED_COUNTRY_ACCOUNT_CODES)
-        .limit(20);
+        .limit(20)),
+      optionalRead(() => supabase
+        .from("ledgers")
+        .select("id, enterprise_account_id, code, name, currency, country_id, is_active, created_at, updated_at")
+        .is("deleted_at", null)
+        .in("code", ALLOWED_COUNTRY_ACCOUNT_CODES)
+        .limit(20)),
+    ]);
 
+    if (profileRes.error) throw new Error(profileRes.error.message);
+    if (accountRes.error) throw new Error(accountRes.error.message);
+
+    const accountRows = await filterInvestmentRows(session, "account", (accountRes.data ?? []) as EnterpriseAccountRow[], (r) => r.id);
+    try {
+      const { data: coreCountryData } = coreCountryRes;
       const existingCodes = new Set(accountRows.map((r) => r.code));
       // A report carries balances: another country's clearing ledger is Super Admin only.
       const ownCountry = (cid: string | null | undefined) =>
@@ -1067,12 +1079,7 @@ export async function GET(request: NextRequest) {
       }
 
       // Also load standalone country ledgers from public.ledgers (e.g. CT-INTER-* in production DB)
-      const { data: standaloneLedgers } = await supabase
-        .from("ledgers")
-        .select("id, enterprise_account_id, code, name, currency, country_id, is_active, created_at, updated_at")
-        .is("deleted_at", null)
-        .in("code", ALLOWED_COUNTRY_ACCOUNT_CODES)
-        .limit(20);
+      const { data: standaloneLedgers } = standaloneRes;
 
       if (standaloneLedgers && standaloneLedgers.length > 0) {
         for (const sled of standaloneLedgers) {
@@ -1515,41 +1522,34 @@ export async function GET(request: NextRequest) {
     // Localize account names through the single 3-tier ERP resolver (record translation →
     // central system_dictionary → honest original) so English selects English wherever an
     // approved/dictionary translation exists, and never machine-guesses a proper name.
-    await localizeAccountNames(rows, effectiveQuery.language);
+    // Account, company and customer names and the phrase dictionary are separate reads, so they are fetched together.
+    const localizingAccounts = localizeAccountNames(rows, effectiveQuery.language);
 
     // Batch 2 — linked Company + Customer/Owner names via the central resolver with
     // phrase-level fallback: approved business terms inside the name (General Traders,
     // Transport Co., …) translate; genuine person/company proper-name words stay original.
     const compTargets = rows.filter((r) => r.companyId).map((r) => ({ id: r.companyId as string, name: r.companyName }));
-    if (compTargets.length) {
-      const localizedCompanies = await localizeRecordNames(compTargets, "companies", "name", effectiveQuery.language, { phraseFallback: true });
-      const companyById = new Map(localizedCompanies.map((c) => [c.id, c.name] as const));
-      for (const r of rows) {
-        if (r.companyId) {
-          const resolved = companyById.get(r.companyId);
-          if (resolved) r.companyName = resolved;
-        }
-      }
-    }
-
     const custTargets = rows
       .filter((r) => r.customerId && r.customerName && r.customerName !== "-")
       .map((r) => ({ id: r.customerId as string, customer_name: r.customerName }));
-    if (custTargets.length) {
-      const localizedCustomers = await localizeRecordNames(custTargets, "customers", "customer_name", effectiveQuery.language, { phraseFallback: true });
-      const customerById = new Map(localizedCustomers.map((c) => [c.id, c.customer_name] as const));
-      for (const r of rows) {
-        if (r.customerId) {
-          const resolved = customerById.get(r.customerId);
-          if (resolved) r.customerName = resolved;
-        }
-      }
+    const [, localizedCompanies, localizedCustomers, tp] = await Promise.all([
+      localizingAccounts,
+      compTargets.length ? localizeRecordNames(compTargets, "companies", "name", effectiveQuery.language, { phraseFallback: true }) : [],
+      custTargets.length ? localizeRecordNames(custTargets, "customers", "customer_name", effectiveQuery.language, { phraseFallback: true }) : [],
+      getPhraseTranslator(effectiveQuery.language),
+    ]);
+    const companyById = new Map(localizedCompanies.map((c) => [c.id, c.name] as const));
+    const customerById = new Map(localizedCustomers.map((c) => [c.id, c.customer_name] as const));
+    for (const r of rows) {
+      const companyName = r.companyId ? companyById.get(r.companyId) : null;
+      if (companyName) r.companyName = companyName;
+      const customerName = r.customerId ? customerById.get(r.customerId) : null;
+      if (customerName) r.customerName = customerName;
     }
 
     // Batch 3 — Branch / City / Country display labels are composite strings ("Quetta (QTA)",
     // "Pakistan"), not single record fields, so localize them with the phrase translator:
     // approved place/business terms translate, codes and unknown proper words stay as-is.
-    const tp = await getPhraseTranslator(effectiveQuery.language);
     // Translate only the human-readable NAME, never a trailing "(CODE)" identifier.
     const tpHead = (v: string) => {
       const s = (v ?? "").toString();

@@ -1,8 +1,7 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import postgres from "postgres";
 import { searchRecordIdsByTranslation } from "@/lib/i18n/localize-records";
 import { allocateFormSerials } from "@/lib/services/form-serials";
-import { withLocalPg, getSharedPg } from "@/lib/db/local-postgres";
+import { withLocalPg, getSharedPg, leasePg } from "@/lib/db/local-postgres";
 
 function getDbUrl(): string {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
@@ -318,7 +317,7 @@ export class CompaniesRepository {
 
     if (localDbUrl) {
       // Read path borrows the process-lifetime pool (a fresh connection per call cost ~2–5 s).
-      const localSql = getSharedPg() ?? postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = getSharedPg() ?? leasePg(localDbUrl);
       const pooled = localSql === getSharedPg();
       try {
         let whereClause = localSql`deleted_at IS NULL`;
@@ -389,7 +388,7 @@ export class CompaniesRepository {
     const localDbUrl = getDbUrl();
     if (localDbUrl) {
       // Read path borrows the process-lifetime pool (a fresh connection per call cost ~2–5 s).
-      const localSql = getSharedPg() ?? postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = getSharedPg() ?? leasePg(localDbUrl);
       const pooled = localSql === getSharedPg();
       try {
         const rows = await localSql`
@@ -422,7 +421,7 @@ export class CompaniesRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = await localSql`
           INSERT INTO public.companies (
@@ -524,7 +523,7 @@ export class CompaniesRepository {
 
     if (localDbUrl) {
       // A single auto-committed UPDATE — borrowed from the shared pool (fresh connection ≈ 2–5 s).
-      const localSql = getSharedPg() ?? postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = getSharedPg() ?? leasePg(localDbUrl);
       const pooled = localSql === getSharedPg();
       try {
         const rows = await localSql`
@@ -616,7 +615,7 @@ export class CompaniesRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         await localSql`
           UPDATE public.companies SET deleted_at = ${now}, updated_at = ${now}, is_active = false

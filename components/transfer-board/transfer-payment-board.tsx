@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { keepRows, lastRows } from "@/lib/api/last-rows";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
@@ -81,25 +82,32 @@ export function TransferPaymentBoard({ kind, classicHref, transfer = false }: { 
   const [stage, setStage] = useState<GoodsStage | "">("");
   const [historyRow, setHistoryRow] = useState<BoardRow | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const rowsKey = `transfer-board:${kind}:${lang}:${transfer ? 1 : 0}`;
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError("");
     try {
       const res = await fetch(`/api/erp/transfer-board?kind=${kind}&lang=${lang}${transfer ? "&all=1" : ""}`, { cache: "no-store", headers: { "x-erp-lang": lang } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.error?.message || body?.message || String(res.status));
       const data = body?.data ?? body;
-      setRows(Array.isArray(data.rows) ? data.rows : []);
-      setViewer(data.viewer ?? "branch");
+      const fresh = { rows: (Array.isArray(data.rows) ? data.rows : []) as BoardRow[], viewer: (data.viewer ?? "branch") as BoardViewer };
+      keepRows(rowsKey, fresh);
+      setRows(fresh.rows);
+      setViewer(fresh.viewer);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [kind, lang, transfer]);
+  }, [kind, lang, transfer, rowsKey]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const kept = lastRows<{ rows: BoardRow[]; viewer: BoardViewer }>(rowsKey);
+    if (kept) { setRows(kept.rows); setViewer(kept.viewer); setLoading(false); }
+    void load(Boolean(kept));
+  }, [load, rowsKey]);
 
   // Super Admin may look at the panels as a Country or Branch Admin would; other roles see only their own view.
   const activeView: BoardViewer = viewer === "super" ? (viewAs ?? "super") : viewer;

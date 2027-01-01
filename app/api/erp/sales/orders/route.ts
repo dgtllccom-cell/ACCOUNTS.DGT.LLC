@@ -54,7 +54,13 @@ async function attachSalesOrderTranslations(rows: any[]) {
   }
   return rows;
 }
-async function ensureTableExists() {
+/** The three columns below are checked once per server start; the list used to wait for them on every opening. */
+let salesOrderColumns: Promise<void> | null = null;
+function ensureTableExists(): Promise<void> {
+  salesOrderColumns ??= addMissingSalesOrderColumns();
+  return salesOrderColumns;
+}
+async function addMissingSalesOrderColumns() {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) return;
 

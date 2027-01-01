@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withReadPg } from "@/lib/db/local-postgres";
 import { buildBillPayment } from "@/lib/services/purchase-loading-payment-service";
 import { parseJsonish } from "@/lib/stock-journal/model";
 import { getRequestLanguage } from "@/lib/i18n/server";
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
     const scopedCountryBranchIds = !session.isSuperAdmin && session.countryBranchIds.length > 0 ? session.countryBranchIds : null;
     const scopedCityBranchIds = !session.isSuperAdmin && session.cityBranchIds.length > 0 ? session.cityBranchIds : null;
 
-    const data = await withLocalPg(async (sql) => {
+    const data = await withReadPg(async (sql) => {
       const pos = await sql`
         select po.id::text as id, po.country_id::text as country_id, po.dest_country_id::text as dest_country_id,
                po.city_branch_id::text as city_branch_id, po.purchase_order_no, po.currency_code, po.purchase_currency, po.exchange_rate, po.order_total, po.total_goods_original,
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
         limit 400`;
       const ids = pos.map((p: any) => p.id as string);
       if (!ids.length) return { pos, loadings: [] as any[], payments: [] as any[] };
-      const loadings = await sql`
+      const [loadings, payments] = await Promise.all([sql`
         select id::text as id, purchase_order_id::text as purchase_order_id, loading_record_no, container_number, vehicle_no,
                -- selling loaded goods lowers loaded_quantity (stock still in hand); what was loaded, and is owed, stays the original quantity
                greatest(coalesce(loaded_quantity, 0), case when report_payload->>'loadedQuantity' ~ '^[0-9]+(\\.[0-9]+)?$' then (report_payload->>'loadedQuantity')::numeric else 0 end) as loaded_quantity, net_weight, gross_weight,
@@ -63,12 +63,12 @@ export async function GET(request: NextRequest) {
                loading_status, report_payload, created_at
         from public.purchase_loading_records
         where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and (${preview} or greatest(coalesce(loaded_quantity, 0), case when report_payload->>'loadedQuantity' ~ '^[0-9]+(\\.[0-9]+)?$' then (report_payload->>'loadedQuantity')::numeric else 0 end) > 0)
-        order by created_at asc, id asc`;
-      const payments = await sql`
+        order by created_at asc, id asc`,
+      sql`
         select purchase_order_id::text as purchase_order_id, loading_record_id::text as loading_record_id, amount, currency_code, exchange_rate, base_currency_amount,
                to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount
         from public.purchase_order_payments pop
-        where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and status = 'posted' and kind::text = 'remaining'`;
+        where purchase_order_id = any(${ids}::uuid[]) and deleted_at is null and status = 'posted' and kind::text = 'remaining'`]);
       return { pos, loadings: loadings as any[], payments: payments as any[] };
     });
 

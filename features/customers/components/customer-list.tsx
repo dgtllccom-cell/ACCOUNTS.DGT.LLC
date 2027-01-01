@@ -47,6 +47,7 @@ import { Party360Modal } from "./party-360-modal";
 import { UniversalPartyDirectoryReport } from "./universal-party-directory-report";
 import { SendToCustomerModal } from "./send-to-customer-modal";
 import { apiGet, apiDelete } from "@/lib/api/client";
+import { keepRows, lastRows } from "@/lib/api/last-rows";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { getLabel } from "./translations";
 import { t } from "@/lib/i18n/ui";
@@ -341,14 +342,15 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
   }, [searchParams]);
 
   // Fetch customers from API
-  const loadCustomers = async () => {
-    setLoading(true);
+  const loadCustomers = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const res = await apiGet<{ customers: CustomerRow[] }>(
         `/api/erp/customers?limit=300&lang=${encodeURIComponent(lang || "en")}`
       );
       setCustomers(res.customers ?? []);
+      keepRows(`customers:${lang || "en"}`, res.customers ?? []);
     } catch (e: any) {
       setError(e.message || "Failed to load customer registry.");
     } finally {
@@ -357,7 +359,9 @@ export function CustomerList({ lang: langProp }: { lang: SupportedLanguage }) {
   };
 
   useEffect(() => {
-    void loadCustomers();
+    const kept = lastRows<CustomerRow[]>(`customers:${lang || "en"}`);
+    if (kept) { setCustomers(kept); setLoading(false); }
+    void loadCustomers(Boolean(kept));
   }, [lang]);
 
   // Close active dropdowns and row menus on outside click
