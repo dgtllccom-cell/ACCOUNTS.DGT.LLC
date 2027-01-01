@@ -21,6 +21,7 @@ import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-stat
 import { LsTopBar, lsBtn } from "./loading-statement-chrome";
 import { PdAccountsCard, PdBillReport, PdBranchCard, PdCards, PdHistory, PdRoleChip, PdSummaryCard, type PdEntry, type PdGoods } from "./purchase-loading-bill-detail";
 import { billDetailMoney, groupLoadingEntries, loadingShareAmounts } from "@/lib/purchases/loading-bill-detail";
+import { loadingPaidAmounts, useLoadingPay } from "@/lib/purchases/loading-pay";
 import { LoadingPapers, type LoadingPapersRequest } from "@/components/bill-check/loading-papers";
 import { LoadingAdvicePrintViewer, type LoadingPrintRequest } from "./loading-advice-print-viewer";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
@@ -766,8 +767,6 @@ export function LoadDetailsModal({
   // Lane state of every saved row: drives the Action column (Send to / Transfer / Track).
   const [laneStates, setLaneStates] = useState<Record<string, LaneState>>({});
   const [laneKnown, setLaneKnown] = useState(false);
-  /** What each loading really owes: value, advance allocated, Remaining paid, outstanding (same figures as the Remaining Payment screen). */
-  const [loadingPay, setLoadingPay] = useState<Record<string, { value: number; advance: number; paid: number; outstanding: number }>>({});
   const [laneBusy, setLaneBusy] = useState(false);
   const [laneError, setLaneError] = useState("");
   const [laneSel, setLaneSel] = useState<Set<string>>(new Set());
@@ -780,24 +779,8 @@ export function LoadDetailsModal({
   const historyIdsKey = history.map((h) => h.id).join(",");
   useEffect(() => { void refreshLane(historyIdsKey ? historyIdsKey.split(",") : []); }, [historyIdsKey, refreshLane]);
 
-  const payBillNo = String(record.purchase_order_no || "");
-  useEffect(() => {
-    if (!payBillNo) return;
-    let off = false;
-    void (async () => {
-      try {
-        const res = await fetch(`/api/erp/purchases/remaining-due?orderNo=${encodeURIComponent(payBillNo)}&includeSettled=1`, { cache: "no-store" });
-        if (!res.ok) return;
-        const json = await res.json();
-        const bill = (json?.data?.bills ?? json?.bills ?? []).find((b: any) => b.billNo === payBillNo);
-        if (!bill || off) return;
-        const next: Record<string, { value: number; advance: number; paid: number; outstanding: number }> = {};
-        for (const l of bill.loadings ?? []) next[String(l.id)] = { value: Number(l.value || 0), advance: Number(l.advanceAllocated || 0), paid: Number(l.paid || 0), outstanding: Number(l.outstanding || 0) };
-        setLoadingPay(next);
-      } catch { /* the quantity-share figures stay */ }
-    })();
-    return () => { off = true; };
-  }, [payBillNo, history.length]);
+  /** What each loading really owes: value, advance allocated, Remaining paid, outstanding (same figures as the Remaining Payment screen). */
+  const loadingPay = useLoadingPay(String(record.purchase_order_no || ""), `${history.length}`);
   const laneHref = (p: { laneIds?: string[]; action?: "transfer"; focus?: string }) => laneReportHref({ purchaseOrderId: record.purchase_order_id, ...p });
   /** Make sure every given loading row has its lane row (older loads join on first look) and return the lane ids. */
   async function resolveLaneIds(loadingIds: string[]): Promise<string[]> {
@@ -910,17 +893,7 @@ export function LoadDetailsModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [poRow, localCurrency, contractPurchaseCurrency, totalQuantity]);
 
-  /** Amounts of a set of containers: the quantity share, with Paid / Remaining taken from what was really paid against those loadings. */
-  const shareAmounts = (ids: string[], qty: number) => {
-    const base = loadingShareAmounts(billMoney, qty);
-    const parts = ids.map((id) => loadingPay[id]);
-    if (!parts.length || parts.some((x) => !x)) return base;
-    const sum = (f: (x: { value: number; advance: number; paid: number; outstanding: number }) => number) => parts.reduce((t, x) => t + f(x), 0);
-    const rate = billMoney.rate || 1;
-    const paid = sum((x) => x.advance + x.paid);
-    const remaining = sum((x) => x.outstanding);
-    return { ...base, paid, paidFinal: paid * rate, remaining, remainingFinal: remaining * rate };
-  };
+  const shareAmounts = (ids: string[], qty: number) => loadingPaidAmounts(billMoney, loadingPay, ids, qty);
 
   const selectedWeightProfile = loadingWeightProfile(goods, form, goodsName);
   const automaticWeights = goodsLines.length ? linesWeights(allGoodsLines, goods, form) : loadingWeights(quantityNo, selectedWeightProfile, oneQtyKgs, oneEmptyKgs);

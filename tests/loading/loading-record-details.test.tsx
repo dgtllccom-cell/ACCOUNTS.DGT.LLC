@@ -39,7 +39,8 @@ describe("Purchase Loading Booking: one bill", () => {
     expect(q).toMatchObject({ billId: "o13", docType: "commercial_invoice", loading: { quantity: 920, containers: ["TGHU2000184", "TGHU2000212"], loadingDate: "2026-12-23" } });
   });
   it("lists one entry per loading with its own print, without the empty record", async () => {
-    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ok: true, data: {} }))) as never;
+    globalThis.fetch = vi.fn(async (u: unknown) => new Response(JSON.stringify({ ok: true, data: String(u).includes("remaining-due") ? { bills: [{ billNo: "AE-001-0013", loadings: [
+      { id: "PLR-00000013", value: 55200, advanceAllocated: 11040, paid: 20000, outstanding: 24160 }, { id: "PLR-00000017", value: 55200, advanceAllocated: 11040, paid: 0, outstanding: 44160 }] }] } : {} }))) as never;
     const { PurchaseLoadingPaymentStatement } = await import("@/features/purchases/components/purchase-loading-payment-statement") as any;
     const host = document.createElement("div"); document.body.append(host); const edited = vi.fn();
     const group = { poRow: order, form: order.form_data.form, records, realRecords: records, totalContractQty: 23000, totalContractGrossWeight: 1150000, totalContractNetWeight: 1150000, totalContractAmount: 2760000, currency: "USD", totalLoadedQty: 1380 };
@@ -55,9 +56,13 @@ describe("Purchase Loading Booking: one bill", () => {
     expect(view.querySelectorAll('[data-testid="lrd-container-row"]').length).toBe(0);
     // the entry line has no container number; + shows the containers with their numbers
     expect(plus[1].closest("tr")!.textContent).not.toContain("TGHU"); expect(plus[1].closest("tr")!.textContent).toContain("2 containers");
+    // the money of this loading: 920 of 23,000 bags of a 2,760,000 USD bill, and what was really paid on its two containers
+    const top = plus[1].closest("tr")!.textContent!;
+    expect(top).toContain("110,400.00 USD"); expect(top).toContain("405,720.00 AED"); expect(top).toContain("42,080.00 USD"); expect(top).toContain("68,320.00 USD");
     await act(async () => { plus[1].click(); });
     const inner = view.querySelectorAll('[data-testid="lrd-container-row"]'); expect(inner.length).toBe(2);
     expect(inner[0].textContent).toContain("TGHU2000184"); expect(inner[1].textContent).toContain("TGHU2000212");
+    expect(inner[0].textContent).toContain("55,200.00 USD"); expect(inner[0].textContent).toContain("31,040.00 USD"); expect(inner[1].textContent).toContain("44,160.00 USD");
     expect(inner[0].querySelectorAll('button[aria-label="Loading actions"]').length).toBe(1);
     await act(async () => { plus[1].closest("tr")!.querySelector<HTMLButtonElement>('button[aria-label="Loading actions"]')!.click(); });
     const menu = document.querySelector('[data-testid="lrd-entry-menu"]')!;

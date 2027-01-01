@@ -7,6 +7,7 @@ import { SavedText } from "@/components/i18n/saved-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPaper } from "@/components/accounts/account-paper";
 import { AccountsTable } from "@/components/accounts/accounts-table";
+import { decideWaitingAccount, isWaiting, waitingFirst } from "@/features/accounts/components/account-acceptance";
 import { RowMenu } from "@/components/bill-check/check-table";
 import { createPortal } from "react-dom";
 import { DownloadActionIcon } from "@/components/ui/download-action-icon";
@@ -351,6 +352,11 @@ export function AccountSetupReport({
     }
   }
 
+  async function acceptRow(accountId: string) {
+    const wrong = await decideWaitingAccount(accountId, "accept", t(lang, "accw.failed", "It was not saved."));
+    if (wrong) window.alert(wrong); else await fetchReport();
+  }
+
   const [portalNode, setPortalNode] = useState<HTMLElement | null>(null);
   const [titlePortalNode, setTitlePortalNode] = useState<HTMLElement | null>(null);
 
@@ -447,7 +453,7 @@ export function AccountSetupReport({
   const nameMatches = (r: AccountRow, q: string) => (searchNames.get(r.accountId) ?? "").includes(q);
 
   /* Filtered rows */
-  const filtered = useMemo(() => rows.filter(r => {
+  const filtered = useMemo(() => waitingFirst(rows.filter(r => {
     if (accNo) {
       const q = accNo.toLowerCase();
       if (searchField === "all") {
@@ -479,7 +485,7 @@ export function AccountSetupReport({
     if (dateTo && r.createdAt && new Date(r.createdAt) > new Date(`${dateTo}T23:59:59`)) return false;
 
     return true;
-  }), [rows, searchNames, lang, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
+  })), [rows, searchNames, lang, accNo, searchField, accName, country, branch, accType, subType, statusFilter, currencyFilter, dateFrom, dateTo]);
 
   // Design only: Gmail-style paging (25/50/100) over the already filtered rows.
   const [pageSize, setPageSize] = useState(25);
@@ -1055,6 +1061,7 @@ export function AccountSetupReport({
           title={t(lang, "asr.register_title", "Chart of Accounts Register")} empty={errorMsg || t(lang, "asr.no_accounts", "No accounts found matching the criteria.")} onOpen={(r) => router.push(`/dashboard/accounts/view?accountId=${r.accountId}`)}
           number={(r) => <AccountNumbersPopover code={r.accountCode} levels={(r as AccountRow).serialLevels} labels={{ account: t(lang, "asr2.lvl_account", "Account No."), branch: t(lang, "asr2.lvl_branch", "Branch No."), country: t(lang, "asr2.lvl_country", "Country No."), super_admin: t(lang, "asr2.lvl_global", "Global No.") }} />}
           actions={(r) => <RowMenu label={`${r.accountCode} · ${r.accountName}`} testId="coa-row-menu" items={[
+            ...(isWaiting(r.status) ? [{ label: t(lang, "accw.accept", "Accept"), icon: <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />, strong: true, onSelect: () => void acceptRow(r.accountId) }] : []),
             { label: t(lang, "asr.view", "View"), icon: <Eye className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/accounts/view?accountId=${r.accountId}`) },
             { label: t(lang, "asr.edit", "Edit"), icon: <Edit3 className="h-3.5 w-3.5" aria-hidden />, onSelect: () => { if (onEditAccount) onEditAccount(r.accountId); else router.push(`/dashboard/accounts/setup?accountId=${r.accountId}&mode=edit`); } },
             { label: t(lang, "roz.ledger", "Ledger"), icon: <BookOpen className="h-3.5 w-3.5" aria-hidden />, onSelect: () => router.push(`/dashboard/ledger/detailed?account=${encodeURIComponent(r.accountCode)}`) },

@@ -113,6 +113,8 @@ export async function GET(request: NextRequest) {
           x.candidate_id,x.kind,x.payment_amount,x.payment_currency,x.applied_original,
           case when x.is_bill or e.source_transaction_type=any(${billTypes}::text[]) then 'bill'
                when e.source_transaction_type=any(${paymentTypes}::text[]) and x.linked then 'payment'
+               -- a local purchase payment is posted without a type on its voucher; the payment row itself links the voucher to the bill
+               when ${area === "purchase"} and b.source='local' and x.linked and x.candidate_id<>e.id::text and e.source_transaction_type is null and e.source_transaction_id is null then 'payment'
                else 'unknown' end as role,
           e.id::text as journal_id,e.entry_date::text as entry_date,e.posted_at::text,e.voucher_no,
           e.status='posted' and e.posted_at is not null and x.linked as verified,

@@ -2,6 +2,12 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lrd.gross_net_tare"
+  | "lrd.w_gross"
+  | "lrd.w_net"
+  | "lrd.w_tare"
+  | "lrd.c_amount"
+  | "lrd.c_paid"
   | "lrd.c_loading_no"
   | "lrd.delete_failed"
   | "cview.v_branch"
@@ -13176,6 +13182,7 @@ export type UiKey =
   | "asr.col_branch_serial" | "asr.col_category" | "asr.col_country_serial" | "asr.col_current_balance"
   | "asr.col_customer_account" | "asr.col_manual_ref" | "asr.col_opening_credit" | "asr.col_opening_debit"
   | "asr.col_owner" | "asr.col_parent_account" | "asr.col_sad_code" | "asr.countries" | "asr.country"
+  | "accw.waiting" | "accw.hint" | "accw.prepared_by" | "accw.accept" | "accw.reject" | "accw.edit" | "accw.accepted" | "accw.rejected" | "accw.confirm_reject" | "accw.in_chain" | "accw.no_right" | "accw.send" | "accw.failed" | "act.waiting"
   | "asr.currency" | "asr.customers" | "asr.dashboard" | "asr.edit" | "asr.excel" | "asr.expense_accounts"
   | "asr.finance" | "asr.generated_on" | "asr.loading" | "asr.new_account" | "asr.new_account_entry"
   | "asr.new_this_month" | "asr.no_accounts" | "asr.of" | "asr.pdf" | "asr.print" | "asr.print_title"
@@ -23386,6 +23393,12 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lrd.gross_net_tare": "Gross · Net · Tare (kg)",
+  "lrd.w_gross": "Gross",
+  "lrd.w_net": "Net",
+  "lrd.w_tare": "Tare",
+  "lrd.c_amount": "Amount of this loading",
+  "lrd.c_paid": "Paid",
   "lrd.c_loading_no": "Loading no.",
   "lrd.delete_failed": "The loading could not be deleted.",
   "cview.v_branch": "Branch",
@@ -38107,6 +38120,20 @@ const en: Dict = {
   "asr.currency": "Currency",
   "asr.customers": "Customers",
   "asr.dashboard": "Dashboard",
+  "accw.waiting": "Waiting for acceptance",
+  "accw.hint": "Check the details. No entry can be made on this account until it is accepted.",
+  "accw.prepared_by": "Prepared by",
+  "accw.accept": "Accept",
+  "accw.reject": "Refuse",
+  "accw.edit": "Edit",
+  "accw.accepted": "Accepted. The account is active.",
+  "accw.rejected": "Refused. The account is archived.",
+  "accw.confirm_reject": "Refuse this account? It will be archived.",
+  "accw.in_chain": "This account is decided in Shipping Line account approvals.",
+  "accw.no_right": "Your login cannot accept accounts.",
+  "accw.send": "Save for acceptance (red)",
+  "accw.failed": "It was not saved.",
+  "act.waiting": "To accept",
   "asr.edit": "Edit",
   "asr.excel": "Excel",
   "asr.expense_accounts": "Expense Accounts",
@@ -61234,6 +61261,12 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lrd.gross_net_tare": "کل · خالص · ٹیئر (کلو)",
+  "lrd.w_gross": "کل وزن",
+  "lrd.w_net": "خالص وزن",
+  "lrd.w_tare": "ٹیئر",
+  "lrd.c_amount": "اس لوڈنگ کی رقم",
+  "lrd.c_paid": "ادا شدہ",
   "lrd.c_loading_no": "لوڈنگ نمبر",
   "lrd.delete_failed": "لوڈنگ حذف نہیں ہو سکی۔",
   "cview.v_branch": "برانچ",
@@ -75858,6 +75891,20 @@ const ur: Dict = {
   "asr.currency": "کرنسی",
   "asr.customers": "کسٹمرز",
   "asr.dashboard": "ڈیش بورڈ",
+  "accw.waiting": "قبول ہونے کا انتظار",
+  "accw.hint": "تفصیل دیکھ لیں۔ قبول ہونے تک اس اکاؤنٹ میں کوئی انٹری نہیں ہو سکتی۔",
+  "accw.prepared_by": "تیار کیا",
+  "accw.accept": "قبول کریں",
+  "accw.reject": "رد کریں",
+  "accw.edit": "ترمیم",
+  "accw.accepted": "قبول ہو گیا۔ اکاؤنٹ فعال ہے۔",
+  "accw.rejected": "رد ہو گیا۔ اکاؤنٹ بند کر دیا گیا۔",
+  "accw.confirm_reject": "کیا یہ اکاؤنٹ رد کرنا ہے؟ یہ بند ہو جائے گا۔",
+  "accw.in_chain": "اس اکاؤنٹ کا فیصلہ شپنگ لائن اکاؤنٹ منظوری میں ہوتا ہے۔",
+  "accw.no_right": "آپ کے لاگ اِن کو اکاؤنٹ قبول کرنے کی اجازت نہیں۔",
+  "accw.send": "قبولیت کے لیے محفوظ کریں (لال)",
+  "accw.failed": "یہ محفوظ نہیں ہوا۔",
+  "act.waiting": "قبول کریں",
   "asr.edit": "ترمیم",
   "asr.excel": "ایکسل",
   "asr.expense_accounts": "اخراجاتی اکاؤنٹس",
@@ -99049,6 +99096,12 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lrd.gross_net_tare": "الإجمالي · الصافي · الفارغ (كغ)",
+  "lrd.w_gross": "الإجمالي",
+  "lrd.w_net": "الصافي",
+  "lrd.w_tare": "الفارغ",
+  "lrd.c_amount": "مبلغ هذا التحميل",
+  "lrd.c_paid": "المدفوع",
   "lrd.c_loading_no": "رقم التحميل",
   "lrd.delete_failed": "تعذر حذف التحميل.",
   "cview.v_branch": "فرع",
@@ -113623,6 +113676,20 @@ const ar: Dict = {
   "asr.currency": "العملة",
   "asr.customers": "العملاء",
   "asr.dashboard": "لوحة التحكم",
+  "accw.waiting": "بانتظار القبول",
+  "accw.hint": "تحقق من التفاصيل. لا يمكن إجراء أي قيد على هذا الحساب حتى يتم قبوله.",
+  "accw.prepared_by": "أعدّه",
+  "accw.accept": "قبول",
+  "accw.reject": "رفض",
+  "accw.edit": "تعديل",
+  "accw.accepted": "تم القبول. الحساب نشط.",
+  "accw.rejected": "تم الرفض. تمت أرشفة الحساب.",
+  "accw.confirm_reject": "هل تريد رفض هذا الحساب؟ ستتم أرشفته.",
+  "accw.in_chain": "يُبت في هذا الحساب ضمن موافقات حسابات خط الشحن.",
+  "accw.no_right": "لا يملك حسابك صلاحية قبول الحسابات.",
+  "accw.send": "حفظ بانتظار القبول (أحمر)",
+  "accw.failed": "لم يتم الحفظ.",
+  "act.waiting": "بانتظار القبول",
   "asr.edit": "تعديل",
   "asr.excel": "إكسل",
   "asr.expense_accounts": "حسابات المصروفات",
@@ -136865,6 +136932,12 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lrd.gross_net_tare": "ناخالص · خالص · تاره (کیلو)",
+  "lrd.w_gross": "ناخالص",
+  "lrd.w_net": "خالص",
+  "lrd.w_tare": "تاره",
+  "lrd.c_amount": "مبلغ این بارگیری",
+  "lrd.c_paid": "پرداخت‌شده",
   "lrd.c_loading_no": "شماره بارگیری",
   "lrd.delete_failed": "بارگیری حذف نشد.",
   "cview.v_branch": "شعبه",
@@ -151438,6 +151511,20 @@ const fa: Dict = {
   "asr.currency": "ارز",
   "asr.customers": "مشتریان",
   "asr.dashboard": "داشبورد",
+  "accw.waiting": "در انتظار پذیرش",
+  "accw.hint": "جزئیات را بررسی کنید. تا زمان پذیرش، هیچ ثبتی در این حساب ممکن نیست.",
+  "accw.prepared_by": "تهیه‌کننده",
+  "accw.accept": "پذیرش",
+  "accw.reject": "رد کردن",
+  "accw.edit": "ویرایش",
+  "accw.accepted": "پذیرفته شد. حساب فعال است.",
+  "accw.rejected": "رد شد. حساب بایگانی شد.",
+  "accw.confirm_reject": "این حساب رد شود؟ بایگانی خواهد شد.",
+  "accw.in_chain": "تصمیم این حساب در تأیید حساب‌های خط کشتیرانی گرفته می‌شود.",
+  "accw.no_right": "ورود شما اجازه پذیرش حساب را ندارد.",
+  "accw.send": "ذخیره برای پذیرش (قرمز)",
+  "accw.failed": "ذخیره نشد.",
+  "act.waiting": "منتظر پذیرش",
   "asr.edit": "ویرایش",
   "asr.excel": "اکسل",
   "asr.expense_accounts": "حساب‌های هزینه",
@@ -174680,6 +174767,12 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lrd.gross_net_tare": "ټول · خالص · تاره (کیلو)",
+  "lrd.w_gross": "ټول وزن",
+  "lrd.w_net": "خالص وزن",
+  "lrd.w_tare": "تاره",
+  "lrd.c_amount": "د دې بارولو پیسې",
+  "lrd.c_paid": "ورکړل شوي",
   "lrd.c_loading_no": "د بارولو شمېره",
   "lrd.delete_failed": "بارول حذف نه شول.",
   "cview.v_branch": "څانګه",
@@ -189251,6 +189344,20 @@ const ps: Dict = {
   "asr.currency": "اسعارې",
   "asr.customers": "پیرودونکي",
   "asr.dashboard": "ډشبورډ",
+  "accw.waiting": "د منلو په تمه",
+  "accw.hint": "جزئیات وګورئ. تر منلو پورې په دې حساب کې هېڅ ثبت نه شي کېدای.",
+  "accw.prepared_by": "چمتو کوونکی",
+  "accw.accept": "ومنئ",
+  "accw.reject": "رد یې کړئ",
+  "accw.edit": "سمون",
+  "accw.accepted": "ومنل شو. حساب فعال دی.",
+  "accw.rejected": "رد شو. حساب آرشیف شو.",
+  "accw.confirm_reject": "دا حساب رد کړئ؟ آرشیف به شي.",
+  "accw.in_chain": "د دې حساب پرېکړه د بار وړلو کرښې د حسابونو په منظورۍ کې کېږي.",
+  "accw.no_right": "ستاسو ننوتل د حساب منلو اجازه نه لري.",
+  "accw.send": "د منلو لپاره خوندي کړئ (سور)",
+  "accw.failed": "خوندي نه شو.",
+  "act.waiting": "د منلو په تمه",
   "asr.edit": "سمون",
   "asr.excel": "اکسل",
   "asr.expense_accounts": "د لګښت حسابونه",
