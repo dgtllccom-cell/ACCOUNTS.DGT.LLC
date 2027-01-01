@@ -21,7 +21,7 @@ export default async function LocalPurchaseTransferPaymentPage({ searchParams }:
   const path = "/dashboard/purchase/local-purchase-transfer-payment";
   // The board is the page's design; a bill opened from the register (billId) and ?view=classic keep the classic page.
   if (view !== "classic" && !billId && !highlight) {
-    return <div className="w-full px-3 py-4 sm:px-6"><TransferPaymentBoard kind="local_purchase" classicHref={`${path}?view=classic`} /></div>;
+    return <div className="w-full px-3 py-4 sm:px-6"><TransferPaymentBoard transfer kind="local_purchase" classicHref={`${path}?view=classic`} /></div>;
   }
 
   const matchesBranchScope = (b: any) => {

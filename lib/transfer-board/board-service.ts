@@ -26,7 +26,7 @@ function payment(p: Any, kindKey = "kind", dateKey = "entry_date"): BoardPayment
   return { date: day(p[dateKey] ?? p.created_at), kind: str(p[kindKey]), amount: round2(num(p.amount)), currency: str(p.currency_code).toUpperCase(), ref: first(p.reference_no, p.manual_reference_number, p.super_admin_serial) };
 }
 
-async function purchaseBookings(sql: Sql, session: ErpSession, id?: string): Promise<BoardRow[]> {
+async function purchaseBookings(sql: Sql, session: ErpSession, id?: string, all = false): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
     select po.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, ci.code as city_branch_code, cb.code as country_branch_code, pr.full_name as user_name,
@@ -44,7 +44,7 @@ async function purchaseBookings(sql: Sql, session: ErpSession, id?: string): Pro
     left join public.country_branches cb on cb.id = po.country_branch_id
     left join public.city_branches ci on ci.id = po.city_branch_id
     left join public.profiles pr on pr.id = po.created_by
-    where po.deleted_at is null and ${id ? sql`po.id = ${id}::uuid` : sql`po.ledger_posting_status in ('posted', 'transferred')`} and (${sqlScopeCondition(sql, scope, "po")})
+    where po.deleted_at is null and ${id ? sql`po.id = ${id}::uuid` : all ? sql`lower(coalesce(to_jsonb(po)->>'status', '')) not in ('cancelled', 'canceled', 'void', 'rejected')` : sql`po.ledger_posting_status in ('posted', 'transferred')`} and (${sqlScopeCondition(sql, scope, "po")})
     order by po.created_at desc limit 1000`;
   return (rows as Any[]).map((po) => {
     const data = json(po.form_data);
@@ -77,7 +77,7 @@ async function purchaseBookings(sql: Sql, session: ErpSession, id?: string): Pro
     const billQty = num(totals.totalQty ?? totals.totalQuantity) || goods.reduce((s, g) => s + num(g.qtyNo), 0);
     const no = first(po.purchase_order_no, wf.systemBillNumber);
     return {
-      id: String(po.id), kind: "purchase_booking", bookingNo: no, billNo: first(wf.manualBillNumber, form.billNo, no),
+      id: String(po.id), posted: ["posted", "transferred"].includes(str(po.ledger_posting_status).toLowerCase()), kind: "purchase_booking", bookingNo: no, billNo: first(wf.manualBillNumber, form.billNo, no),
       superSerial: first(po.super_admin_serial_number, wf.superAdminSerialNo), countrySerial: first(po.country_transaction_serial_number, wf.countrySerialNo),
       branchSerial: first(po.branch_transaction_serial_number, wf.branchSerialNo), date: day(form.purchaseDate || po.created_at),
       countryId: str(po.country_id), countryName: first(po.country_name, form.branchCountry), branchId: str(po.city_branch_id || po.country_branch_id),
@@ -107,7 +107,7 @@ async function purchaseBookings(sql: Sql, session: ErpSession, id?: string): Pro
   });
 }
 
-async function localPurchases(sql: Sql, session: ErpSession, id?: string): Promise<BoardRow[]> {
+async function localPurchases(sql: Sql, session: ErpSession, id?: string, all = false): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
     select lp.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, pr.full_name as user_name,
@@ -124,7 +124,7 @@ async function localPurchases(sql: Sql, session: ErpSession, id?: string): Promi
     left join public.profiles pr on pr.id = lp.created_by
     left join lateral (select ea.name, ea.code from public.enterprise_accounts ea where ea.deleted_at is null and (ea.id::text = lp.purchase_account_no or ea.code = lp.purchase_account_no) limit 1) dr on true
     left join lateral (select ea.name, ea.code from public.enterprise_accounts ea where ea.deleted_at is null and (ea.id::text = coalesce(lp.sales_account_no, lp.broker_account_no) or ea.code = coalesce(lp.sales_account_no, lp.broker_account_no)) limit 1) cr on true
-    where lp.deleted_at is null and ${id ? sql`lp.id = ${id}::uuid` : sql`lower(coalesce(lp.status, '')) in ('posted', 'transferred', 'paid')`} and (${sqlScopeCondition(sql, scope, "lp")})
+    where lp.deleted_at is null and ${id ? sql`lp.id = ${id}::uuid` : all ? sql`lower(coalesce(lp.status, '')) not in ('cancelled', 'canceled', 'void', 'rejected')` : sql`lower(coalesce(lp.status, '')) in ('posted', 'transferred', 'paid')`} and (${sqlScopeCondition(sql, scope, "lp")})
     order by lp.created_at desc limit 1000`;
   return (rows as Any[]).map((r) => {
     const payments = arr(r.payments);
@@ -142,7 +142,7 @@ async function localPurchases(sql: Sql, session: ErpSession, id?: string): Promi
     const billQty = num(r.numbers);
     const no = first(r.super_admin_serial, r.journal_serial_no, r.entry_serial);
     return {
-      id: String(r.id), kind: "local_purchase", bookingNo: no, billNo: first(r.manual_bill_no, r.contract_no, no),
+      id: String(r.id), posted: ["posted", "transferred", "paid"].includes(str(r.status).toLowerCase()), kind: "local_purchase", bookingNo: no, billNo: first(r.manual_bill_no, r.contract_no, no),
       superSerial: first(r.super_admin_serial), countrySerial: first(r.country_serial, r.country_serial_no), branchSerial: first(r.branch_serial, r.branch_serial_no),
       date: day(r.transfer_date || r.created_at), countryId: str(r.country_id), countryName: first(r.country_name),
       branchId: str(r.city_branch_id || r.country_branch_id), branchName: first(r.city_branch_name, r.country_branch_name),
@@ -163,7 +163,7 @@ async function localPurchases(sql: Sql, session: ErpSession, id?: string): Promi
   });
 }
 
-async function salesOrders(sql: Sql, session: ErpSession, local: boolean, id?: string): Promise<BoardRow[]> {
+async function salesOrders(sql: Sql, session: ErpSession, local: boolean, id?: string, all = false): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
     select so.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, ci.code as city_branch_code, cb.code as country_branch_code, pr.full_name as user_name,
@@ -181,7 +181,7 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean, id?: s
     left join public.country_branches cb on cb.id = so.country_branch_id
     left join public.city_branches ci on ci.id = so.city_branch_id
     left join public.profiles pr on pr.id = so.created_by
-    where so.deleted_at is null and ${id ? sql`so.id = ${id}::uuid` : sql`so.ledger_posting_status in ('posted', 'transferred')`}
+    where so.deleted_at is null and ${id ? sql`so.id = ${id}::uuid` : all ? sql`lower(coalesce(so.sales_status::text, '')) not in ('cancelled', 'canceled', 'void', 'rejected')` : sql`so.ledger_posting_status in ('posted', 'transferred')`}
       and (${local ? sqlLocalSalesSource(sql as any, sql`so.form_data`) : sql`not (${sqlLocalSalesSource(sql as any, sql`so.form_data`)})`})
       and (${sqlScopeCondition(sql, scope, "so")})
     order by so.created_at desc limit 1000`;
@@ -207,7 +207,7 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean, id?: s
     const no = first(so.sales_order_no);
     const kind: BoardKind = local ? "local_sales" : "sales_booking";
     return {
-      id: String(so.id), kind, bookingNo: no, billNo: first(so.manual_reference_number, form.billNo, no),
+      id: String(so.id), posted: ["posted", "transferred"].includes(str(so.ledger_posting_status).toLowerCase()), kind, bookingNo: no, billNo: first(so.manual_reference_number, form.billNo, no),
       superSerial: first(so.super_admin_serial_number, so.super_admin_serial), countrySerial: first(so.country_transaction_serial_number, so.country_serial_number),
       branchSerial: first(so.branch_transaction_serial_number, so.branch_serial_number), date: day(so.order_date || so.created_at),
       countryId: str(so.country_id), countryName: first(so.country_name, form.branchCountry), branchId: str(so.city_branch_id || so.country_branch_id),
@@ -239,11 +239,11 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean, id?: s
   });
 }
 
-/** The transferred bills of one kind; with `id`, that one bill whatever its posting status (Journal Bill Checking). */
-export async function listBoardRows(sql: Sql, session: ErpSession, kind: BoardKind, id?: string): Promise<BoardRow[]> {
-  if (kind === "purchase_booking") return purchaseBookings(sql, session, id);
-  if (kind === "local_purchase") return localPurchases(sql, session, id);
-  return salesOrders(sql, session, kind === "local_sales", id);
+/** The transferred bills of one kind; `all` adds the ones not transferred yet (cancelled bills never); with `id`, that one bill whatever its status. */
+export async function listBoardRows(sql: Sql, session: ErpSession, kind: BoardKind, id?: string, all = false): Promise<BoardRow[]> {
+  if (kind === "purchase_booking") return purchaseBookings(sql, session, id, all);
+  if (kind === "local_purchase") return localPurchases(sql, session, id, all);
+  return salesOrders(sql, session, kind === "local_sales", id, all);
 }
 
 /** Panel 1 facts about the signed-in user and their scope. */

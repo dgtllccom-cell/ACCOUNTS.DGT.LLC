@@ -604,6 +604,10 @@ export function LocalPurchaseGlobalRegisterView({
   const [loadingOf, setLoadingOf] = useState<{ id: string; line: LocalLoadingLine | null } | null>(null);
   const [flowMessage, setFlowMessage] = useState("");
   const openWindow = (kind: LocalBillKind, id: string) => { setTransferError(""); setFlowMessage(""); setShownBill({ kind, id }); };
+  // ?transferBill=<id>: the transfer page of one bill, opened from the transfer list; closing it goes back there
+  const fromList = useRef(false);
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get("transferBill"); if (id) { fromList.current = true; setShownBill({ kind: "move", id }); } }, []);
+  const leaveList = () => { if (!fromList.current) return; fromList.current = false; if (window.history.length > 1) router.back(); else router.push("/dashboard/purchase/local-purchase-transfer-payment"); };
   const rowOf = (id: string) => purchases.find((r) => r.id === id);
   const sumText = (list: FlowBill[], of: (b: FlowBill) => [string, number]) => { const by: Record<string, number> = {}; for (const b of list) { const [c, v] = of(b); by[c] = (by[c] || 0) + v; } return Object.entries(by).map(([c, v]) => `${c} ${fmt(v)}`).join(" · ") || "0.00"; };
   // one line for each bill; what the bill does not hold stays empty
@@ -871,7 +875,7 @@ export function LocalPurchaseGlobalRegisterView({
         }}
       />
 
-      {shownBill && <LocalBillWindow key={shownBill.id + shownBill.kind} id={shownBill.id} no={flowBills.find((b) => b.id === shownBill.id)?.no} kind={shownBill.kind} lang={lang} reload={billReload} busy={transferringId === shownBill.id} onClose={() => { setShownBill(null); setTransferError(""); }}
+      {shownBill && <LocalBillWindow key={shownBill.id + shownBill.kind} id={shownBill.id} no={flowBills.find((b) => b.id === shownBill.id)?.no} kind={shownBill.kind} lang={lang} reload={billReload} busy={transferringId === shownBill.id} onClose={() => { setShownBill(null); setTransferError(""); leaveList(); }}
         notice={transferError ? <div className="sc"><p role="alert" className="wrong">{transferError}</p></div> : null}
         action={(d) => {
           const bill = flowBills.find((b) => b.id === shownBill.id);

@@ -161,6 +161,16 @@ export function SalesBookingGlobalRegisterView({
     setReview({ id, allowPost, local, requestKey: newIdempotencyKey(local ? "local-sales-transfer" : "sales-booking-transfer", id) });
   };
 
+  // ?transferBill=<id>: the transfer page of one bill, opened from the transfer list; closing it goes back there
+  const fromList = useRef(false);
+  const leaveList = () => { if (!fromList.current) return; fromList.current = false; if (window.history.length > 1) router.back(); else router.push(isLocalSalesPage ? "/dashboard/sales/sales-order?transfer=1&source=local" : "/dashboard/sales/sales-order?transfer=1"); };
+  const askedBill = searchParams.get("transferBill");
+  useEffect(() => {
+    if (!askedBill) return;
+    fromList.current = true;
+    openReview(askedBill, canPostReviewedTransfer, isLocalSalesPage);
+  }, [askedBill]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Pagination (replaces bottom yellow total bar per owner design standard)
   const [pageSize, setPageSize] = useState<number>(25);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -1492,7 +1502,7 @@ export function SalesBookingGlobalRegisterView({
 
       {/* Full A4 Sales Invoice View Modal */}
       {review && (review.allowPost || review.local) && <SalesBookingTransferReport
-        open onClose={() => setReview(null)} lang={lang} order={reviewOrder ?? undefined}
+        open onClose={() => { setReview(null); leaveList(); }} lang={lang} order={reviewOrder ?? undefined}
         form={reviewOrder?.form_data?.form} goods={Array.isArray(reviewOrder?.form_data?.goodsEntries) ? reviewOrder.form_data.goodsEntries : []}
         confirmation={reviewConfirmation} busy={reviewBusy} error={reviewError} localSale={review.local}
         onPost={reviewOrder && review.allowPost && !reviewConfirmation && ((reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()))
@@ -1508,7 +1518,7 @@ export function SalesBookingGlobalRegisterView({
         } : undefined}
       />}
       {review && !review.allowPost && !review.local && <SalesBookingDocumentView
-        open onClose={() => setReview(null)} lang={lang} order={reviewOrder ?? undefined} busy={reviewBusy} error={reviewError}
+        open onClose={() => { setReview(null); leaveList(); }} lang={lang} order={reviewOrder ?? undefined} busy={reviewBusy} error={reviewError}
         onInvoice={reviewOrder ? () => { setInvoiceRow(reviewOrder); setReview(null); } : undefined}
       />}
       {invoiceRow && (
