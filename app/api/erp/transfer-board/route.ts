@@ -14,7 +14,7 @@ import type { BoardViewer } from "@/lib/transfer-board/model";
 
 /**
  * Transfer Payment board (Purchase Booking transport payment, Local Purchase, Sales Booking, Local Sales).
- *   GET ?kind=purchase_booking|local_purchase|sales_booking|local_sales
+ *   GET ?kind=purchase_booking|local_purchase|sales_booking|local_sales   (&all=1 adds the bills not transferred yet)
  * Read only, scoped to the signed-in user. Names come back in the viewer's language.
  */
 export const dynamic = "force-dynamic";
@@ -26,9 +26,10 @@ export async function GET(req: NextRequest) {
     const session = await requireErpSession();
     const kind = Kind.parse(req.nextUrl.searchParams.get("kind"));
     authorizeApiScope(session, { resource: kind === "sales_booking" || kind === "local_sales" ? "sales" : "purchases", action: "read" });
+    const all = req.nextUrl.searchParams.get("all") === "1";
     const lang = (await getRequestLanguage(z.enum(["en", "ur", "ar", "fa", "ps"]).optional().catch(undefined).parse(req.nextUrl.searchParams.get("lang") ?? undefined))) as SupportedLanguage;
     const viewer: BoardViewer = isGlobalSession(session) ? "super" : session.roles.some((r) => isCountryLevelRole(r)) ? "country" : "branch";
-    const result = await withReadPg(async (sql) => ({ rows: await listBoardRows(sql, session, kind), me: await viewerFacts(sql, session) }));
+    const result = await withReadPg(async (sql) => ({ rows: await listBoardRows(sql, session, kind, undefined, all), me: await viewerFacts(sql, session) }));
     const rows = await localizeNames(result?.rows ?? [], lang);
     return apiOk({ kind, viewer, me: result?.me ?? null, rows });
   } catch (error) {

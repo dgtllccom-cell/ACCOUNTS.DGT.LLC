@@ -166,7 +166,7 @@ describe("loading waits for the transfer; nothing is invented", () => {
   it("is not offered on a bill that is not transferred, and shows no made-up port, brand or weight", async () => {
     expect(await openMenu({ status: "draft" })).toBeNull();
     const items = [...screen.getByTestId("lp-row-menu").querySelectorAll("button")];
-    expect(items.map((x) => x.textContent)).toEqual(["Transfer to Loading", "View full bill", "Edit Purchase", "Invoice Template", "Delete"]);
+    expect(items.map((x) => x.textContent)).toEqual(["Transfer to Loading", "View full bill", "Print view", "Edit Purchase", "Delete"]);
     expect(items.some((x) => x.disabled)).toBe(false);
     const table = document.querySelector("[data-lp-bill-table]")!.textContent || "";
     for (const v of ["New York", "Jebel Ali", "32/34", "DGT"]) expect(table).not.toContain(v);

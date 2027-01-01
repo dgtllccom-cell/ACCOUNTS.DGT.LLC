@@ -135,7 +135,7 @@ export function SalesBookingGlobalRegisterView({
   const [activeAccountPopupId, setActiveAccountPopupId] = useState<string | null>(null);
   const [invoiceRow, setInvoiceRow] = useState<any | null>(null);
 
-  const [review, setReview] = useState<{ id: string; allowPost: boolean; local: boolean; requestKey: string } | null>(null);
+  const [review, setReview] = useState<{ id: string; allowPost: boolean; local: boolean; requestKey: string; /** opened as the bill's View */ viewing?: boolean; /** the booking's document instead of the bill page */ doc?: boolean } | null>(null);
   const [reviewOrder, setReviewOrder] = useState<any>(null);
   const [reviewConfirmation, setReviewConfirmation] = useState<any>(null);
   const [reviewError, setReviewError] = useState("");
@@ -146,20 +146,30 @@ export function SalesBookingGlobalRegisterView({
     if (!review?.id) return;
     const id = review.id;
     let current = true;
-    apiGet<{ order: any }>(`/api/erp/sales/orders/${encodeURIComponent(id)}${review.local || review.allowPost ? `?transfer=1${review.local ? "&source=local" : ""}` : ""}`)
+    apiGet<{ order: any }>(`/api/erp/sales/orders/${encodeURIComponent(id)}${!review.doc ? `?transfer=1${review.local ? "&source=local" : ""}` : ""}`)
       .then(({ order }) => { if (current) setReviewOrder(order); })
       .catch((error: Error) => { if (current) setReviewError(error.message); })
       .finally(() => { if (current) setReviewBusy(false); });
     return () => { current = false; };
-  }, [review?.id, review?.local, review?.allowPost]);
+  }, [review?.id, review?.local, review?.doc]);
 
-  const openReview = (id: string, allowPost: boolean, local = false) => {
+  const openReview = (id: string, allowPost: boolean, local = false, viewing = false) => {
     setReviewOrder(null);
     setReviewConfirmation(null);
     setReviewError("");
     setReviewBusy(true);
-    setReview({ id, allowPost, local, requestKey: newIdempotencyKey(local ? "local-sales-transfer" : "sales-booking-transfer", id) });
+    setReview({ id, allowPost, local, requestKey: newIdempotencyKey(local ? "local-sales-transfer" : "sales-booking-transfer", id), viewing, doc: !local && !canVerifyLocalTransfer }); // the bill page shows the accounts; without that right the booking document opens
   };
+
+  // ?transferBill=<id>: the transfer page of one bill, opened from the transfer list; closing it goes back there
+  const fromList = useRef(false);
+  const leaveList = () => { if (!fromList.current) return; fromList.current = false; if (window.history.length > 1) router.back(); else router.push(isLocalSalesPage ? "/dashboard/sales/sales-order?transfer=1&source=local" : "/dashboard/sales/sales-order?transfer=1"); };
+  const askedBill = searchParams.get("transferBill");
+  useEffect(() => {
+    if (!askedBill) return;
+    fromList.current = true;
+    openReview(askedBill, canPostReviewedTransfer, isLocalSalesPage);
+  }, [askedBill]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pagination (replaces bottom yellow total bar per owner design standard)
   const [pageSize, setPageSize] = useState<number>(25);
@@ -1140,8 +1150,12 @@ export function SalesBookingGlobalRegisterView({
                                   <ArrowRightLeft className="h-4 w-4" />{tr("Transfer / Post")}
                                 </button>
                                 <button type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start font-bold hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
-                                  disabled={!r.id} onClick={() => { close(); openReview(r.id, false); }}>
+                                  disabled={!r.id} onClick={() => { close(); openReview(r.id, !transferred && canPostReviewedTransfer, false, true); }}>
                                   <Eye className="h-4 w-4" />{tr("View")}
+                                </button>
+                                <button type="button" data-testid={`sales-row-print-view-${r.id}`} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-start font-bold hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"
+                                  disabled={!r.id} onClick={() => { close(); setInvoiceRow(r); }}>
+                                  <FileText className="h-4 w-4" />{t(lang as any, "jbc.print_view" as any, "Print view")}
                                 </button>
                                 {/* Edit opens the booking wizard on this order. A transferred (posted) booking can be corrected by an admin only. */}
                                 <button type="button" data-testid={`sales-row-edit-${r.id}`}
@@ -1375,8 +1389,8 @@ export function SalesBookingGlobalRegisterView({
                         <div className="relative inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setInvoiceRow(r)}
-                            title={tr("View Invoice")}
+                            onClick={() => (r.id && canVerifyLocalTransfer ? openReview(r.id, !transferred && canPostReviewedTransfer, true, true) : setInvoiceRow(r))}
+                            title={tr(r.id && canVerifyLocalTransfer ? "View" : "View Invoice")}
                             className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                           >
                             <Eye className="h-3.5 w-3.5" />
@@ -1398,6 +1412,13 @@ export function SalesBookingGlobalRegisterView({
                                   <ArrowRightLeft className="h-3.5 w-3.5" />{tr(transferred ? "Local Sales Transfer Verification Report" : "Transfer")}
                                 </button>
                               )}
+                              {r.id && canVerifyLocalTransfer && (
+                                <button type="button" data-testid={`sales-row-view-${r.id}`}
+                                  onClick={() => { close(); openReview(r.id, !transferred && canPostReviewedTransfer, true, true); }}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
+                                  <Eye className="h-3.5 w-3.5" />{tr("View")}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => { close(); setInvoiceRow(r); }}
@@ -1408,7 +1429,7 @@ export function SalesBookingGlobalRegisterView({
                               </button>
                               <button type="button" onClick={() => { close(); setInvoiceRow(r); }} className="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-2 cursor-pointer">
                                 <FileText className="h-3.5 w-3.5 text-emerald-600" />
-                                <span>{t(lang as any, "invtpl.menu_item" as any, "Invoice Template")}</span>
+                                <span>{t(lang as any, "jbc.print_view" as any, "Print view")}</span>
                               </button>
                               <button
                                 type="button"
@@ -1491,10 +1512,10 @@ export function SalesBookingGlobalRegisterView({
       </div>
 
       {/* Full A4 Sales Invoice View Modal */}
-      {review && (review.allowPost || review.local) && <SalesBookingTransferReport
-        open onClose={() => setReview(null)} lang={lang} order={reviewOrder ?? undefined}
+      {review && !review.doc && <SalesBookingTransferReport
+        open onClose={() => { setReview(null); leaveList(); }} lang={lang} order={reviewOrder ?? undefined}
         form={reviewOrder?.form_data?.form} goods={Array.isArray(reviewOrder?.form_data?.goodsEntries) ? reviewOrder.form_data.goodsEntries : []}
-        confirmation={reviewConfirmation} busy={reviewBusy} error={reviewError} localSale={review.local}
+        confirmation={reviewConfirmation} busy={reviewBusy} error={reviewError} localSale={review.local} viewing={review.viewing}
         onPost={reviewOrder && review.allowPost && !reviewConfirmation && ((reviewOrder.sales_status && !["draft", "cancelled", "canceled", "void"].includes(String(reviewOrder.sales_status).toLowerCase()))
           || (review.local && isDraftSale(reviewOrder) && localTransferReadiness(reviewOrder).ready)) ? postReviewedOrder : undefined}
         postBlockedReason={reviewOrder && review.allowPost && !reviewConfirmation
@@ -1502,13 +1523,14 @@ export function SalesBookingGlobalRegisterView({
           && !(review.local && localTransferReadiness(reviewOrder).ready)
           ? t(lang as any, "sreg.transfer_needs_complete" as any, "This booking is still a draft. Open it, finish the last step (Confirm) and save — then Transfer is enabled.")
           : ""}
+        canEdit={canEditPosted}
         onEdit={reviewOrder?.id ? () => { const id = reviewOrder.id; setReview(null); openEditOrder(id); } : undefined}
         onDocument={!review.local && reviewOrder ? () => {
-          setReview({ ...review, allowPost: false });
+          setReview({ ...review, allowPost: false, doc: true });
         } : undefined}
       />}
-      {review && !review.allowPost && !review.local && <SalesBookingDocumentView
-        open onClose={() => setReview(null)} lang={lang} order={reviewOrder ?? undefined} busy={reviewBusy} error={reviewError}
+      {review?.doc && <SalesBookingDocumentView
+        open onClose={() => { setReview(null); leaveList(); }} lang={lang} order={reviewOrder ?? undefined} busy={reviewBusy} error={reviewError}
         onInvoice={reviewOrder ? () => { setInvoiceRow(reviewOrder); setReview(null); } : undefined}
       />}
       {invoiceRow && (

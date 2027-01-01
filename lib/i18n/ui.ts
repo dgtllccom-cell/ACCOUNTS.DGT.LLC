@@ -2,6 +2,14 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "jbc.bill_branch"
+  | "jbc.no_second"
+  | "jbc.already_transferred"
+  | "jbc.print_view"
+  | "jbc.transfer_papers"
+  | "jbc.list_purchase_transfer"
+  | "jbc.transfer_all"
+  | "jbc.transfer_page"
   | "acctprof.d_expiry"
   | "pfi.sr"
   | "pfi.product"
@@ -23295,6 +23303,14 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "jbc.bill_branch": "Bill and branch",
+  "jbc.no_second": "This bill cannot be transferred again.",
+  "jbc.already_transferred": "Already transferred",
+  "jbc.print_view": "Print view",
+  "jbc.transfer_papers": "Transfer paper and receipts",
+  "jbc.list_purchase_transfer": "Purchase Booking Transfer",
+  "jbc.transfer_all": "All transfers",
+  "jbc.transfer_page": "Transfer page",
   "acctprof.d_expiry": "Expiry Date",
   "pfi.sr": "Sr. No.",
   "pfi.product": "Name of Product / Service",
@@ -61052,6 +61068,14 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "jbc.bill_branch": "بل اور برانچ",
+  "jbc.no_second": "یہ بل دوبارہ ٹرانسفر نہیں ہو سکتا۔",
+  "jbc.already_transferred": "ٹرانسفر ہو چکا ہے",
+  "jbc.print_view": "پرنٹ ویو",
+  "jbc.transfer_papers": "ٹرانسفر کا کاغذ اور رسیدیں",
+  "jbc.list_purchase_transfer": "پرچیز بکنگ ٹرانسفر",
+  "jbc.transfer_all": "سب ٹرانسفر",
+  "jbc.transfer_page": "ٹرانسفر پیج",
   "acctprof.d_expiry": "میعاد کی تاریخ",
   "pfi.sr": "نمبر",
   "pfi.product": "مال / سروس کا نام",
@@ -98776,6 +98800,14 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "jbc.bill_branch": "الفاتورة والفرع",
+  "jbc.no_second": "لا يمكن تحويل هذه الفاتورة مرة أخرى.",
+  "jbc.already_transferred": "تم التحويل مسبقًا",
+  "jbc.print_view": "عرض الطباعة",
+  "jbc.transfer_papers": "ورقة التحويل والإيصالات",
+  "jbc.list_purchase_transfer": "تحويل حجز الشراء",
+  "jbc.transfer_all": "كل التحويلات",
+  "jbc.transfer_page": "صفحة التحويل",
   "acctprof.d_expiry": "تاريخ الانتهاء",
   "pfi.sr": "م",
   "pfi.product": "اسم المنتج / الخدمة",
@@ -136501,6 +136533,14 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "jbc.bill_branch": "بل و شعبه",
+  "jbc.no_second": "این بل دوباره قابل انتقال نیست.",
+  "jbc.already_transferred": "قبلاً منتقل شده است",
+  "jbc.print_view": "نمای چاپ",
+  "jbc.transfer_papers": "برگهٔ انتقال و رسیدها",
+  "jbc.list_purchase_transfer": "انتقال رزرو خرید",
+  "jbc.transfer_all": "همهٔ انتقال‌ها",
+  "jbc.transfer_page": "صفحهٔ انتقال",
   "acctprof.d_expiry": "تاریخ انقضا",
   "pfi.sr": "ردیف",
   "pfi.product": "نام کالا / خدمت",
@@ -174225,6 +174265,14 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "jbc.bill_branch": "بل او څانګه",
+  "jbc.no_second": "دا بل بیا نه شي لېږدول کېدای.",
+  "jbc.already_transferred": "مخکې لېږدول شوی",
+  "jbc.print_view": "د چاپ لید",
+  "jbc.transfer_papers": "د لېږد پاڼه او رسیدونه",
+  "jbc.list_purchase_transfer": "د پېرود بکنګ لېږد",
+  "jbc.transfer_all": "ټول لېږدونه",
+  "jbc.transfer_page": "د لېږد پاڼه",
   "acctprof.d_expiry": "د پای نېټه",
   "pfi.sr": "شمېره",
   "pfi.product": "د توکي / خدمت نوم",
