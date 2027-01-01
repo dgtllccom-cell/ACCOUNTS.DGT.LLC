@@ -25,3 +25,16 @@ export function localLineAmount(line: { amount?: number | null; localAmount?: nu
   if (!amount || !(rate > 0)) return null;
   return rateDivides ? amount / rate : amount * rate;
 }
+
+/** The bill's frozen rate in the direction it is saved: "1 AED = 79 PKR" for a dividing rate, "1 USD = 3.6725 AED" otherwise. */
+export function fxRateText(input: { currency?: string | null; functionalCurrency?: string | null; exchangeRate?: number | null; exchangeRateDivides?: boolean }): string {
+  const rate = Number(input.exchangeRate).toLocaleString("en-US", { maximumFractionDigits: 8 });
+  return input.exchangeRateDivides ? `1 ${input.functionalCurrency} = ${rate} ${input.currency}` : `1 ${input.currency} = ${rate} ${input.functionalCurrency}`;
+}
+
+/** An amount of the bill in its final (functional) currency, with the rate applied the way the bill saved it. */
+export function fxConvert(amount: number, input: { exchangeRate?: number | null; exchangeRateDivides?: boolean }): number {
+  const rate = Number(input.exchangeRate);
+  if (!(rate > 0)) return amount;
+  return Math.round((input.exchangeRateDivides ? amount / rate : amount * rate) * 100) / 100;
+}

@@ -20,6 +20,7 @@ import { PurchaseLoadingPaymentStatement } from "./purchase-loading-payment-stat
 import { LsTopBar, lsBtn } from "./loading-statement-chrome";
 import { PdAccountsCard, PdBillReport, PdBranchCard, PdCards, PdHistory, PdRoleChip, PdSummaryCard, type PdEntry, type PdGoods } from "./purchase-loading-bill-detail";
 import { billDetailMoney, groupLoadingEntries, loadingShareAmounts } from "@/lib/purchases/loading-bill-detail";
+import { LoadingPapers, type LoadingPapersRequest } from "@/components/bill-check/loading-papers";
 import { LoadingAdvicePrintViewer, type LoadingPrintRequest } from "./loading-advice-print-viewer";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { scopeLevel } from "@/components/layout/top-bar-tools";
@@ -248,6 +249,7 @@ export function LoadDetailsModal({
 }) {
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   const [pdPrint, setPdPrint] = useState<LoadingPrintRequest | null>(null);
+  const [papers, setPapers] = useState<LoadingPapersRequest | null>(null);
   const [pdDocs, setPdDocs] = useState<((docType: LoadingDocRequest["docType"]) => void) | null>(null);
   const erpScope = useErpScope();
   /** Edit / Delete on the ⋮ menus: Super Admin and Country Admin always; a Branch user only while the loading is not yet in the lane. Showing/hiding only — the API stays the authority. */
@@ -2311,7 +2313,7 @@ export function LoadDetailsModal({
               });
             };
             /** Owner 26-Dec-2026: one Print opens the print template; every loading document is chosen inside it. */
-            const openPrint = (kind: "loading" | "container", list: RowInfo[]) => { setPdDocs(() => (docType: LoadingDocRequest["docType"]) => openDocsFor(list, docType)); setPdPrint(printRequest(kind, list)); };
+            const openPrint = (kind: "loading" | "container", list: RowInfo[]) => { setPdDocs(() => (docType: LoadingDocRequest["docType"]) => openDocsFor(list, docType)); setPdPrint(printRequest(kind, list)); setPapers(record.purchase_order_id ? { kind: "purchase_booking", billId: String(record.purchase_order_id), ids: list.map((r) => String(r.h.id)) } : null); };
             /** The per-container menu (owner 26-Dec-2026): Edit, Print (template with all documents), Delete. */
             const menuItems = (r: RowInfo, close: () => void, kind: "loading" | "container" = "container") => {
               const { h, ls } = r;
@@ -2563,9 +2565,14 @@ export function LoadDetailsModal({
         </div>
       </div>
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
-      {pdPrint ? <LoadingAdvicePrintViewer lang={activeLang} dir={["ur", "ar", "fa", "ps"].includes(activeLang) ? "rtl" : "ltr"} say={(k, fb) => tt(`pdp.${k}`, fb)} request={pdPrint}
+      {pdPrint ? (() => {
+        const advice = <LoadingAdvicePrintViewer lang={activeLang} dir={["ur", "ar", "fa", "ps"].includes(activeLang) ? "rtl" : "ltr"} say={(k, fb) => tt(`pdp.${k}`, fb)} request={pdPrint}
         documents={pdDocs ? <LoadingDocumentsMenuItems onPick={(docType) => { const pick = pdDocs; setPdPrint(null); pick(docType); }} /> : null}
-        onClose={() => setPdPrint(null)} /> : null}
+        onClose={() => setPdPrint(null)} />;
+        // the page's own slip and loading documents stay reachable inside the print window
+        return papers ? <LoadingPapers request={papers} onClose={() => { setPapers(null); setPdPrint(null); }} fallback={advice}
+          more={<LoadingDocumentsMenuItems first={{ label: pdPrint.kind === "container" ? tt("pdp.p_container_slip", "Container loading slip") : tt("pdp.p_loading_advice", "Loading advice"), onPick: () => setPapers(null) }} onPick={(docType) => { const pick = pdDocs; setPapers(null); setPdPrint(null); pick?.(docType); }} />} /> : advice;
+      })() : null}
     </div>
   );
 }

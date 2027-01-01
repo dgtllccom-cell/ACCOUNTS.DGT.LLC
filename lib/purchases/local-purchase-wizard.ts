@@ -210,7 +210,10 @@ export function isEditableStage(row: any): boolean {
 
 export const LP_REPORT_KEYS = ["loading", "payment", "goods", "final"] as const;
 export type LpReportKey = (typeof LP_REPORT_KEYS)[number];
-export type LpReport = { text: string; savedAt: string | null; savedBy: string | null };
+/** Other-language versions of a report (the bill is read in the selected language). Cleared when the text is re-written. */
+export type LpReportTranslations = Partial<Record<"ur" | "ar" | "fa" | "ps", string>>;
+export type LpReport = { text: string; savedAt: string | null; savedBy: string | null; translations?: LpReportTranslations };
+export const LP_REPORT_LANGS = ["ur", "ar", "fa", "ps"] as const;
 export type LpReports = Record<LpReportKey, LpReport>;
 
 export const EMPTY_REPORT: LpReport = { text: "", savedAt: null, savedBy: null };
@@ -222,12 +225,31 @@ export function readReports(loadingDetails: unknown): LpReports {
   for (const k of LP_REPORT_KEYS) {
     const r = src[k];
     out[k] = r && typeof r === "object"
-      ? { text: String(r.text ?? "").slice(0, MAX_REPORT_LENGTH), savedAt: r.savedAt ? String(r.savedAt) : null, savedBy: r.savedBy ? String(r.savedBy) : null }
+      ? { text: String(r.text ?? "").slice(0, MAX_REPORT_LENGTH), savedAt: r.savedAt ? String(r.savedAt) : null, savedBy: r.savedBy ? String(r.savedBy) : null,
+          ...(readReportTranslations(r.translations) ? { translations: readReportTranslations(r.translations) } : {}) }
       : { ...EMPTY_REPORT };
   }
   return out;
 }
 
+export function readReportTranslations(value: unknown): LpReportTranslations | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const out: LpReportTranslations = {};
+  for (const lang of LP_REPORT_LANGS) {
+    const v = (value as any)[lang];
+    if (typeof v === "string" && v.trim()) out[lang] = v.slice(0, MAX_REPORT_LENGTH);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The report in the reader's language: its saved translation, else the written text. */
+export function reportText(report: LpReport | null | undefined, lang: string): string {
+  if (!report) return "";
+  const tr = report.translations?.[lang as keyof LpReportTranslations];
+  return (tr && tr.trim()) ? tr : report.text;
+}
+
+// A re-written text drops the old translations (they described the previous text).
 export function withReport(reports: LpReports, key: LpReportKey, text: string, savedBy: string | null, now: Date = new Date()): LpReports {
   return { ...reports, [key]: { text: String(text ?? "").slice(0, MAX_REPORT_LENGTH), savedAt: now.toISOString(), savedBy } };
 }

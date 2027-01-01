@@ -11,8 +11,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import {
-  ArrowRight,
-  ArrowLeft,
+  Calculator,
   BookOpen,
   CheckCircle2,
   ClipboardList,
@@ -40,8 +39,6 @@ import {
   Settings,
   User,
   Mic,
-  Calendar,
-  Sparkles,
   Building2,
   Landmark,
   Warehouse,
@@ -56,6 +53,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VoiceFormFill } from "@/components/voice-form-fill";
+import { DemoTopBar, demoGhostBtn } from "@/components/design/demo-kit";
 import {
   invalidateLocationCache,
   listCountries,
@@ -340,18 +338,26 @@ function localizedOption(value: string, lang: SupportedLanguage) {
   const res = autoTranslate5Languages(value);
   return res[lang] || value;
 }
+/** Every part of the form is one flat card: thin border, navy title, compact fields; the boxes inside a part lose their own frame. */
+const FORM_CSS = `.acct-part{display:grid;gap:12px;min-width:0;padding:10px 16px 14px;border:1px solid #c3cedd;border-radius:10px;background:#fff;color:#0f1b33;scroll-margin-top:12px}.dark .acct-part{border-color:#334155;background:#0f172a;color:#fff}.acct-part>div:first-child{padding-bottom:0;border-bottom:0}.acct-part h2{color:#1b2660;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0}.dark .acct-part h2{color:#c7d2fe}
+.acct-part label{color:#33425c;font-size:12px;font-weight:500}.dark .acct-part label{color:#cbd5e1}.acct-part input:not([type=checkbox]):not([type=radio]):not([type=file]),.acct-part select{height:34px;border-color:#b3bfd1;border-radius:7px;font-size:13px;box-shadow:none}.acct-part>div.rounded-xl,.acct-part>div>div.rounded-xl{padding:0;border:0;background:none;box-shadow:none}`;
+
 export function NewAccountSetup({
   lang: propLang,
   initialAccountId,
   initialCountryId,
   initialBranchType,
   initialBranchId,
+  onBack,
+  onBulkImport,
 }: {
   lang?: SupportedLanguage;
   initialAccountId?: string;
   initialCountryId?: string;
   initialBranchType?: "Main" | "City";
   initialBranchId?: string;
+  onBack?: () => void;
+  onBulkImport?: () => void;
 }) {
   const router = useRouter();
 
@@ -578,7 +584,6 @@ export function NewAccountSetup({
   const [bankRequired, setBankRequired] = useState(false);
   const [warehouseLinkRequested, setWarehouseRequired] = useState(false);
   const warehouseRequired = isWarehouseAccount || warehouseLinkRequested;
-  const [linkedMastersMenuOpen, setLinkedMastersMenuOpen] = useState(false);
 
   // A private person (Personal Account / Personal Bank) has no company entity behind it — don't require or show one by default.
   // New accounts only: an existing account keeps the links it was saved with.
@@ -586,21 +591,9 @@ export function NewAccountSetup({
     if (initialAccountId) return;
     setCompanyRequired(!isWarehouseAccount && !isPersonalSubType(subType));
   }, [subType, initialAccountId, isWarehouseAccount]);
-  const linkedMastersRef = useRef<HTMLDivElement | null>(null);
   // which account the editable form fields were filled from: a later language switch must not overwrite what the user typed
   const formLoadedForRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (linkedMastersRef.current && !linkedMastersRef.current.contains(event.target as Node)) {
-        setLinkedMastersMenuOpen(false);
-      }
-    }
-    if (linkedMastersMenuOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-      return () => document.removeEventListener("mousedown", handleClickOutside);
-    }
-  }, [linkedMastersMenuOpen]);
 
   // Dynamic active steps list based on accountTitle, category and subType + requirements
   const activeStepDefs = useMemo(() => {
@@ -641,15 +634,8 @@ export function NewAccountSetup({
 
   const activeSteps = useMemo(() => activeStepDefs.map((s) => s.id), [activeStepDefs]);
 
-  const prevStep = useMemo(() => {
-    const idx = activeSteps.indexOf(currentStep);
-    return idx > 0 ? (activeSteps[idx - 1] as 1 | 2 | 3 | 4 | 5 | 6) : (activeSteps[0] as 1 | 2 | 3 | 4 | 5 | 6);
-  }, [activeSteps, currentStep]);
-
-  const nextStep = useMemo(() => {
-    const idx = activeSteps.indexOf(currentStep);
-    return idx !== -1 && idx < activeSteps.length - 1 ? (activeSteps[idx + 1] as 1 | 2 | 3 | 4 | 5 | 6) : (activeSteps[activeSteps.length - 1] as 1 | 2 | 3 | 4 | 5 | 6);
-  }, [activeSteps, currentStep]);
+  /** All parts are on one page: go to one of them. */
+  const goPart = (n: 1 | 2 | 3 | 4 | 5 | 6) => { setCurrentStep(n); document.getElementById(`acct-part-${n}`)?.scrollIntoView?.({ behavior: "smooth", block: "start" }); };
 
   // If currentStep becomes inactive because of dropdown change or toggles, reset to 1
   useEffect(() => {
@@ -1534,6 +1520,8 @@ export function NewAccountSetup({
     accountName
   );
   const saved = message?.startsWith("Saved") ?? false;
+  const missing = [[country, "country"], [ownershipLevel === "country" || branch, "selectBranch"], [accountTitle, "accountTitle"], [subType, "subType"], [category, "category"], [accountName, "accountName"]].filter(([v]) => !v).map(([, k]) => getLabel(k as string, lang));
+  const partDone: Record<number, boolean> = { 1: readyToSave, 2: Boolean(linkedCustomerId), 3: linkedCompanies.length > 0, 4: linkedBanks.length > 0, 5: linkedWarehouses.length > 0, 6: saved };
 
   useEffect(() => {
     if (!branchCode || branchCode === lastBranchCode) return;
@@ -1903,170 +1891,51 @@ export function NewAccountSetup({
           onCreated={(_id, item) => selectAddressLocation(addressLocationEditor, item)}
         />
       )}
-      {/* ── Page Header (no breadcrumb) ────────────────────────────────── */}
-      <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
-                {initialAccountId ? getLabel("editAccountSetup", lang) : getLabel("newAccountReport", lang)}
-              </h1>
-              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-black uppercase text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300 whitespace-nowrap">
-                ● {getLabel("draft", lang)}
-              </span>
-            </div>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              {getLabel("headerSubtitle", lang)}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              <Calendar className="h-3 w-3 text-slate-400" />
-              <span suppressHydrationWarning>{fmtDate(new Date().toISOString())}</span>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/dashboard/accounts")}
-              className="h-8 rounded-xl border-slate-200 px-3 text-[11px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-              {getLabel("backToAccounts", lang) || "Back to Accounts"}
-            </Button>
-          </div>
-        </div>
-      </div>
+      {/* ── One thin bar ── */}
+      <style dangerouslySetInnerHTML={{ __html: FORM_CSS }} />
+      <DemoTopBar icon={<Calculator />} title={initialAccountId ? getLabel("editAccountSetup", lang) : getLabel("newAccountReport", lang)} chips={[getLabel("draft", lang)]} onBack={onBack ?? (() => router.push("/dashboard/accounts"))} backLabel={getLabel("backToAccounts", lang) || "Back to Accounts"} testId="account-form-bar">
+        {onBulkImport && !initialAccountId && <button type="button" onClick={onBulkImport} className={demoGhostBtn}><FileText className="h-3.5 w-3.5" aria-hidden />{t(lang, "act.bulk", "Bulk import")}</button>}
+      </DemoTopBar>
 
       {/* ── Mandatory Logged-in Scope banner (server-resolved, not frontend-selected) ── */}
       {!initialAccountId && <LoginScopeBanner scope={erpScope} />}
 
-      {/* ── AI Assistant Soundwave Guidance Banner (Matching Image 1) ── */}
-      <div className="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border border-slate-800 p-4 text-white shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="h-10 w-10 rounded-full bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 shadow-inner">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              {getLabel("askAiAssistant", lang)}
-              <span className="inline-flex items-center rounded-full bg-blue-500/20 border border-blue-400/30 px-2 py-0.5 text-[11px] font-medium text-blue-300">
-                5 Languages
-              </span>
-            </h3>
-            <p className="text-xs text-slate-300 mt-0.5">
-              {getLabel("aiAssistantSubtitle", lang)}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Sound wave equalizer animation */}
-          <div className="flex items-end gap-0.5 h-6 px-2 py-1 bg-slate-800/80 rounded-lg border border-slate-700/50">
-            <span className="w-1 bg-blue-400 rounded-full animate-[pulse_1s_ease-in-out_infinite] h-3" />
-            <span className="w-1 bg-blue-400 rounded-full animate-[pulse_1.2s_ease-in-out_infinite] h-5" />
-            <span className="w-1 bg-blue-400 rounded-full animate-[pulse_0.8s_ease-in-out_infinite] h-2" />
-            <span className="w-1 bg-blue-400 rounded-full animate-[pulse_1.4s_ease-in-out_infinite] h-4" />
-            <span className="w-1 bg-blue-400 rounded-full animate-[pulse_1s_ease-in-out_infinite] h-3" />
-          </div>
-          {!initialAccountId && (
-            <VoiceFormFill
-              context="accounts"
-              lang={lang}
-              compact
-              fieldLabels={{
-                accountName: getLabel("accountName", lang),
-                category: getLabel("category", lang),
-                accountCode: getLabel("manualReference", lang),
-              }}
-              onApply={(f) => {
-                if (f.accountName && !accountName) setAccountName(String(f.accountName));
-                if (f.category && !category) {
-                  const c = String(f.category).toLowerCase();
-                  if (c.includes("expense") || c.includes("cost")) setCategory("EX");
-                  else if (c.includes("income") || c.includes("revenue") || c.includes("sales")) setCategory("P/S");
-                }
-              }}
-            />
-          )}
-        </div>
-      </div>
+      {/* What the ERP gives by itself, in one line */}
+      <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 px-1 text-xs text-[#45536b] dark:text-slate-300">
+        {[[t(lang, "ds.global_acct_no", "Global Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.country_acct_no", "Country Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.branch_acct_no", "Branch Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.created_on", "Created On"), new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })], [t(lang, "act.status", "Status"), saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")]].map(([a, b]) => <span key={a} suppressHydrationWarning>{a} <b className="font-semibold text-[#0f1b33] dark:text-white">{b}</b></span>)}
+      </p>
 
-{/* ── 3 compact live cards (display only) ───────────── */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
-        <div className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">{t(lang, "ds.acct_info", "Account Information")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.global_acct_no", "Global Account No.")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.country_acct_no", "Country Account No.")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.branch_acct_no", "Branch Account No.")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.auto_on_save", "Auto on save")}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("accountName", lang)}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{accountName || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{getLabel("category", lang)}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{category || "-"}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "lgr.country", "Country")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{selectedCountry?.name || "-"}</span></div></div>
-        </div>
-        <div className="rounded-xl border border-slate-200 border-t-2 border-t-amber-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">{t(lang, "ds.audit_info", "Audit Information")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.created_on", "Created On")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{t(lang, "ds.step_of", "Step {a} of {b}").replace("{a}", String(Math.max(1, activeSteps.indexOf(currentStep) + 1))).replace("{b}", String(activeSteps.length))}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "god.active", "Status")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")}</span></div></div>
-        </div>
-        <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-500 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-2 text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{t(lang, "ds.record_language", "Record & language")}</div>
-          <div className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.language", "Language")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{String(lang).toUpperCase()}</span></div><div className="flex justify-between gap-2"><span className="text-slate-500">{t(lang, "ds.progress", "Progress")}</span><span className="whitespace-normal break-words text-end font-bold text-slate-900 dark:text-slate-100">{`${Math.round(((Math.max(1, activeSteps.indexOf(currentStep) + 1)) / Math.max(1, activeSteps.length)) * 100)}%`}</span></div></div>
-        </div>
-      </div>
-
-      {/* ── Dynamic Adaptive Stepper Wizard ────────────────── */}
-      <div className={cn(
-        "grid gap-2.5",
-        activeStepDefs.length === 6 ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" :
-        activeStepDefs.length === 5 ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" :
-        activeStepDefs.length === 4 ? "grid-cols-2 sm:grid-cols-4" :
-        activeStepDefs.length === 3 ? "grid-cols-1 sm:grid-cols-3" :
-        "grid-cols-1 sm:grid-cols-2"
-      )}>
-        {activeStepDefs.map((s, stepIndex) => {
-          const active = currentStep === s.id;
-          const completed = currentStep > s.id;
-          const displayStepNumber = stepIndex + 1;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => {
-                if (s.id === 1 || (s.id > 1 && country && branchType && branch)) {
-                  setCurrentStep(s.id);
-                }
-              }}
-              className={cn(
-                "rounded-xl border p-3 text-left transition-all duration-200 flex items-center gap-3 relative",
-                active
-                  ? "bg-white dark:bg-slate-900 border-blue-600 shadow-xs ring-2 ring-blue-500/10"
-                  : completed
-                  ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-slate-700 dark:text-slate-300"
-                  : "bg-white/80 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-              )}
-            >
-              <span
-                className={cn(
-                  "h-7 w-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 transition-colors",
-                  active
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : completed
-                    ? "bg-emerald-600 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
-                )}
-              >
-                {completed ? "✓" : displayStepNumber}
-              </span>
-              <div className="flex flex-col min-w-0">
-                <span className={cn("text-xs font-bold whitespace-normal break-words", active ? "text-blue-600 dark:text-blue-400" : "text-slate-900 dark:text-white")}>
-                  {s.title}
-                </span>
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-normal break-words">
-                  {s.subtitle}
-                </span>
-              </div>
-            </button>
-          );
-        })}
+      {/* The parts of the form; a press goes to that part */}
+      <div className="flex flex-wrap items-center gap-1.5" data-testid="account-parts">
+        {activeStepDefs.map((d, i) => { const done = partDone[d.id]; return (
+          <button key={d.id} type="button" title={d.subtitle} aria-current={currentStep === d.id ? "step" : undefined} onClick={() => goPart(d.id)} className={cn("inline-flex min-h-8 items-center gap-2 rounded-lg border px-3 text-xs font-semibold", done ? "border-[#8fcfae] bg-[#dcf5e6] text-[#0d5132]" : "border-[#c3cedd] bg-white text-[#0f1b33] hover:bg-indigo-50")}><b className="font-bold">{done ? "✓" : i + 1}</b>{d.title}</button>); })}
+        <span className="grow" />
+        {!initialAccountId && (
+          <VoiceFormFill
+            context="accounts"
+            lang={lang}
+            compact
+            fieldLabels={{
+              accountName: getLabel("accountName", lang),
+              category: getLabel("category", lang),
+              accountCode: getLabel("manualReference", lang),
+            }}
+            onApply={(f) => {
+              if (f.accountName && !accountName) setAccountName(String(f.accountName));
+              if (f.category && !category) {
+                const c = String(f.category).toLowerCase();
+                if (c.includes("expense") || c.includes("cost")) setCategory("EX");
+                else if (c.includes("income") || c.includes("revenue") || c.includes("sales")) setCategory("P/S");
+              }
+            }}
+          />
+        )}
       </div>
 
       {/* â”€â”€ Left Column Form + Right Column Preview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start" dir="ltr">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         {/* Left Side: Step View */}
-        <div className="lg:col-span-6 space-y-5" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="acct-form min-w-0 space-y-3" dir={isRtl ? "rtl" : "ltr"}>
           {loadingAccount ? (
             <div className="rounded-xl border border-slate-100 bg-white p-10 shadow-sm flex flex-col items-center justify-center space-y-3">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -2074,7 +1943,7 @@ export function NewAccountSetup({
             </div>
           ) : (
             <>
-              {message && !saved && currentStep !== activeSteps[activeSteps.length - 1] && (
+              {message && !saved && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-3 text-xs font-semibold text-rose-800 flex items-center justify-between gap-2 shadow-xs">
                   <div className="flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -2084,8 +1953,8 @@ export function NewAccountSetup({
                 </div>
               )}
           {/* Step 1: Account Info */}
-          {currentStep === 1 && (
-            <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm space-y-5">
+          {activeSteps.includes(1) && (
+            <div id="acct-part-1" className="acct-part">
               <div className="flex items-center gap-2.5 border-b pb-3">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">1</span>
                 <h2 className="text-sm font-bold text-slate-900">{getLabel("step1Label", lang)}</h2>
@@ -2196,7 +2065,7 @@ export function NewAccountSetup({
                         {getLabel("entityTypeLabel", lang)} *
                       </Label>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Select whether this trade account belongs to a Customer, Company, Bank, Shipping Line, or Trade Ledger
+                        {t(lang, "act.belongs", "Does this account belong to a customer, a company, a bank, a shipping line or a trade ledger?")}
                       </p>
                     </div>
                   </div>
@@ -2207,9 +2076,9 @@ export function NewAccountSetup({
                       onChange={(e) => handleTradeKindChange(e.target.value as any)}
                       className={selectClass()}
                     >
-                      <option value="customer">{getLabel("customerAccount", lang)} (Party / Buyer)</option>
-                      <option value="company">{getLabel("company", lang)} (Corporate / Supplier)</option>
-                      <option value="bank">{getLabel("bankAccount", lang)} (Bank Ledger)</option>
+                      <option value="customer">{getLabel("customerAccount", lang)}{lang === "en" ? " (Party / Buyer)" : ""}</option>
+                      <option value="company">{getLabel("company", lang)}{lang === "en" ? " (Corporate / Supplier)" : ""}</option>
+                      <option value="bank">{getLabel("bankAccount", lang)}{lang === "en" ? " (Bank Ledger)" : ""}</option>
                       <option value="shipping_line">{getLabel("shippingDomain", lang)}</option>
                       <option value="trade">{getLabel("tradeAccount", lang)}</option>
                       <option value="personal">{getLabel("personal", lang)}</option>
@@ -2236,223 +2105,18 @@ export function NewAccountSetup({
                     </div>
                   </div>
 
-                  {/* ── Interactive Linked Masters Dropdown ── */}
-                  <div className="relative" ref={linkedMastersRef}>
-                    <button
-                      type="button"
-                      onClick={() => setLinkedMastersMenuOpen((v) => !v)}
-                      className={cn(
-                        "w-full sm:w-auto inline-flex items-center justify-between gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border shadow-xs transition-colors",
-                        linkedMastersMenuOpen
-                          ? "bg-blue-600 text-white border-blue-600 ring-2 ring-blue-500/20"
-                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/60"
-                      )}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <Layers className="h-3.5 w-3.5 text-blue-500" />
-                        <span>{getLabel("selectLinkedMastersDropdown", lang)}</span>
-                        <span className="ml-1 px-1.5 py-0.2 text-[11px] font-bold rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-200">
-                          {[companyRequired, bankRequired, warehouseRequired].filter(Boolean).length}
-                        </span>
-                      </div>
-                      {linkedMastersMenuOpen ? (
-                        <ChevronUp className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronDown className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-
-                    {linkedMastersMenuOpen && (
-                      <div className="absolute right-0 ltr:right-0 rtl:left-0 rtl:right-auto mt-2 w-80 sm:w-88 z-30 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-2.5 space-y-2 animate-in fade-in-50 zoom-in-95">
-                        <div className="flex items-center justify-between px-2 py-1 border-b border-slate-100 dark:border-slate-800">
-                          <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            {getLabel("selectLinkedMastersDropdown", lang)}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCompanyRequired(true);
-                                setBankRequired(true);
-                                setWarehouseRequired(true);
-                              }}
-                              className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
-                            >
-                              {getLabel("selectAll", lang)}
-                            </button>
-                            <span className="text-slate-300 dark:text-slate-700">|</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCompanyRequired(false);
-                                setBankRequired(false);
-                                setWarehouseRequired(false);
-                              }}
-                              className="text-[11px] text-slate-500 hover:underline font-semibold"
-                            >
-                              {getLabel("clearAll", lang)}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Dropdown Item 1: Company */}
-                        <div
-                          className={cn(
-                            "group flex items-start justify-between p-2 rounded-lg cursor-pointer transition-colors border",
-                            companyRequired
-                              ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60 border-transparent"
-                          )}
-                          onClick={() => setCompanyRequired((v) => !v)}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <div className="mt-0.5">
-                              {companyRequired ? (
-                                <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                              ) : (
-                                <Square className="h-4 w-4 text-slate-400" />
-                              )}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <Building2 className={cn("h-3.5 w-3.5", companyRequired ? "text-blue-600" : "text-slate-400")} />
-                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                  {getLabel("companyRequiredLabel", lang)}
-                                </span>
-                                <span className="text-[11px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
-                                  Step 3
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                                {getLabel("companyRequiredDesc", lang)}
-                              </p>
-                            </div>
-                          </div>
-                          {companyRequired && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLinkedMastersMenuOpen(false);
-                                setCurrentStep(3);
-                              }}
-                              className="shrink-0 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline px-1.5 py-0.5 bg-blue-100/70 dark:bg-blue-900/50 rounded whitespace-nowrap"
-                            >
-                              {getLabel("openStepDirectly", lang)} →
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Dropdown Item 2: Bank */}
-                        <div
-                          className={cn(
-                            "group flex items-start justify-between p-2 rounded-lg cursor-pointer transition-colors border",
-                            bankRequired
-                              ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60 border-transparent"
-                          )}
-                          onClick={() => setBankRequired((v) => !v)}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <div className="mt-0.5">
-                              {bankRequired ? (
-                                <CheckSquare className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                              ) : (
-                                <Square className="h-4 w-4 text-slate-400" />
-                              )}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <Landmark className={cn("h-3.5 w-3.5", bankRequired ? "text-emerald-600" : "text-slate-400")} />
-                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                  {getLabel("bankRequiredLabel", lang)}
-                                </span>
-                                <span className="text-[11px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
-                                  Step 4
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                                {getLabel("bankRequiredDesc", lang)}
-                              </p>
-                            </div>
-                          </div>
-                          {bankRequired && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLinkedMastersMenuOpen(false);
-                                setCurrentStep(4);
-                              }}
-                              className="shrink-0 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline px-1.5 py-0.5 bg-emerald-100/70 dark:bg-emerald-900/50 rounded whitespace-nowrap"
-                            >
-                              {getLabel("openStepDirectly", lang)} →
-                            </button>
-                          )}
-                        </div>
-
-                        {/* Dropdown Item 3: Warehouse */}
-                        <div
-                          className={cn(
-                            "group flex items-start justify-between p-2 rounded-lg cursor-pointer transition-colors border",
-                            warehouseRequired
-                              ? "bg-purple-50/70 dark:bg-purple-950/30 border-purple-200 dark:border-purple-900"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60 border-transparent"
-                          )}
-                          onClick={() => setWarehouseRequired((v) => !v)}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <div className="mt-0.5">
-                              {warehouseRequired ? (
-                                <CheckSquare className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                              ) : (
-                                <Square className="h-4 w-4 text-slate-400" />
-                              )}
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <Warehouse className={cn("h-3.5 w-3.5", warehouseRequired ? "text-purple-600" : "text-slate-400")} />
-                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                  {getLabel("warehouseRequiredLabel", lang)}
-                                </span>
-                                <span className="text-[11px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
-                                  Step 5
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                                {getLabel("warehouseRequiredDesc", lang)}
-                              </p>
-                            </div>
-                          </div>
-                          {warehouseRequired && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setLinkedMastersMenuOpen(false);
-                                setCurrentStep(5);
-                              }}
-                              className="shrink-0 text-[11px] font-semibold text-purple-600 dark:text-purple-400 hover:underline px-1.5 py-0.5 bg-purple-100/70 dark:bg-purple-900/50 rounded whitespace-nowrap"
-                            >
-                              {getLabel("openStepDirectly", lang)} →
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="pt-1.5 px-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                          <span>{activeStepDefs.length} {lang === "ur" ? "مراحل شامل" : "total steps active"}</span>
-                          <button
-                            type="button"
-                            onClick={() => setLinkedMastersMenuOpen(false)}
-                            className="font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                          >
-                            {lang === "ur" ? "مکمل" : "Done"}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <span className="flex gap-3 text-xs font-semibold">
+                    <button type="button" className="text-[#1d4ed8] hover:underline" onClick={() => { setCompanyRequired(true); setBankRequired(true); setWarehouseRequired(true); }}>{getLabel("selectAll", lang)}</button>
+                    <button type="button" className="text-[#45536b] hover:underline" onClick={() => { setCompanyRequired(false); setBankRequired(false); setWarehouseRequired(false); }}>{getLabel("clearAll", lang)}</button>
+                  </span>
                 </div>
+                {([[3, "companyRequiredLabel", "companyRequiredDesc", companyRequired, setCompanyRequired], [4, "bankRequiredLabel", "bankRequiredDesc", bankRequired, setBankRequired], [5, "warehouseRequiredLabel", "warehouseRequiredDesc", warehouseRequired, setWarehouseRequired]] as const).map(([part, label, desc, on, set]) => (
+                  <div key={part} className="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label={getLabel(label, lang)}>
+                    <div className="min-w-0 flex-1 basis-56"><b className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{getLabel(label, lang)}</b><span className="text-[11px] text-slate-600 dark:text-slate-300">{getLabel(desc, lang)}</span></div>
+                    {on && activeSteps.includes(part) ? <button type="button" onClick={() => goPart(part)} className="text-xs font-semibold text-[#1d4ed8] hover:underline">{getLabel("openStepDirectly", lang)}</button> : null}
+                    <span className="inline-flex overflow-hidden rounded-lg border border-[#b3bfd1]">{[true, false].map((v) => <button key={String(v)} type="button" aria-pressed={on === v} onClick={() => set(v)} className={cn("h-8 px-4 text-xs font-semibold", on === v ? "bg-[#1b2660] text-white" : "bg-white text-[#0f1b33] hover:bg-indigo-50")}>{v ? t(lang, "act.yes", "Yes") : t(lang, "act.no", "No")}</button>)}</span>
+                  </div>
+                ))}
               </div>
               </div>
 
@@ -3253,47 +2917,16 @@ export function NewAccountSetup({
                   <Save className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
                   {getLabel("saveAsDraft", lang) || "Save as Draft"}
                 </Button>
-
-                <Button
-                  type="button"
-                  onClick={() => {
-                    // Step 1 requires real selections — no silent auto-fill of
-                    // Company / Trading Company / Sundry Debtors defaults.
-                    const step1Missing: string[] = [];
-                    if (!country) step1Missing.push(getLabel("country", lang));
-                    if (!branchType) step1Missing.push(getLabel("branchType", lang));
-                    if (!branch) step1Missing.push(getLabel("selectBranch", lang));
-                    if (!accountTitle) step1Missing.push(getLabel("accountTitle", lang));
-                    const needsSub = accountTitle && (accountTitle === "Personal" || (subTypes[accountTitle]?.length ?? 0) > 0);
-                    if (needsSub && !subType) step1Missing.push(getLabel("subType", lang));
-                    if (!category) step1Missing.push(getLabel("category", lang));
-                    // Name is only required here for types that don't link a master
-                    // record later (Personal / Expenses); the others inherit it from
-                    // the linked customer/company/bank on the next step.
-                    const linksMaster = ["Customer", "Company", "Bank", "Employee"].includes(accountTitle as string);
-                    if (!linksMaster && !accountName.trim()) step1Missing.push(getLabel("accountName", lang));
-                    if (step1Missing.length > 0) {
-                      setMessage(`${getLabel("missingFieldsPrefix", lang)}: ${step1Missing.join(", ")}`);
-                      return;
-                    }
-                    setMessage("");
-                    setCurrentStep(nextStep);
-                  }}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-10 px-6 shadow-sm rounded-xl flex items-center gap-2 border border-blue-700/20 cursor-pointer disabled:opacity-50"
-                >
-                  <span>{getLabel("saveNext", lang) || "Save & Next"}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
               </div>
             </div>
           )}
 
           {/* Step 2: Customer Details — Master Form Picker */}
-          {currentStep === 2 && (
-            <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm space-y-5">
+          {activeSteps.includes(2) && (
+            <div id="acct-part-2" className="acct-part">
               <div className="flex items-center gap-2.5 border-b pb-3">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">2</span>
-                <h2 className="text-sm font-bold text-slate-900">{getLabel("step", lang)} 2: {getLabel("step2Label", lang)}</h2>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">{activeSteps.indexOf(2) + 1}</span>
+                <h2 className="text-sm font-bold text-slate-900">{getLabel("step2Label", lang)}</h2>
               </div>
 
               <p className="text-xs text-muted-foreground">
@@ -3352,38 +2985,17 @@ export function NewAccountSetup({
                 </div>
               )}
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentStep(prevStep)}
-                  className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 mr-1" />
-                  {getLabel("back", lang)}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setCurrentStep(nextStep)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-10 px-6 shadow-sm rounded-xl flex items-center gap-2 border border-blue-700/20 cursor-pointer"
-                >
-                  <span>{linkedCustomerId ? getLabel("saveNext", lang) : getLabel("skipNext", lang)}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
             </div>
           )}
 
           {/* Step 3: Company Details — Canonical Multi-Company */}
-          {currentStep === 3 && (
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-6">
+          {activeSteps.includes(3) && (
+            <div id="acct-part-3" className="acct-part">
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white shadow-xs">3</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white shadow-xs">{activeSteps.indexOf(3) + 1}</span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                    {getLabel("step", lang)} 3: {getLabel("step3Label", lang)}
+                    {getLabel("step3Label", lang)}
                   </h2>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {lang === "ur"
@@ -3589,38 +3201,17 @@ export function NewAccountSetup({
                 <span>{getLabel("singleAccountIdentityNote", lang)}</span>
               </div>
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentStep(prevStep)}
-                  className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 mr-1" />
-                  {getLabel("back", lang)}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setCurrentStep(nextStep)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-10 px-6 shadow-sm rounded-xl flex items-center gap-2 border border-blue-700/20 cursor-pointer"
-                >
-                  <span>{linkedCompanies.length > 0 ? getLabel("saveNext", lang) : getLabel("skipNext", lang)}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
             </div>
           )}
 
           {/* Step 4: Bank Details — Canonical Multi-Bank */}
-          {currentStep === 4 && (
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-6">
+          {activeSteps.includes(4) && (
+            <div id="acct-part-4" className="acct-part">
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-black text-white shadow-xs">4</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-black text-white shadow-xs">{activeSteps.indexOf(4) + 1}</span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                    {getLabel("step", lang)} 4: {getLabel("step4Label", lang)}
+                    {getLabel("step4Label", lang)}
                   </h2>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {lang === "ur"
@@ -3829,38 +3420,17 @@ export function NewAccountSetup({
                 <span>{getLabel("singleAccountIdentityNote", lang)}</span>
               </div>
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentStep(prevStep)}
-                  className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 mr-1" />
-                  {getLabel("back", lang)}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setCurrentStep(nextStep)}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-10 px-6 shadow-sm rounded-xl flex items-center gap-2 border border-emerald-700/20 cursor-pointer"
-                >
-                  <span>{linkedBanks.length > 0 ? getLabel("saveNext", lang) : getLabel("skipNext", lang)}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
             </div>
           )}
 
           {/* Step 5: Warehouse Allocation (Canonical Multi-Warehouse) */}
-          {currentStep === 5 && (
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-6">
+          {activeSteps.includes(5) && (
+            <div id="acct-part-5" className="acct-part">
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white shadow-xs">5</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white shadow-xs">{activeSteps.indexOf(5) + 1}</span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                    {getLabel("step", lang)} 5: {getLabel("step5Label", lang)}
+                    {getLabel("step5Label", lang)}
                   </h2>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {lang === "ur"
@@ -4027,40 +3597,19 @@ export function NewAccountSetup({
                 </p>
               </div>
 
-              <div className="flex justify-between items-center pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentStep(prevStep)}
-                  className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 mr-1" />
-                  {getLabel("back", lang)}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setCurrentStep(nextStep)}
-                  className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs h-10 px-6 shadow-sm rounded-xl flex items-center gap-2 border border-purple-700/20 cursor-pointer"
-                >
-                  <span>{linkedWarehouses.length > 0 ? getLabel("saveNext", lang) : getLabel("skipNext", lang)}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
             </div>
           )}
 
           {/* Step 6: Review & Save (Includes Full Verification & Save) */}
-          {currentStep === 6 && (
-            <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-6">
+          {activeSteps.includes(6) && (
+            <div id="acct-part-6" className="acct-part">
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white shadow-xs">
                   {activeStepDefs.length}
                 </span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                    {getLabel("step", lang)} {activeStepDefs.length}: {getLabel("step6Label", lang)}
+                    {getLabel("step6Label", lang)}
                   </h2>
                   <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {lang === "ur" ? "اکاؤنٹ تفصیلات کا حتمی جائزہ اور توثیق" : "Final account review, master verification and ledger activation"}
@@ -4219,18 +3768,7 @@ export function NewAccountSetup({
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentStep(prevStep)}
-                  className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  <ArrowLeft className="h-4 w-4 mr-1.5" />
-                  {getLabel("back", lang)}
-                </Button>
-
+              <div className="flex items-center justify-end pt-1">
                 <Button
                   type="button"
                   size="default"
@@ -4258,7 +3796,16 @@ export function NewAccountSetup({
         </div>
 
         {/* Right Side: High-fidelity Live Report Preview */}
-        <div className="lg:col-span-6 h-fit lg:sticky lg:top-24 space-y-4" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="min-w-0 h-fit space-y-3 xl:sticky xl:top-2" dir={isRtl ? "rtl" : "ltr"}>
+          <section className="rounded-[11px] bg-[#0b2a57] p-3.5 text-[13px] text-white" data-testid="account-save-box">
+            <h3 className="m-0 text-center text-[17px] font-bold leading-6 text-white [overflow-wrap:anywhere]"><bdi>{accountName || getLabel("accountName", lang)}</bdi></h3>
+            <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
+              {[[getLabel("country", lang), selectedCountry ? localizeTerm(selectedCountry.name, lang) : ""], [getLabel("branchName", lang), ownershipLevel === "country" ? getLabel("countryLevel", lang) : branchInfo?.city || (branchType === "Main" ? selectedBranchName(mainBranches, branch) : "")], [getLabel("currency", lang), branchInfo?.currency || selectedCountry?.currency_code || ""], [getLabel("manualReference", lang), manualReferenceNumber]].map(([a, b]) => <div key={a} className="flex justify-between gap-3 border-b border-[#24457a] py-1"><span className="text-[#c9d5e8]">{a}</span><b className="text-end font-semibold [overflow-wrap:anywhere]"><bdi>{b || "—"}</bdi></b></div>)}
+            </div>
+            <p className="m-0 mt-2.5 text-xs text-[#fdeeb0]" data-testid="account-missing">{missing.length ? `${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}` : t(lang, "act.ready", "Ready to save.")}</p>
+            {message ? <p className={cn("m-0 mt-1 text-xs font-semibold", saved ? "text-[#a7f0c4]" : "text-[#ffc9c4]")}>{message}</p> : null}
+            <button type="button" onClick={saveEntry} disabled={!readyToSave || saving} className="mt-2.5 h-10 w-full rounded-lg bg-[#12803f] text-sm font-bold text-white hover:bg-[#0e6a34] disabled:cursor-default disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{saving ? getLabel("saving", lang) : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</button>
+          </section>
           <AccountLiveReportPanel
             accountName={accountName}
             lang={lang}
@@ -4325,20 +3872,9 @@ export function NewAccountSetup({
               window.open(`https://wa.me/?text=${text}`, "_blank");
             }}
             onEditStep={(step) => {
-              setCurrentStep(step as any);
+              goPart(step as 1 | 2 | 3 | 4 | 5 | 6);
             }}
           />
-          {currentStep === activeSteps[activeSteps.length - 1] && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow p-5 mt-4 flex items-center justify-between sticky bottom-4 z-10 dark:bg-slate-900 dark:border-slate-800">
-              <div className="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
-                <span>{getLabel("country", lang)}: <b className="text-slate-800 dark:text-slate-200">{selectedCountry?.name || "-"}</b></span>
-                <span>{getLabel("branchName", lang)}: <b className="text-slate-800 dark:text-slate-200">{ownershipLevel === "country" ? getLabel("countryLevel", lang) : branchInfo?.city || (branchType === "Main" ? selectedBranchName(mainBranches, branch) : selectedCityBranchName(cityBranches, branch))}</b></span>
-              </div>
-              <Button type="button" size="default" onClick={saveEntry} disabled={!readyToSave || saving} className="bg-primary hover:bg-primary/90 text-white text-sm px-10 h-12 font-bold tracking-wider rounded-lg shadow-sm">
-                {saving ? getLabel("saving", lang) : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}
-              </Button>
-            </div>
-          )}
         </div>
       </div>
 

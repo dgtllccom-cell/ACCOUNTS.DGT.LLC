@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentErpSession } from "@/lib/auth/session";
 import { accessibleCategories } from "@/lib/reports/center-nav";
 import { ReportsCenterNav } from "@/features/reports/components/reports-center-nav";
-import { AllDeletedRecordsView } from "@/features/audit/components/all-deleted-records-view";
+import { EditsAndDeletedView } from "@/features/audit/components/edits-and-deleted-view";
 
 export const metadata: Metadata = {
   title: "All Deleted Records Control",
@@ -17,7 +17,7 @@ export default async function SuperAdminDeletedRecordsPage() {
   return (
     <div className="w-full">
       <div className="px-3 pt-3 sm:px-6"><div className="max-w-sm"><ReportsCenterNav lang={session.preferredLanguage ?? "en"} items={accessibleCategories(session)} activeKey="deleted" /></div></div>
-      <AllDeletedRecordsView />
+      <EditsAndDeletedView initial="deleted" />
     </div>
   );
 }

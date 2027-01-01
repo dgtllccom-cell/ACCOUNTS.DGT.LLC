@@ -11,6 +11,7 @@
 import { withGroupSeal } from "@/lib/print-templates/group-seal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RecordWindow, type RecordSide } from "@/components/design/record-view";
+import { TransferWindow } from "@/components/bill-check/transfer-window";
 import { transferView, type TransferAccount } from "@/lib/reports/transfer-view";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { localizeUom } from "@/lib/i18n/uom";
@@ -147,6 +148,14 @@ export function BookingLedgerTransferDialog(props: {
   const atPayment = posted ? stages.find((x) => x.state === "here" && x.key !== "transfer") : undefined;
   const goods = bookingGoods(row), lines: any[] = Array.isArray(row?.form_data?.goodsEntries) ? row.form_data.goodsEntries : [], one = goods.length === 1;
   const saved = (k: string) => String(form[k] ?? "").trim(), where = (...v: unknown[]) => v.filter(real).join(", ");
+  // Saved trusted translations (record_translations, sent with the bill as row.translations): a report reads A-to-Z in the
+  // selected language (owner rule 31-Dec-2026); the written text is the fallback.
+  const inLang = (field: string, value: string) => {
+    const map = (row as any)?.translations?.[field];
+    const t = s.lang !== "en" && map && typeof map === "object" ? String(map[s.lang] ?? "").trim() : "";
+    return t || value;
+  };
+  const finalTexts = [saved("orderReportRemarks"), saved("remarks")].filter(Boolean);
   const account = (role: string, a: LedgerTransferPreview["debit"], c: AccountCard | null | undefined): TransferAccount => ({ role, name: a?.name, code: a?.code, rows: [
     [s.t("account_number", "Account no."), c?.number && c.number !== a?.code ? c.number : ""], [s.t("category", "Category"), c?.category], [s.t("company", "Company"), c?.company], [s.t("branch", "Branch"), where(c?.branch, c?.city)], [s.t("currency", "Currency"), c?.currency], [w("contact", "Contact"), where(c?.phone, c?.email)], [w("address", "Address"), c?.address],
   ] });
@@ -157,11 +166,11 @@ export function BookingLedgerTransferDialog(props: {
       [s.t("serial_group", "Group"), h?.billSerials.superAdmin], [s.t("serial_country", "Country"), h?.billSerials.country], [s.t("serial_branch", "Branch"), h?.billSerials.branch]],
     debit: account(s.t("purchase_account", "Purchase account"), preview.debit, h?.accounts.debit), credit: account(w("seller_account", "Seller account"), preview.credit, h?.accounts.credit),
     total: m.total, totalFinal: base(m.total), debitFinal: preview.baseAmount, creditFinal: preview.baseAmount, condition: cond, advance: m.advancePercent ? { percent: m.advancePercent, amount: m.advanceAgreed, due: h?.lastAdvanceOn ? "" : advanceDue ? day(advanceDue) : "" } : null, paid: m.paid, remaining: m.remaining, restDue: restDue ? day(restDue) : null,
-    goods: goods.map((g, i) => ({ name: g.name, detail: [g.brand, g.size].filter(real).join(", "), hs: String(lines[i]?.hsCode || lines[i]?.hs_code || ""), origin: g.origin, quantity: g.quantity, unit: localizeUom(s.lang, g.unit), gross: g.gross, net: g.net, price: real(lines[i]?.coursePrice) || real(lines[i]?.unitPrice) || real(lines[i]?.price) ? figure(Number(lines[i].coursePrice || lines[i].unitPrice || lines[i].price)) : "", amount: g.amount || (one ? preview.originalAmount : 0), final: one ? preview.baseAmount : base(g.amount) })),
+    goods: goods.map((g, i) => ({ name: g.name, detail: [inLang(`items.${i}.brand`, String(g.brand ?? "")), inLang(`items.${i}.size`, String(g.size ?? ""))].filter(real).join(", "), hs: String(lines[i]?.hsCode || lines[i]?.hs_code || ""), origin: g.origin, quantity: g.quantity, unit: localizeUom(s.lang, g.unit), gross: g.gross, net: g.net, price: real(lines[i]?.coursePrice) || real(lines[i]?.unitPrice) || real(lines[i]?.price) ? figure(Number(lines[i].coursePrice || lines[i].unitPrice || lines[i].price)) : "", amount: g.amount || (one ? preview.originalAmount : 0), final: one ? preview.baseAmount : base(g.amount) })),
     from: { place: where(form.loadingPort, form.loadingCountry), date: day(form.loadingDate || form.expectedLoadingDate) }, to: { place: where(form.receivedPort || form.receivingPort, form.receivingCountry || form.receivedCountry), date: day(form.receivingDate || form.receivedDate || form.arrivalDate) },
     loadings: (h?.loadings ?? []).map((l) => ({ no: l.no, container: l.container, date: day(l.on), quantity: l.quantity, net: l.net, received: l.received ? `${s.t("is_received", "Received")}${l.receivedOn ? `, ${day(l.receivedOn)}` : ""}` : s.t("is_waiting", "Waiting") })), loadedQty: place.loaded, where: placeText,
     payments: (h?.payments ?? []).map((x) => ({ date: day(x.on), kind: x.kind, serial: x.serial, debit: x.debitCode || x.debit, credit: x.creditCode || x.credit, amount: x.applied ?? x.amount, final: x.base })),
-    reports: { loading: [saved("loadingReport"), placeText].filter(Boolean).join("\n"), quantity: saved("quantityReport"), payment: saved("paymentReport"), final: [saved("orderReportRemarks"), saved("remarks")].filter(Boolean).join("\n") },
+    reports: { loading: [inLang("loading_report", saved("loadingReport")), placeText].filter(Boolean).join("\n"), quantity: inLang("quantity_report", saved("quantityReport")), payment: inLang("payment_report", saved("paymentReport")), final: finalTexts.length === 1 ? inLang("remarks", finalTexts[0]) : finalTexts.join("\n") },
     extra: [{ key: "stages", title: s.t("where", "Where is this bill now?"), table: { cols: [["#"], [w("step", "Step")], [w("status", "Status")], [`${w("left", "Left")} (${preview.currency})`, 1]], rows: stages.map((x, i) => { const ok = x.state === "done" || x.state === "not_needed" || x.state === "recorded"; return [String(i + 1), [stageLabel[x.key]], { tag: ({ here: s.t("is_here", "Bill is here"), done: x.key === "loading" ? s.t("is_received", "Received") : x.key === "final" ? s.t("is_complete", "Complete") : s.t("is_paid", "Paid"), not_needed: s.t("is_not_needed", "Not needed"), in_progress: `${x.count ?? 0} ${s.t("loadings", "loadings")}`, recorded: `${x.count ?? 0} ${s.t("expense_bills", "expense bills")}`, waiting: s.t("is_waiting", "Waiting") } as const)[x.state], c: x.state === "here" ? "x" as const : ok ? "g" as const : "y" as const }, x.state === "here" && x.key !== "transfer" ? money(x.key === "advance" ? Math.max(0, m.advanceAgreed - Math.min(m.paid, m.advanceAgreed)) : m.remaining) : ""]; }) } }],
     posted: posted ? { mark: unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : s.t("transferred", "Transferred"), unsure, at: dayTime(p?.postedAt ?? null), by: p?.postedBy ?? "", drNo: p?.branchSerial ?? p?.countrySerial ?? p?.superAdminSerial ?? "", crNo: p?.branchSerial ?? p?.countrySerial ?? p?.superAdminSerial ?? "" } : null,
   });
@@ -184,7 +193,7 @@ export function BookingLedgerTransferDialog(props: {
     log: !h ? [[s.t("history_failed", "The history could not be read."), ""]] : [[s.t("ev_saved", "Booking saved"), [h.createdBy, day(h.createdAt)].filter(Boolean).join(", ")], ...(posted ? [[s.t("ev_posted", "Transferred to ledger"), [p?.postedBy, dayTime(p?.postedAt ?? null)].filter(Boolean).join(", ")] as const, [h.editedAfterTransfer ? s.t("ev_edited", "Edited after transfer") : s.t("ev_not_edited", "Not edited after transfer"), ""] as const] : [[s.t("ev_waiting", "Waiting for transfer"), s.t("ev_waiting_note", "Nothing is posted to the ledger yet")] as const])] };
 
   return (
-    <RecordWindow {...shell} view={view} side={side} onPrint={print}
+    <TransferWindow {...shell} bill={{ kind: "purchase_booking", id: orderId, stamp: posted }} view={view} side={side} onPrint={print}
       action={<>
         {atPayment && order && <button type="button" className="fk pr" data-testid="transfer-open-payment" onClick={() => onOpenPayment(order)}>{s.t("open_payment", "Open its payment page")}</button>}
         {posted ? <span role="status" data-testid="transfer-done" className={`fk ${unsure ? "" : "dn"}`} style={{ display: "inline-flex", alignItems: "center" }}>{unsure ? s.t("posted_unverified", "Posted, but the entry needs checking") : `${s.t("transferred", "Transferred")} ✓`}</span>
@@ -195,6 +204,6 @@ export function BookingLedgerTransferDialog(props: {
       </>}
       notice={(error || (!posted && preview.blockers.length > 0)) ? <div className="sc">{error && <p role="alert" className="wrong">{error}</p>}{!posted && preview.blockers.length > 0 && <ul data-testid="transfer-blockers" className="wrong">{preview.blockers.map((b) => { const k = BLOCKER_KEYS.find(([part]) => b.includes(part)); return <li key={b}>{k ? s.t(k[1], b) : b}</li>; })}</ul>}</div> : null}>
       {(billHref || ledgerHref) && <div className="sc links">{billHref && <a className="lnk" data-testid="transfer-open-bill" href={billHref}>{s.t("open_bill", "Open bill")}</a>}{ledgerHref && <a className="lnk" data-testid="transfer-open-ledger" href={ledgerHref}>{s.t("open_ledger", "Open ledger")}</a>}<a className="lnk" data-testid="transfer-template" href="/dashboard/office-studio/templates">{s.t("invoice_template", "Invoice template")}</a></div>}
-    </RecordWindow>
+    </TransferWindow>
   );
 }

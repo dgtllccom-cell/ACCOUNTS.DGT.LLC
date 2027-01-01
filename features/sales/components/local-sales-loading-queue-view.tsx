@@ -39,6 +39,7 @@ import {
   type LoadingStatus,
 } from "@/lib/sales/loading-workflow";
 import type { LoadingText } from "./sales-loading-entry";
+import { LoadingPapers, type LoadingPapersRequest } from "@/components/bill-check/loading-papers";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { combineLoadingOverrides, salesLoadingOverride } from "@/lib/reports/trade-documents/loading-documents";
 
@@ -150,6 +151,9 @@ export function LocalSalesLoadingQueueView({
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [openRowMenuId, setOpenRowMenuId] = useState<string | null>(null);
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
+  // Print opens the paper window; paperDoc is the document request behind it (other documents, or when the bill cannot be read)
+  const [papers, setPapers] = useState<LoadingPapersRequest | null>(null);
+  const [paperDoc, setPaperDoc] = useState<LoadingDocRequest | null>(null);
   const [journalBusy, setJournalBusy] = useState<string | null>(null);
   const [journalError, setJournalError] = useState("");
   // After loading: every saved loading of this bill goes to the P/S General Transfer Journal (one row per loading, never twice).
@@ -898,7 +902,8 @@ export function LocalSalesLoadingQueueView({
                                       type="button"
                                       onClick={() => {
                                         setOpenRowMenuId(null);
-                                        setDocReq({ source: "sales_order", docType: "commercial_invoice", billId: order.id, billNo: order.bookingNo, loading: records.length ? combineLoadingOverrides(records.map(salesLoadingOverride)) : null });
+                                        setPapers({ kind: "local_sales", billId: order.id });
+                                        setPaperDoc({ source: "sales_order", docType: "commercial_invoice", billId: order.id, billNo: order.bookingNo, loading: records.length ? combineLoadingOverrides(records.map(salesLoadingOverride)) : null });
                                       }}
                                       className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >
@@ -1039,6 +1044,8 @@ export function LocalSalesLoadingQueueView({
       {detailDialog}
       {entryScreen}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
+      {papers && paperDoc ? <LoadingPapers request={papers} onClose={() => setPapers(null)} fallback={<LoadingDocumentsDialog request={paperDoc} onClose={() => setPapers(null)} />}
+        more={paperDoc.loading ? <LoadingDocumentsMenuItems onPick={(docType) => { setPapers(null); setDocReq({ ...paperDoc, docType }); }} /> : undefined} /> : null}
     </div>
   );
 }

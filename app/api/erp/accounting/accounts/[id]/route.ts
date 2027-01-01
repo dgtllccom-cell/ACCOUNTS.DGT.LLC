@@ -1,4 +1,5 @@
 import { withLocalPg } from "@/lib/db/local-postgres";
+import { accountUsage, type AccountUsage } from "@/lib/accounts/account-usage";
 import { assertInvestmentVisible, getInvestmentAccess } from "@/lib/investment/access";
 import { NextRequest } from "next/server";
 import { applyNameTranslationsFromBody } from "@/lib/services/name-dictionary-service";
@@ -145,7 +146,7 @@ async function loadAccount(id: string) {
       if (companyIds.length > 0) {
         const { data: compRows } = await admin
           .from("companies")
-          .select("id, name, legal_name, company_code, country_id, countries(name)")
+          .select("id, name, legal_name, company_code, country_id, registration_number, tax_number, incorporation_date, license_expiry_date, legal_structure, company_type, nature_of_business, company_status, countries(name)")
           .in("id", companyIds);
 
         const compMap = new Map((compRows || []).map((c: any) => [c.id, c]));
@@ -161,6 +162,8 @@ async function loadAccount(id: string) {
             code: comp?.company_code || rawItem?.code || "",
             country: comp?.countries?.name || rawItem?.country || "",
             countryId: comp?.country_id || rawItem?.countryId || null,
+            registrationNumber: comp?.registration_number ?? null, taxNumber: comp?.tax_number ?? null, incorporationDate: comp?.incorporation_date ?? null, licenseExpiry: comp?.license_expiry_date ?? null,
+            legalType: comp?.legal_structure || comp?.company_type || null, activity: comp?.nature_of_business ?? null, companyStatus: comp?.company_status ?? null,
             isPrimary
           };
         });
@@ -379,7 +382,23 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       createdByName = (creator as { full_name?: string } | null)?.full_name ?? null;
     }
 
+    // Customer Account Profile print (?usage=1): where the account is used, and what the customer record holds about its person
+    let usage: AccountUsage[] | undefined, profile: Record<string, unknown> | undefined;
+    if (request.nextUrl.searchParams.get("usage") === "1") {
+      usage = await accountUsage(account.id).catch(() => []);
+      if (customer?.id) {
+        const { data: person } = await admin.from("customers").select("notes").eq("id", customer.id).maybeSingle();
+        const notes = String((person as { notes?: string } | null)?.notes ?? "");
+        let kept: Record<string, any> | null = null;
+        try { kept = JSON.parse(notes); } catch { /* plain text notes */ }
+        profile = kept && typeof kept === "object"
+          ? { customerType: kept.customerType ?? null, remarks: typeof kept.remarks === "string" ? kept.remarks : "", contacts: Array.isArray(kept.contacts) ? kept.contacts : [], documents: Array.isArray(kept.documents) ? kept.documents.map((d: any) => ({ type: d?.type ?? null, number: d?.number ?? null, expiry: d?.expiry ?? null })) : [] }
+          : { remarks: notes };
+      }
+    }
+
     const localizedAccount = {
+      ...(usage ? { usage, profile: profile ?? null } : {}),
       ...account,
       main_branch_code: mainBranchCode,
       created_by_name: createdByName,

@@ -189,7 +189,7 @@ export function buildCustomerProfileCardConfig(
     },
     {
       title: tt("acctprof.sec_documents", "Attached Documents"),
-      columns: [tt("acctprof.b_no", "No."), tt("acctprof.d_type", "Document Type"), tt("acctprof.d_number", "Number / Ref."), tt("acctprof.f_license_expiry", "Expiry")],
+      columns: [tt("acctprof.b_no", "No."), tt("acctprof.d_type", "Document Type"), tt("acctprof.d_number", "Number / Ref."), tt("acctprof.d_expiry", "Expiry Date")],
       rows: docs
         .filter((d) => clean(d?.type) || clean(d?.number))
         .map((d, i) => [String(i + 1), opt(d.type), clean(d.number), d.expiry ? fmtDate(d.expiry) : null]),

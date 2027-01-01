@@ -26,6 +26,9 @@ import { ERP_GLOSSARY } from "@/lib/i18n/erp-glossary";
 type Row = { ur: string; ar: string; fa: string; ps: string };
 
 export const VALUE_TRANSLATIONS: Record<string, Row> = {
+  "BANK & CASH ACCOUNTS": { ur: "بینک اور نقد اکاؤنٹس", ar: "حسابات البنوك والنقد", fa: "حساب‌های بانکی و نقدی", ps: "بانکي او نغدي حسابونه" },
+  "PURCHASE & SALES": { ur: "خرید و فروخت", ar: "الشراء والبيع", fa: "خرید و فروش", ps: "پېرود او پلور" },
+  "INTER-COUNTRY CLEARING": { ur: "ممالک کے درمیان کلیئرنگ", ar: "تسوية بين البلدان", fa: "تسویه بین کشورها", ps: "د هېوادونو ترمنځ تصفیه" },
   // ── Lifecycle / current status ───────────────────────────────────────────
   "IN WAREHOUSE": { ur: "گودام میں", ar: "في المستودع", fa: "در انبار", ps: "په ګودام کې" },
   "IN LOADING": { ur: "لوڈنگ میں", ar: "قيد التحميل", fa: "در حال بارگیری", ps: "په بارولو کې" },

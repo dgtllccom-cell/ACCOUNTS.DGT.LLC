@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils";
 import { rtlLanguages, type SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { openMasterProfile, buildMasterProfileHtml } from "@/lib/reports/master-profiles";
+import { accountCardExtras } from "@/lib/reports/master-profiles/account-card-record";
 import { getLabel } from "./translations";
 import { TaskHandoverModal } from "@/features/transfer-center/components/task-handover-modal";
 import { Th } from "@/components/ui/translated-th";
@@ -84,6 +85,9 @@ type AccountGeneralReportRow = {
   countryCode: string;
   stateName: string;
   stateCode: string;
+  addressCountry?: string | null;
+  addressState?: string | null;
+  addressCity?: string | null;
   cityId: string | null;
   cityName: string;
   cityCode: string;
@@ -229,7 +233,7 @@ export function AccountProfileView({
 
         const fetchLiveAccountPromise = accountId
           ? apiGet<{ account: any; ledger: any }>(
-              `/api/erp/accounting/accounts/${encodeURIComponent(accountId)}?language=${encodeURIComponent(lang)}`
+              `/api/erp/accounting/accounts/${encodeURIComponent(accountId)}?usage=1&language=${encodeURIComponent(lang)}`
             ).catch(() => null)
           : Promise.resolve(null);
 
@@ -326,12 +330,41 @@ export function AccountProfileView({
       warehouses: (liveAccount?.warehouses || []) as Array<{ id: string; name: string; code?: string; address?: string; isPrimary?: boolean }>,
       customer: liveAccount?.customer || null,
       contacts: (liveAccount?.contacts || []) as Array<{ type: string; value: string }>,
+      // The account's own postal address (setup step 1 "Account Address") — NOT the branch's country/city.
+      addressCountry: reportRow?.addressCountry || null,
+      addressState: reportRow?.addressState || null,
+      addressCity: reportRow?.addressCity || null,
+      postalCode: liveAccount?.address_postal_code || liveAccount?.account_address?.postalCode || null,
+      fullAddress: liveAccount?.full_address || liveAccount?.account_address?.fullAddress || null,
+      creditLimit: liveAccount?.credit_limit ?? liveAccount?.customer?.credit_limit ?? null,
       linkedCountries: (liveAccount?.linked_countries || []) as string[],
       shippingLineId: liveAccount?.shipping_line_id || null,
       shippingLine: liveAccount?.shippingLine || null,
       operationalDomain: liveAccount?.operational_domain || "business"
     };
   }, [liveAccount, liveLedger, reportRow, accountId]);
+
+  // Phone shown on the profile: the linked customer's number, else the account's own Mobile / WhatsApp / Phone contact.
+  const primaryPhone = useMemo(() => {
+    if (!selectedRow) return "";
+    const fromCustomer = selectedRow.customer?.mobile_number || selectedRow.customer?.phone_number || (selectedRow as any).contactPhone;
+    if (fromCustomer) return String(fromCustomer);
+    const pick = (re: RegExp) => selectedRow.contacts.find((c) => re.test(String(c.type || "")) && String(c.value || "").trim());
+    const c = pick(/mobile|whats|phone|call|landline/i);
+    return c ? String(c.value).trim() : "";
+  }, [selectedRow]);
+
+  // Registered address: the customer's address, else the account's own address line + city / province / country.
+  const registeredAddress = useMemo(() => {
+    if (!selectedRow) return "";
+    if (selectedRow.customer?.address) return String(selectedRow.customer.address);
+    const parts = [selectedRow.fullAddress, selectedRow.addressCity, selectedRow.addressState, selectedRow.addressCountry, selectedRow.postalCode]
+      .map((v) => String(v ?? "").trim())
+      .filter((v) => v && v !== "-");
+    // drop a city already written inside the address line ("Shin Talao House, Chaman" + "Chaman")
+    const line = parts[0] ?? "";
+    return parts.filter((v, i) => i === 0 || !line.toLowerCase().includes(v.toLowerCase())).join(", ");
+  }, [selectedRow]);
 
   function exportSingleAccountCSV() {
     if (!selectedRow) return;
@@ -503,8 +536,8 @@ export function AccountProfileView({
         currency: b.currency ?? null,
         status: null,
       })),
-      remarks: [] as string[],
       activities: [] as string[],
+      ...accountCardExtras(liveAccount),
     };
   }
 
@@ -1166,7 +1199,7 @@ export function AccountProfileView({
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50/60 dark:bg-slate-850 border border-slate-100 dark:border-slate-800">
                     <span className="text-[11px] text-slate-400 font-bold uppercase block">State / Region</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedRow.stateName || selectedRow.cityName || "Dubai"}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{(selectedRow.stateName && selectedRow.stateName !== "-" ? selectedRow.stateName : "") || selectedRow.cityName || "—"}</span>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50/60 dark:bg-slate-850 border border-slate-100 dark:border-slate-800">
                     <span className="text-[11px] text-slate-400 font-bold uppercase block">Assigned Branch</span>
@@ -1579,16 +1612,16 @@ export function AccountProfileView({
                 <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50/50 dark:bg-slate-850">
                   <span className="text-slate-500 font-medium">Mobile / WhatsApp:</span>
                   <div className="flex items-center gap-2">
-                    {selectedRow.customer?.mobile_number || selectedRow.customer?.phone_number || (selectedRow as any).contactPhone ? (
+                    {primaryPhone ? (
                       <>
                         <a
-                          href={`tel:${selectedRow.customer?.mobile_number || selectedRow.customer?.phone_number || (selectedRow as any).contactPhone}`}
+                          href={`tel:${primaryPhone}`}
                           className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
                         >
-                          {selectedRow.customer?.mobile_number || selectedRow.customer?.phone_number || (selectedRow as any).contactPhone}
+                          {primaryPhone}
                         </a>
                         <a
-                          href={`https://wa.me/${(selectedRow.customer?.mobile_number || selectedRow.customer?.phone_number || (selectedRow as any).contactPhone || "").replace(/[^0-9]/g, "")}`}
+                          href={`https://wa.me/${primaryPhone.replace(/[^0-9]/g, "").replace(/^00/, "")}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-1 rounded bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
@@ -1618,7 +1651,7 @@ export function AccountProfileView({
                 <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50/50 dark:bg-slate-850">
                   <span className="text-slate-500 font-medium">Registered Address:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedRow.customer?.address || "—"}
+                    {registeredAddress || "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50/50 dark:bg-slate-850">
@@ -1688,74 +1721,27 @@ export function AccountProfileView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                    <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                        Trade License
-                      </td>
-                      <td className="py-2.5 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        CN-2894102
-                      </td>
-                      <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                        31 Dec 2027
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-200/60 whitespace-nowrap">
-                          Valid
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        Tax Registration (TRN)
-                      </td>
-                      <td className="py-2.5 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        {selectedRow.customer?.tax_number || "100293847500003"}
-                      </td>
-                      <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                        Permanent
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-200/60 whitespace-nowrap">
-                          Active
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                        Emirates ID (Partner)
-                      </td>
-                      <td className="py-2.5 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        784-1985-1234567-1
-                      </td>
-                      <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                        15 Aug 2028
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-200/60 whitespace-nowrap">
-                          Valid
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        Chamber of Commerce
-                      </td>
-                      <td className="py-2.5 font-mono font-semibold text-slate-600 dark:text-slate-300">
-                        DXB-COC-88219
-                      </td>
-                      <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                        31 Dec 2026
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-200/60 whitespace-nowrap">
-                          Verified
-                        </span>
-                      </td>
-                    </tr>
+                    {/* Only REAL registrations are listed. (Sample rows — a trade licence, an Emirates ID, a chamber number —
+                        used to be hard-coded here and showed on every account as if they were its documents.) */}
+                    {selectedRow.customer?.tax_number ? (
+                      <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
+                        <td className="py-2.5 font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                          <FileText className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          {t(lang, "acct.apv_doc_trn", "Tax Registration (TRN)")}
+                        </td>
+                        <td className="py-2.5 font-mono font-semibold text-slate-600 dark:text-slate-300">
+                          {selectedRow.customer.tax_number}
+                        </td>
+                        <td className="py-2.5 text-slate-500 dark:text-slate-400">—</td>
+                        <td className="py-2.5 text-right">—</td>
+                      </tr>
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-slate-400">
+                          {t(lang, "acct.apv_no_documents", "No documents recorded for this account yet.")}
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1820,7 +1806,9 @@ export function AccountProfileView({
                   <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40">
                     <p className="text-[11px] font-bold text-slate-400 uppercase">{getLabel("creditLimit", lang)}</p>
                     <p className="text-xs font-black text-slate-800 dark:text-slate-200 mt-0.5 font-mono">
-                      500,000.00 {selectedRow.currency}
+                      {selectedRow.creditLimit != null && Number.isFinite(Number(selectedRow.creditLimit))
+                        ? `${fmtNumber(Number(selectedRow.creditLimit))} ${selectedRow.currency}`
+                        : "—"}
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40">

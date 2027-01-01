@@ -51,7 +51,7 @@ export async function printRecord(o: { view: RecordView; sections: readonly Reco
     const chosen = cleanFormDesign(p.design ?? design) ?? DEFAULT_FORM_DESIGN, d = { ...chosen, design: chosen.design === ORIGINAL_DESIGN ? OFFICE_DEFAULT_DESIGN : chosen.design };
     return withGroupSeal(renderFlowDocument(leaveOutParts(recordDocument(other ?? v, other?.sections ?? sections, to, br) as never, chosen), {
       ...defaultOptions("commercial-invoice", to), textSize: d.textSize ?? 90, design: d.design, accent: d.accent ?? "", pageColour: d.pageColour, paper: d.paper, orientation: p.orientation ?? d.orientation ?? (wide ? "landscape" : "portrait"),
-      customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: false,
+      customWidthMm: d.customWidthMm, customHeightMm: d.customHeightMm, marginMm: designMargin(d), showQr: true,
     } as never, frameCss(d)));
   };
   printStore.openPrint(make(), `${v.title} — ${v.no}`, { lang, formKey: o.formKey, drawsDesign: true, rebuild: (p) => make(p) });

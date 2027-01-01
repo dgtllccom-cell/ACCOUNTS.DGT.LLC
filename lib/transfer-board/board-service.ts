@@ -26,7 +26,7 @@ function payment(p: Any, kindKey = "kind", dateKey = "entry_date"): BoardPayment
   return { date: day(p[dateKey] ?? p.created_at), kind: str(p[kindKey]), amount: round2(num(p.amount)), currency: str(p.currency_code).toUpperCase(), ref: first(p.reference_no, p.manual_reference_number, p.super_admin_serial) };
 }
 
-async function purchaseBookings(sql: Sql, session: ErpSession): Promise<BoardRow[]> {
+async function purchaseBookings(sql: Sql, session: ErpSession, id?: string): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
     select po.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, ci.code as city_branch_code, cb.code as country_branch_code, pr.full_name as user_name,
@@ -44,7 +44,7 @@ async function purchaseBookings(sql: Sql, session: ErpSession): Promise<BoardRow
     left join public.country_branches cb on cb.id = po.country_branch_id
     left join public.city_branches ci on ci.id = po.city_branch_id
     left join public.profiles pr on pr.id = po.created_by
-    where po.deleted_at is null and po.ledger_posting_status in ('posted', 'transferred') and (${sqlScopeCondition(sql, scope, "po")})
+    where po.deleted_at is null and ${id ? sql`po.id = ${id}::uuid` : sql`po.ledger_posting_status in ('posted', 'transferred')`} and (${sqlScopeCondition(sql, scope, "po")})
     order by po.created_at desc limit 1000`;
   return (rows as Any[]).map((po) => {
     const data = json(po.form_data);
@@ -85,9 +85,13 @@ async function purchaseBookings(sql: Sql, session: ErpSession): Promise<BoardRow
       userName: first(po.user_name, form.userName, json(json(wf.posting).postedBy).name),
       purchaseAccount: { name: first(form.purchaseAccountName), code: first(form.purchaseAccountNo) },
       salesAccount: { name: first(form.salesAccountName), code: first(form.salesAccountNo) },
-      goodsName: first(g0.goodsName, form.goodsName), unit: first(g0.qtyName, form.qtyName), qty: round2(billQty),
+      goodsName: first(g0.goodsName, form.goodsName), goodsLines: goods.length, unit: first(g0.qtyName, form.qtyName), qty: round2(billQty),
       brand: first(g0.brand), size: first(g0.size, g0.goodsSize), branchCode: first(po.city_branch_code, po.country_branch_code), mainBranchName: first(po.country_branch_name),
       userCode: first(form.userCode),
+      route: first(form.loadingCountry, form.loadingPort, form.receivedCountry, form.receivingCountry, form.receivedPort) ? {
+        fromCountry: first(form.loadingCountry), fromPort: first(form.loadingPort, form.loadingBorder), fromDate: day(form.loadingDate),
+        toCountry: first(form.receivedCountry, form.receivingCountry), toPort: first(form.receivedPortName, form.receivedPort, form.receivingPort), toDate: day(form.receivedDate),
+      } : null,
       final: num(totals.grandFinal) > 0 ? { currency: first(String(form.secondaryCurrency || "").split(/[\s-]/)[0], form.finalCurrency).toUpperCase(), total: round2(num(totals.grandFinal)), rate: num(form.exchangeRate) } : null,
       grossKg: round2(num(totals.totalGross)), netKg: round2(num(totals.totalNet)),
       transport: loadings.length || mode ? {
@@ -103,7 +107,7 @@ async function purchaseBookings(sql: Sql, session: ErpSession): Promise<BoardRow
   });
 }
 
-async function localPurchases(sql: Sql, session: ErpSession): Promise<BoardRow[]> {
+async function localPurchases(sql: Sql, session: ErpSession, id?: string): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
     select lp.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, pr.full_name as user_name,
@@ -120,7 +124,7 @@ async function localPurchases(sql: Sql, session: ErpSession): Promise<BoardRow[]
     left join public.profiles pr on pr.id = lp.created_by
     left join lateral (select ea.name, ea.code from public.enterprise_accounts ea where ea.deleted_at is null and (ea.id::text = lp.purchase_account_no or ea.code = lp.purchase_account_no) limit 1) dr on true
     left join lateral (select ea.name, ea.code from public.enterprise_accounts ea where ea.deleted_at is null and (ea.id::text = coalesce(lp.sales_account_no, lp.broker_account_no) or ea.code = coalesce(lp.sales_account_no, lp.broker_account_no)) limit 1) cr on true
-    where lp.deleted_at is null and lower(coalesce(lp.status, '')) in ('posted', 'transferred', 'paid') and (${sqlScopeCondition(sql, scope, "lp")})
+    where lp.deleted_at is null and ${id ? sql`lp.id = ${id}::uuid` : sql`lower(coalesce(lp.status, '')) in ('posted', 'transferred', 'paid')`} and (${sqlScopeCondition(sql, scope, "lp")})
     order by lp.created_at desc limit 1000`;
   return (rows as Any[]).map((r) => {
     const payments = arr(r.payments);
@@ -159,7 +163,7 @@ async function localPurchases(sql: Sql, session: ErpSession): Promise<BoardRow[]
   });
 }
 
-async function salesOrders(sql: Sql, session: ErpSession, local: boolean): Promise<BoardRow[]> {
+async function salesOrders(sql: Sql, session: ErpSession, local: boolean, id?: string): Promise<BoardRow[]> {
   const scope = sessionSqlScope(session);
   const rows = await sql`
     select so.*, c.name as country_name, cb.name as country_branch_name, ci.name as city_branch_name, ci.code as city_branch_code, cb.code as country_branch_code, pr.full_name as user_name,
@@ -177,7 +181,7 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean): Promi
     left join public.country_branches cb on cb.id = so.country_branch_id
     left join public.city_branches ci on ci.id = so.city_branch_id
     left join public.profiles pr on pr.id = so.created_by
-    where so.deleted_at is null and so.ledger_posting_status in ('posted', 'transferred')
+    where so.deleted_at is null and ${id ? sql`so.id = ${id}::uuid` : sql`so.ledger_posting_status in ('posted', 'transferred')`}
       and (${local ? sqlLocalSalesSource(sql as any, sql`so.form_data`) : sql`not (${sqlLocalSalesSource(sql as any, sql`so.form_data`)})`})
       and (${sqlScopeCondition(sql, scope, "so")})
     order by so.created_at desc limit 1000`;
@@ -212,7 +216,13 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean): Promi
       salesAccount: { name: first(form.salesAccountName), code: first(form.salesAccountNo) },
       goodsName: first(g0.goodsName, g0.productName, form.goodsName, so.product_summary), unit: first(g0.qtyName, g0.unit, form.qtyName, form.unit),
       brand: first(g0.brand, form.brand), size: first(g0.size, g0.goodsSize, form.size), branchCode: first(so.city_branch_code, so.country_branch_code), mainBranchName: first(so.country_branch_name),
-      userCode: first(form.userCode), final: null,
+      userCode: first(form.userCode), final: null, goodsLines: goods.length, lot: first(g0.lotNo, g0.stockLotNo, form.lotRef, form.stockLotNo),
+      original: st.originalAmount != null && st.originalCurrency ? { currency: str(st.originalCurrency).toUpperCase(), total: round2(st.originalAmount), rate: num(st.rate), op: st.operator } : null,
+      payType: first(st.condition, st.method),
+      route: first(form.loadingCountry, form.loadingPort, form.loadingBorder, form.receivedCountry, form.receivingCountry, form.receivedPort) ? {
+        fromCountry: first(form.loadingCountry), fromPort: first(form.loadingPort, form.loadingBorder, form.loadingLocation), fromDate: day(form.loadingDate),
+        toCountry: first(form.receivedCountry, form.receivingCountry), toPort: first(form.receivedPortName, form.receivedPort, form.receivingPort, form.receivedBorder, form.receivingBorder), toDate: day(form.receivedDate),
+      } : null,
       qty: round2(billQty), grossKg: round2(goods.reduce((s, g) => s + num(g.grossWeight ?? g.totalGross), 0)), netKg: round2(num(so.total_weight) || goods.reduce((s, g) => s + num(g.netWeight ?? g.totalNet), 0)),
       transport: loadings.length || freight || form.transportMode || form.shippingMode ? {
         mode: first(d.transportMode, form.transportMode, form.shippingMode), company: first(d.shippingLine, d.transportCompany, form.transportCompany),
@@ -229,10 +239,11 @@ async function salesOrders(sql: Sql, session: ErpSession, local: boolean): Promi
   });
 }
 
-export async function listBoardRows(sql: Sql, session: ErpSession, kind: BoardKind): Promise<BoardRow[]> {
-  if (kind === "purchase_booking") return purchaseBookings(sql, session);
-  if (kind === "local_purchase") return localPurchases(sql, session);
-  return salesOrders(sql, session, kind === "local_sales");
+/** The transferred bills of one kind; with `id`, that one bill whatever its posting status (Journal Bill Checking). */
+export async function listBoardRows(sql: Sql, session: ErpSession, kind: BoardKind, id?: string): Promise<BoardRow[]> {
+  if (kind === "purchase_booking") return purchaseBookings(sql, session, id);
+  if (kind === "local_purchase") return localPurchases(sql, session, id);
+  return salesOrders(sql, session, kind === "local_sales", id);
 }
 
 /** Panel 1 facts about the signed-in user and their scope. */

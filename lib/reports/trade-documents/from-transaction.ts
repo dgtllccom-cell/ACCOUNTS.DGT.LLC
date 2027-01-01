@@ -150,7 +150,16 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
   const fd = rec.form_data || rec.formData || {};
   const form: AnyRec = fd.form || fd || {};
   const entries: AnyRec[] = form.goodsEntries || fd.goodsEntries || fd.goods || form.goods || rec.goods || [];
-  const goods = goodsFrom(entries);
+  // Saved trusted translations of the record (record_translations): the size and brand of each line print in the document
+  // language when one exists, instead of a word-by-word transliteration ("10-15 BROKEN" read as "بروکین").
+  const itemMaps: AnyRec = (rec.translations && typeof rec.translations === "object" ? rec.translations : null)
+    ?? (fd.translations && typeof fd.translations === "object" ? fd.translations : {});
+  const itemInLang = (field: string, value: string | undefined | null) => {
+    const map = itemMaps[field];
+    const t = value && opts.lang && opts.lang !== "en" && map && typeof map === "object" ? String(map[opts.lang] ?? "").trim() : "";
+    return t || value || undefined;
+  };
+  const goods = goodsFrom(entries).map((g, i) => ({ ...g, size: itemInLang(`items.${i}.size`, g.size), brand: itemInLang(`items.${i}.brand`, g.brand) }));
   // A local sale (saleSource local, not marked as an export) is domestic: a received or loading country on its form does not make it an export.
   const isLocalSaleForm = kind === "sales"
     && String(pick(form, "saleSource") || "").toLowerCase() === "local"
@@ -240,11 +249,14 @@ function baseFromForm(rec: AnyRec, kind: "purchase" | "sales", opts: MapOptions)
     return t || value;
   };
   const saved = (key: string) => String(pick(form, key) || "").trim();
+  // a Local Sale keeps its four reports in form_data.reports (delivery / payment / goods / bill)
+  const localReports: AnyRec = fd.reports && typeof fd.reports === "object" && !Array.isArray(fd.reports) ? fd.reports : {};
+  const local = (key: string) => String(localReports[key] ?? "").trim();
   const bookingReports = String(pick(form, "showRemarksOnA4") ?? "") === "false" ? null : {
-    loading: inLang("loading_report", saved("loadingReport")),
-    quantity: inLang("quantity_report", saved("quantityReport")),
-    payment: inLang("payment_report", saved("paymentReport")),
-    final: [saved("orderReportRemarks"), inLang("remarks", saved("remarks"))].filter(Boolean).join("\n"),
+    loading: inLang("loading_report", saved("loadingReport") || local("delivery")),
+    quantity: inLang("quantity_report", saved("quantityReport") || local("goods")),
+    payment: inLang("payment_report", saved("paymentReport") || local("payment")),
+    final: (local("bill") ? [inLang("final_report", local("bill"))] : [saved("orderReportRemarks"), inLang("remarks", saved("remarks"))]).filter(Boolean).join("\n"),
   };
 
   const transport = scope === "international" ? {

@@ -10,6 +10,7 @@ import { t as tUi } from "@/lib/i18n/ui";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { esc, isReal } from "./shared";
 import { splitReportPoints } from "@/lib/reports/report-text";
+import { sameHeading } from "@/lib/i18n/print-documents";
 
 export const REPORT_LAYOUTS = ["stacked", "columns", "grid", "timeline"] as const;
 export type ReportLayout = (typeof REPORT_LAYOUTS)[number];
@@ -118,4 +119,46 @@ export function withReportsAnnex(html: string, input: TradeDocumentInput): strin
   const withCss = html.includes("</head>") ? html.replace("</head>", css + "</head>") : css + html;
   const at = withCss.lastIndexOf("</body>");
   return at >= 0 ? withCss.slice(0, at) + sheet + withCss.slice(at) : withCss + sheet;
+}
+
+// ── Settings → "Lines": each report can be ticked off on every document and layout (owner 31-Dec-2026) ──
+
+const REPORT_KEYS = [["loading", "loading", "Loading report"], ["quantity", "goods", "Goods report"], ["payment", "payment", "Payment report"], ["final", "final", "Final contract report"]] as const;
+
+/** The heading of each report in the document language, as it stands on the paper and in Settings. */
+export function reportLineTitles(lang: SupportedLanguage): Array<[keyof Reports, string]> {
+  return REPORT_KEYS.map(([key, word, fb]) => [key, tUi(lang, `brx.${word}` as never, fb)]);
+}
+
+/** The document without the reports the user ticked off (Settings → Lines). */
+export function withoutHiddenReports(input: TradeDocumentInput, hideLines: string[] | undefined): TradeDocumentInput {
+  if (!hideLines?.length || !input.bookingReports) return input;
+  const lang = (input.lang || "en") as SupportedLanguage;
+  const off = new Set(reportLineTitles(lang).filter(([, title]) => hideLines.some((h) => sameHeading(h, title))).map(([key]) => key));
+  if (!off.size) return input;
+  const kept = Object.fromEntries(Object.entries(input.bookingReports).filter(([key]) => !off.has(key as keyof Reports))) as Reports;
+  return { ...input, bookingReports: kept };
+}
+
+/**
+ * Names extra lines (the reports, the totals of a hand-made layout) in the paper's "erp-parts" note, so Settings offers a
+ * tick for each. A paper without the note gets one.
+ */
+export function withSettingLines(html: string, lines: string[]): string {
+  const extra = [...new Set(lines.filter((l) => isReal(l) && String(l).trim()))];
+  if (!extra.length) return html;
+  const m = /<meta name="erp-parts" content="([^"]*)">/.exec(html);
+  let parts: { parts: Array<{ id: string; label?: string }>; lines: string[] } = { parts: [], lines: [] };
+  if (m) { try { parts = JSON.parse(decodeURIComponent(m[1])); } catch { /* unreadable note: rebuilt below */ } }
+  const merged = { ...parts, lines: [...(parts.lines ?? []), ...extra.filter((l) => !(parts.lines ?? []).some((x) => sameHeading(x, l)))] };
+  const tag = `<meta name="erp-parts" content="${encodeURIComponent(JSON.stringify(merged))}">`;
+  if (m) return html.replace(m[0], tag);
+  return html.includes("<head>") ? html.replace("<head>", `<head>${tag}`) : /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (h) => `${h}${tag}`) : tag + html;
+}
+
+/** The report headings present on this document (only reports that have text). */
+export function presentReportTitles(input: TradeDocumentInput): string[] {
+  const rep = input.bookingReports;
+  if (!rep) return [];
+  return reportLineTitles((input.lang || "en") as SupportedLanguage).filter(([key]) => isReal(rep[key]) && String(rep[key]).trim()).map(([, title]) => title);
 }

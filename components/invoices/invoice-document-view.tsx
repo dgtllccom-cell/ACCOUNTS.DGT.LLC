@@ -134,6 +134,10 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     lookRef.current = look;
   }, [look, form.isChanged]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the language of THIS document: the ERP language by default (the saved reports, sizes and brands are read in it too), changeable here without touching the ERP language
+  const [docLang, setDocLang] = useState<SupportedLanguage | null>(null);
+  const dl: SupportedLanguage = docLang ?? lang;
+  useEffect(() => { setDocLang(null); }, [recordId, isOpen]);
   useEffect(() => {
     if (!isOpen) return;
     let alive = true;
@@ -142,7 +146,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
     (async () => {
       try {
         const [branding, def, salesInvoiceBuyer] = await Promise.all([
-          resolveDocumentBranding(scope || {}, lang),
+          resolveDocumentBranding(scope || {}, dl),
           resolveInvoiceTemplateDefault({
             documentType: type,
             companyId: companyId ?? null,
@@ -196,7 +200,7 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
             accountName: source === "sales_order" ? accounts.debit.name : accounts.debit.name || accounts.credit.name,
           },
         };
-        const input = applyLoadingOverride(mapRecordToInvoice(source, record, { docType: type, lang, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, salesInvoiceBuyer, overrides }), loading);
+        const input = applyLoadingOverride(mapRecordToInvoice(source, record, { docType: type, lang: dl, branding, bank, orientation: "portrait", autoPrint: false, configuredTaxName, salesInvoiceBuyer, overrides }), loading);
         if (source === "purchase_order" && input.seller && !input.seller.name) {
           input.seller.name = accounts.credit.name || undefined;
         }
@@ -207,14 +211,10 @@ export function InvoiceDocumentView({ isOpen, onClose, title, source, record, sc
       }
     })();
     return () => { alive = false; };
-  }, [isOpen, source, record, scope, companyId, type, lang, loading]);
+  }, [isOpen, source, record, scope, companyId, type, dl, loading]);
 
   const names = namesFor(kind, Boolean(loading));
   const shown = useMemo(() => (built ? copy ?? applyDocumentEdits({ ...built.input, nameId }, edits) : null), [built, copy, edits, nameId]);
-  // the language of THIS document: the ERP language by default, changeable here without touching the ERP language
-  const [docLang, setDocLang] = useState<SupportedLanguage | null>(null);
-  const dl: SupportedLanguage = docLang ?? lang;
-  useEffect(() => { setDocLang(null); }, [recordId, isOpen]);
   // the bill's saved words (goods, units, packing, ports, addresses) in all five languages, from the ERP dictionary
   const [dict, setDict] = useState<TranslationMap>({});
   const textsKey = shown ? JSON.stringify([shown.goods, shown.seller?.address, shown.buyer?.address, shown.transport, shown.delivery, shown.bank]) : "";
