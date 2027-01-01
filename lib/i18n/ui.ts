@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lrd.c_loading_no"
   | "lrd.delete_failed"
   | "cview.v_branch"
   | "cview.v_country"
@@ -23385,6 +23386,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lrd.c_loading_no": "Loading no.",
   "lrd.delete_failed": "The loading could not be deleted.",
   "cview.v_branch": "Branch",
   "cview.v_country": "Country",
@@ -61232,6 +61234,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lrd.c_loading_no": "لوڈنگ نمبر",
   "lrd.delete_failed": "لوڈنگ حذف نہیں ہو سکی۔",
   "cview.v_branch": "برانچ",
   "cview.v_country": "ملک",
@@ -99046,6 +99049,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lrd.c_loading_no": "رقم التحميل",
   "lrd.delete_failed": "تعذر حذف التحميل.",
   "cview.v_branch": "فرع",
   "cview.v_country": "دولة",
@@ -136861,6 +136865,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lrd.c_loading_no": "شماره بارگیری",
   "lrd.delete_failed": "بارگیری حذف نشد.",
   "cview.v_branch": "شعبه",
   "cview.v_country": "کشور",
@@ -174675,6 +174680,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lrd.c_loading_no": "د بارولو شمېره",
   "lrd.delete_failed": "بارول حذف نه شول.",
   "cview.v_branch": "څانګه",
   "cview.v_country": "هېواد",

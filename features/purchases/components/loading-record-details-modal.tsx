@@ -46,9 +46,13 @@ const dmy = (d: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d
 const loadingDay = (rec: any) => String(rec?.report_payload?.loadingDate || rec?.loaded_at || rec?.created_at || "").slice(0, 10);
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 
-const COLS = ["no", "container", "seal", "bl", "vessel", "goods", "unit", "qty", "gross", "tare", "net", "pcur", "fcur", "date", "port", "warehouse", "status"] as const;
+// two values that belong together share a column (owner, 1 Jan 2027), so the whole table stands on the screen
+const COLS = ["no", "entry", "bl", "goods", "qty", "weight", "tare", "cur", "date", "port", "status"] as const;
 type ColKey = (typeof COLS)[number];
-const NUMERIC: ColKey[] = ["qty", "gross", "tare", "net"];
+type Cell = [main: string, sub: string];
+type Cells = Record<ColKey, Cell>;
+type Entry = { key: string; no: number; whole: Cells; rows: { key: string; v: Cells }[] };
+const NUMERIC: ColKey[] = ["qty", "weight", "tare"];
 
 export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, onOpenEntry }: {
   lang: string; row: LoadingRecordDetailsData; money: LoadingRecordDetailsMoney; onClose: () => void; onEdit?: () => void;
@@ -67,14 +71,14 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
     return () => window.removeEventListener("keydown", key);
   }, [onClose, printing, docReq, papers]);
 
-  const label: Record<ColKey, string> = {
-    no: "#", container: tt("lrd.c_container", "Container no."), seal: tt("lrd.c_seal", "Seal no."), bl: tt("lrd.c_bl", "B/L no."), vessel: tt("lrd.c_vessel", "Vessel"),
-    goods: tt("lrd.c_goods", "Goods name"), unit: tt("lrd.c_unit", "Unit"), qty: tt("lrd.c_loaded_qty", "Loaded qty"), gross: tt("lrd.c_gross", "Gross wt (kg)"),
-    tare: tt("lrd.c_tare", "Tare wt (kg)"), net: tt("lrd.c_net", "Net wt (kg)"), pcur: tt("lrd.c_pcur", "Purch. currency"), fcur: tt("lrd.c_fcur", "Final currency"),
-    date: tt("lrd.c_loading_date", "Loading date"), port: tt("lrd.c_loading_port", "Loading port"), warehouse: tt("lrd.c_warehouse", "Warehouse"), status: tt("common.status", "Status"),
+  const head: Record<ColKey, Cell> = {
+    no: ["#", ""], entry: [tt("lrd.c_loading_no", "Loading no."), `${tt("lrd.c_container", "Container no.")} · ${tt("lrd.c_seal", "Seal no.")}`], bl: [tt("lrd.c_bl", "B/L no."), tt("lrd.c_vessel", "Vessel")],
+    goods: [tt("lrd.c_goods", "Goods name"), tt("lrd.size_brand", "Size · Brand")], qty: [tt("lrd.c_loaded_qty", "Loaded qty"), tt("lrd.c_unit", "Unit")],
+    weight: [tt("lrd.c_gross", "Gross wt (kg)"), tt("lrd.c_net", "Net wt (kg)")], tare: [tt("lrd.c_tare", "Tare wt (kg)"), ""], cur: [tt("lrd.c_pcur", "Purch. currency"), tt("lrd.c_fcur", "Final currency")],
+    date: [tt("lrd.c_loading_date", "Loading date"), tt("jbc.receiving_date", "Receiving date")], port: [tt("lrd.c_loading_port", "Loading port"), tt("lrd.c_warehouse", "Warehouse")], status: [tt("common.status", "Status"), ""],
   };
-  const defs: ColumnDef[] = COLS.map((k) => ({ key: k, label: label[k], locked: k === "no" || k === "container" }));
-  const cols = useColumnPrefs("loading-record-details-containers", defs);
+  const defs: ColumnDef[] = COLS.map((k) => ({ key: k, label: head[k].filter(Boolean).join(" / "), locked: k === "no" || k === "entry" }));
+  const cols = useColumnPrefs("loading-record-details-entries", defs);
   const shown = COLS.filter((k) => cols.isOn(k));
 
   const form = row.form || {};
@@ -84,24 +88,29 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
   /** one entry per loading (its containers share a loading no. / B/L and date), oldest first */
   const loadings = useMemo(() => groupLoadingEntries(records)
     .sort((a, b) => loadingDay(a.rows[0]).localeCompare(loadingDay(b.rows[0]))), [records]);
-  const ordered = loadings.flatMap((g) => g.rows);
-  const containerRows = ordered.map((rec: any, i: number) => {
-    const p = rec.report_payload || {};
-    const gross = Number(rec.gross_weight || p.grossWeight || 0), tare = Number(rec.tare_weight || p.tareWeight || 0);
-    const net = Number(rec.net_weight || p.netWeight || Math.max(0, gross - tare));
-    const goods = nr(p.goodsName || rec.goods_name || row.goodsName);
-    const goodsSub = [nr(p.size || row.size), nr(p.brand || row.brand)].filter(Boolean).join(" · ");
-    const v: Record<ColKey, string> = {
-      no: String(i + 1), container: nr(rec.container_number || p.containerNumber), seal: nr(rec.seal_number || p.sealNumber), bl: nr(rec.bl_number || p.blNumber),
-      vessel: nr(rec.vessel_name || p.vesselName), goods, unit: nr(row.unit), qty: fmtN(Number(p.loadedQuantity || rec.loaded_quantity || 0)), gross: fmtN(gross), tare: fmtN(tare),
-      net: fmtN(net), pcur: row.purchaseCurrency, fcur: row.financeCurrency, date: dmy(p.loadingDate || String(rec.loaded_at || rec.created_at || "").slice(0, 10)),
-      port: nr(rec.loading_location || p.loadingPort), warehouse: nr(rec.receiving_location || p.warehouse), status: String(rec.loading_status || "").replace(/_/g, " ").toUpperCase(),
+  const entries = loadings.map((g, gi): Entry => {
+    const list = g.rows.map((rec: any) => {
+      const p = rec.report_payload || {}, gross = Number(rec.gross_weight || p.grossWeight || 0), tare = Number(rec.tare_weight || p.tareWeight || 0);
+      return { rec, p, gross, tare, net: Number(rec.net_weight || p.netWeight || Math.max(0, gross - tare)), qty: Number(p.loadedQuantity || rec.loaded_quantity || 0) };
+    });
+    type One = (typeof list)[number];
+    /** every different value once: one container gives its own value, the entry the values of all its containers */
+    const all = (xs: One[], f: (x: One) => unknown) => Array.from(new Set(xs.map((x) => nr(f(x))).filter(Boolean))).join(", ");
+    const sum = (xs: One[], k: "gross" | "tare" | "net" | "qty") => fmtN(xs.reduce((n, x) => n + x[k], 0));
+    const cells = (xs: One[], no: string, entry: Cell): Cells => ({
+      no: [no, ""], entry, bl: [all(xs, (x) => x.rec.bl_number || x.p.blNumber), all(xs, (x) => x.rec.vessel_name || x.p.vesselName)],
+      goods: [all(xs, (x) => x.p.goodsName || x.rec.goods_name || row.goodsName), all(xs, (x) => [nr(x.p.size || row.size), nr(x.p.brand || row.brand)].filter(Boolean).join(" · "))],
+      qty: [sum(xs, "qty"), nr(row.unit)], weight: [sum(xs, "gross"), sum(xs, "net")], tare: [sum(xs, "tare"), ""], cur: [row.purchaseCurrency, row.financeCurrency],
+      date: [all(xs, (x) => dmy(loadingDay(x.rec))), all(xs, (x) => dmy(String(x.p.receivingDate || x.rec.expected_arrival_date || row.form?.receivedDate || "").slice(0, 10)))],
+      port: [all(xs, (x) => x.rec.loading_location || x.p.loadingPort), all(xs, (x) => x.rec.receiving_location || x.p.warehouse)],
+      status: [all(xs, (x) => String(x.rec.loading_status || "").replace(/_/g, " ").toUpperCase()), ""],
+    });
+    return {
+      key: g.key, no: gi + 1, whole: cells(list, String(gi + 1), [all(list, (x) => x.rec.loading_record_no), `${list.length} ${tt("lrd.containers", "containers")}`]),
+      rows: list.map((x: One, i: number) => ({ key: String(x.rec.id || i), v: cells([x], `${gi + 1}.${i + 1}`, [nr(x.rec.container_number || x.p.containerNumber), nr(x.rec.seal_number || x.p.sealNumber)]) })),
     };
-    return { key: String(rec.id || i), v, goodsSub };
   });
-
-  const rowsOf = new Map<string, typeof containerRows>();
-  { let at = 0; for (const g of loadings) { rowsOf.set(g.key, containerRows.slice(at, at + g.rows.length)); at += g.rows.length; } }
+  const containers = entries.reduce((n, e) => n + e.rows.length, 0);
 
   async function removeEntry(list: any[]) {
     const first = list[0], no = Array.from(new Set(list.map((x) => String(x.loading_record_no || "—")))).join(", ");
@@ -249,45 +258,37 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-wrap items-center gap-2 border-b-[3px] border-[#4f46e5] bg-[#f8faff] px-4 py-2.5 dark:bg-slate-900">
               <h2 className="m-0 text-[15px] font-extrabold text-[#1e40af] dark:text-blue-300">{tt("lrd.loadings_title", "Loadings: one entry each")}</h2>
-              <span className="rounded-full bg-[#4f46e5] px-2.5 py-0.5 text-xs font-extrabold text-white">{containerRows.length} {tt("lrd.containers", "containers")}</span>
+              <span className="rounded-full bg-[#4f46e5] px-2.5 py-0.5 text-xs font-extrabold text-white">{containers} {tt("lrd.containers", "containers")}</span>
               <span className="ms-auto rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs dark:bg-slate-900">{tt("lrd.loaded_qty", "Loaded qty")} <b dir="ltr">{q(row.loadedQty)}</b></span>
               <span className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs dark:bg-slate-900">{tt("lrd.gross_net", "Gross / Net")} <b dir="ltr">{fmtN(row.loadedGrossWeight)} / {fmtN(row.loadedNetWeight)} kg</b></span>
             </div>
             <div className="overflow-x-auto">
               {failed ? <p role="alert" className="m-0 bg-rose-50 px-4 py-2 text-[13px] font-semibold text-rose-700">{failed}</p> : null}
               <table className={lsTable}>
-                <thead><tr>{shown.map((k) => <LsHead key={k} numeric={NUMERIC.includes(k)} label={label[k]} />)}<LsHead className="sticky end-0 z-[1] bg-[#eef4ff] text-center dark:bg-slate-800" label={tt("common.actions", "Actions")} /></tr></thead>
+                <thead><tr>{shown.map((k) => <LsHead key={k} numeric={NUMERIC.includes(k)} label={head[k][0]} sub={head[k][1] || undefined} />)}<LsHead className="sticky end-0 z-[1] bg-[#eef4ff] text-center dark:bg-slate-800" label={tt("common.actions", "Actions")} /></tr></thead>
                 <tbody>
-                  {containerRows.length === 0 ? (
+                  {containers === 0 ? (
                     <tr><td colSpan={shown.length + 1} className="py-6 text-center text-slate-400">{tt("lrd.no_containers", "No container loading entries recorded yet.")}</td></tr>
-                  ) : loadings.map((g, gi) => {
-                    const own = rowsOf.get(g.key) || [], many = own.length > 1, isOpen = many && Boolean(open[g.key]);
-                    const ref = Array.from(new Set(g.rows.map((x: any) => x.loading_record_no).filter(Boolean))).join(", ");
-                    const add = (k: "qty" | "gross" | "tare" | "net") => fmtN(own.reduce((n, x) => n + (Number(x.v[k].replace(/,/g, "")) || 0), 0));
-                    const one = (k: ColKey) => { const all = Array.from(new Set(own.map((x) => x.v[k]).filter(Boolean))); return all.join(", "); };
-                    const act = "sticky end-0 z-[1] text-center align-middle";
-                    /** one cell; an entry of several containers shows their sums and every different value once */
-                    const cell = (k: ColKey, v: string, sub: string, whole: boolean) => (
-                      <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, !(whole && many) && "whitespace-nowrap")}>
-                        {k === "no" ? (whole ? <span className="inline-flex items-center gap-1.5">{many ? <button type="button" data-testid="lrd-expand" aria-expanded={isOpen} title={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")} aria-label={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")}
-                            onClick={() => setOpen((o) => ({ ...o, [g.key]: !o[g.key] }))} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-slate-300 bg-white font-black text-[#1d4ed8] hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900">{isOpen ? "−" : "+"}</button> : null}<b dir="ltr">{gi + 1}</b></span> : <span className="ps-8 text-slate-500" dir="ltr">{v}</span>)
-                          : k === "container" ? <><b className="font-mono text-[#1d4ed8]" dir="ltr">{whole && many ? `${own.length} ` : v || "—"}</b>{whole && many ? <b className="text-[#1d4ed8]">{tt("lrd.containers", "containers")}</b> : null}{whole ? (ref ? ref.split(", ") : ["—"]).map((x) => <LsSub key={x}><bdi className="whitespace-nowrap font-mono">{x}</bdi></LsSub>) : null}</>
-                          : k === "bl" ? <b dir="ltr">{v || "—"}</b>
-                          : k === "goods" ? <><b>{v || "—"}</b>{sub ? <LsSub>{sub}</LsSub> : null}</>
-                          : k === "status" ? <span className="whitespace-nowrap rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{v || "—"}</span>
-                          : k === "qty" || k === "net" ? <b dir="ltr">{v}</b>
-                          : <span dir={["seal", "date", "gross", "tare", "pcur", "fcur"].includes(k) ? "ltr" : undefined}>{v || "—"}</span>}
+                  ) : entries.map((e, gi) => {
+                    const recs = loadings[gi].rows, isOpen = Boolean(open[e.key]), act = "sticky end-0 z-[1] text-center align-middle";
+                    const cell = (k: ColKey, [main, sub]: Cell, whole: boolean) => (
+                      <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, k === "entry" || k === "date" ? "whitespace-nowrap" : "")}>
+                        {k === "no" ? <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", !whole && "ps-8 text-slate-500")}>{whole ? <button type="button" data-testid="lrd-expand" aria-expanded={isOpen} title={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")} aria-label={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")}
+                            onClick={() => setOpen((o) => ({ ...o, [e.key]: !o[e.key] }))} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-slate-300 bg-white font-black text-[#1d4ed8] hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900">{isOpen ? "−" : "+"}</button> : null}<b dir="ltr">{main}</b></span>
+                          : k === "entry" ? <>{(main || "—").split(", ").map((x) => <b key={x} className="block font-mono text-[#1d4ed8]" dir="ltr">{x}</b>)}<LsSub>{whole ? sub : <>{tt("lrd.c_seal", "Seal no.")} <bdi dir="ltr">{sub || "—"}</bdi></>}</LsSub></>
+                          : k === "status" ? <span className="whitespace-nowrap rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{main || "—"}</span>
+                          : <><b className="block"><bdi>{main || "—"}</bdi></b>{head[k][1] ? <LsSub><bdi>{sub || "—"}</bdi></LsSub> : null}</>}
                       </td>);
                     return (
-                      <React.Fragment key={g.key}>
-                        <tr data-testid="lrd-loading-entry" className={many ? "bg-[#f5f8ff] dark:bg-slate-800/60" : "bg-white dark:bg-slate-900"}>
-                          {shown.map((k) => cell(k, k === "qty" || k === "gross" || k === "tare" || k === "net" ? add(k) : one(k), own[0]?.goodsSub ?? "", true))}
-                          <td className={cn(lsTd, act, many ? "bg-[#f5f8ff] dark:bg-slate-800" : "bg-white dark:bg-slate-900")}>{menu(g.rows, "lrd-entry-menu")}</td>
+                      <React.Fragment key={e.key}>
+                        <tr data-testid="lrd-loading-entry" className="bg-[#f5f8ff] dark:bg-slate-800/60">
+                          {shown.map((k) => cell(k, e.whole[k], true))}
+                          <td className={cn(lsTd, act, "bg-[#f5f8ff] dark:bg-slate-800")}>{menu(recs, "lrd-entry-menu")}</td>
                         </tr>
-                        {isOpen ? own.map((r, ci) => (
-                          <tr key={r.key} data-testid="lrd-container-row" className="bg-white dark:bg-slate-900">
-                            {shown.map((k) => cell(k, k === "no" ? `${gi + 1}.${ci + 1}` : r.v[k], r.goodsSub, false))}
-                            <td className={cn(lsTd, act, "bg-white dark:bg-slate-900")}>{menu([g.rows[ci]], "lrd-container-menu")}</td>
+                        {isOpen ? e.rows.map((x, ci) => (
+                          <tr key={x.key} data-testid="lrd-container-row" className="bg-white dark:bg-slate-900">
+                            {shown.map((k) => cell(k, x.v[k], false))}
+                            <td className={cn(lsTd, act, "bg-white dark:bg-slate-900")}>{menu([recs[ci]], "lrd-container-menu")}</td>
                           </tr>
                         )) : null}
                       </React.Fragment>
@@ -299,7 +300,7 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
           </div>
         </div>
       </div>
-      {printing && <LoadingRecordPrint lang={lang} dir={dir} tt={tt} row={row} money={money} cards={cards} shown={shown} label={label} rows={containerRows}
+      {printing && <LoadingRecordPrint lang={lang} dir={dir} tt={tt} row={row} money={money} cards={cards} shown={shown} head={head} entries={entries}
         hs={hs} origin={origin} goodsSub={goodsSub} countryId={pr.country_id ?? null} onClose={() => setPrinting(false)} />}
       {papers && (papers[0]?.purchase_order_id ? <LoadingPapers request={{ kind: "purchase_booking", billId: String(papers[0].purchase_order_id), ids: papers.map((x) => String(x.id)) }} onClose={() => setPapers(null)}
         fallback={<LoadingDocumentsDialog request={purchaseLoadingRequest(row.poNo, papers, "commercial_invoice")} onClose={() => setPapers(null)} />}
@@ -310,10 +311,10 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
 }
 
 /** A4 landscape print: our logo + company header, the 5 boxes, the goods totals and the container table (the columns chosen on screen). */
-function LoadingRecordPrint({ lang, dir, tt, row, money, cards, shown, label, rows, hs, origin, goodsSub, countryId, onClose }: {
+function LoadingRecordPrint({ lang, dir, tt, row, money, cards, shown, head, entries, hs, origin, goodsSub, countryId, onClose }: {
   lang: string; dir: "rtl" | "ltr"; tt: (k: string, fb: string) => string; row: LoadingRecordDetailsData; money: LoadingRecordDetailsMoney;
-  cards: Array<{ n: string; title: string; lines: Array<[string, string, ("g" | "r" | "b")?]> }>; shown: ColKey[]; label: Record<ColKey, string>;
-  rows: Array<{ key: string; v: Record<ColKey, string>; goodsSub: string }>; hs: string; origin: string; goodsSub: string; countryId: string | null; onClose: () => void;
+  cards: Array<{ n: string; title: string; lines: Array<[string, string, ("g" | "r" | "b")?]> }>; shown: ColKey[]; head: Record<ColKey, Cell>; entries: Entry[];
+  hs: string; origin: string; goodsSub: string; countryId: string | null; onClose: () => void;
 }) {
   const [brand, setBrand] = useState<Branding | null>(null);
   useEffect(() => { let live = true; fetchBranding(countryId).then((b) => { if (live) setBrand(b); }).catch(() => {}); return () => { live = false; }; }, [countryId]);
@@ -334,8 +335,11 @@ function LoadingRecordPrint({ lang, dir, tt, row, money, cards, shown, label, ro
       + `<td class="n">${esc(fmtN(row.loadedQty))} ${esc(row.unit)}</td><td class="n">${esc(fmtN(row.loadedGrossWeight))} / ${esc(fmtN(row.loadedNetWeight))}</td>${three(money.loaded)}`
       + `<td class="n">${esc(fmtN(row.remainingQty))} ${esc(row.unit)}</td><td class="n">${esc(fmtN(row.remainingGrossWeight))} / ${esc(fmtN(row.remainingNetWeight))}</td>${three(money.balance)}`
       + `</tr></tbody></table>`;
-    const cont = `<table class="t"><thead><tr>${shown.map((k) => `<th${NUMERIC.includes(k) ? ' class="n"' : ""}>${esc(label[k])}</th>`).join("")}</tr></thead><tbody>`
-      + (rows.length ? rows.map((r) => `<tr>${shown.map((k) => `<td${NUMERIC.includes(k) ? ' class="n"' : ""}>${k === "container" || k === "bl" || k === "qty" || k === "net" ? `<b>${esc(r.v[k] || "—")}</b>` : esc(r.v[k] || "—")}${k === "goods" && r.goodsSub ? `<small>${esc(r.goodsSub)}</small>` : ""}</td>`).join("")}</tr>`).join("")
+    // the loading entry first, then each of its containers with its number, as on the screen after +
+    const line = (v: Cells, whole: boolean) => `<tr${whole ? ' class="w"' : ""}>${shown.map((k) => `<td${NUMERIC.includes(k) ? ' class="n"' : ""}>${whole || k === "entry" ? `<b>${esc(v[k][0] || "—")}</b>` : esc(v[k][0] || "—")}${head[k][1] ? `<small>${esc(v[k][1] || "—")}</small>` : ""}</td>`).join("")}</tr>`;
+    const wide: Partial<Record<ColKey, number>> = { no: 4, entry: 14, goods: 14, tare: 7, qty: 8, weight: 9, cur: 8, status: 8 }, total = shown.reduce((n, k) => n + (wide[k] ?? 10), 0);
+    const cont = `<table class="t"><colgroup>${shown.map((k) => `<col style="width:${(((wide[k] ?? 10) / total) * 100).toFixed(2)}%">`).join("")}</colgroup><thead><tr>${shown.map((k) => `<th${NUMERIC.includes(k) ? ' class="n"' : ""}>${esc(head[k][0])}${head[k][1] ? `<small>${esc(head[k][1])}</small>` : ""}</th>`).join("")}</tr></thead><tbody>`
+      + (entries.length ? entries.map((e) => line(e.whole, true) + e.rows.map((x) => line(x.v, false)).join("")).join("")
         : `<tr><td colspan="${shown.length}">${esc(tt("lrd.no_containers", "No container loading entries recorded yet."))}</td></tr>`) + `</tbody></table>`;
     const css = `*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#0f172a;font-family:Inter,'Noto Naskh Arabic',Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html[lang="ur"] body{font-family:'Noto Nastaliq Urdu','Noto Naskh Arabic',Inter,serif}
@@ -348,7 +352,7 @@ html[lang="ur"] body{font-family:'Noto Nastaliq Urdu','Noto Naskh Arabic',Inter,
 .k5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2mm}.bx{border:1.2px solid #0f172a}.bx h3{margin:0;background:#fdf8ec;color:#7a5a00;font-size:8px;font-weight:900;padding:1mm 1.8mm;border-bottom:1px solid #0f172a;text-transform:uppercase}
 .bx div{display:flex;justify-content:space-between;gap:2mm;padding:.6mm 1.8mm;border-bottom:1px solid #e2e8f0;font-size:7.8px}.bx div:last-child{border:0}.bx b{text-align:end;word-break:break-word}
 .t{width:100%;border-collapse:collapse;border:1.2px solid #0f172a;table-layout:fixed}.t th{background:#fdf8ec;color:#5b4300;font-size:7.4px;font-weight:900;text-align:start;padding:1mm 1.2mm;border:1px solid #0f172a;vertical-align:bottom}
-.t th.g{text-align:center;text-transform:uppercase}.t td{font-size:8px;padding:1mm 1.2mm;border:1px solid #64748b;vertical-align:top;word-break:break-word}.t td small{display:block;font-size:7.2px;color:#64748b}.t .n{text-align:end}
+.t th.g{text-align:center;text-transform:uppercase}.t td{font-size:8px;padding:1mm 1.2mm;border:1px solid #64748b;vertical-align:top;word-break:break-word}.t td small{display:block;font-size:7.2px;color:#64748b}.t .n{text-align:end}.t th small{display:block;font-size:6.8px;font-weight:600}.t .w td{background:#f3f6fb}
 .sig{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;padding-top:8mm}.sig div{border-top:1px solid #c9a227;padding-top:1mm;text-align:center;font-weight:700}
 .wrap{position:relative;z-index:1;display:flex;flex-direction:column;gap:3mm}
 @media print{.sheet{width:auto;min-height:0;padding:0;margin:0}}`;
@@ -358,7 +362,7 @@ html[lang="ur"] body{font-family:'Noto Nastaliq Urdu','Noto Naskh Arabic',Inter,
       + `<div class="wrap"><div class="k5">${boxes}</div>${goods}${cont}</div>`
       + `<div class="sig"><div>${esc(tt("acct.apv_prepared_by", "Prepared By"))}</div><div>${esc(tt("lp.checked_by", "Checked By"))}</div><div>${esc(tt("acctprof.approved", "Approved By"))}</div></div>`
       + `</div></body></html>`;
-  }, [brand, lang, dir, tt, row, money, cards, shown, label, rows, hs, origin, goodsSub]);
+  }, [brand, lang, dir, tt, row, money, cards, shown, head, entries, hs, origin, goodsSub]);
 
   const natural = 1123;
   const box = useRef<HTMLDivElement>(null);
