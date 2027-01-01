@@ -1143,6 +1143,42 @@ export default function SuperAdminAllUsersDirectoryPage() {
   const [portalsMenuOpen, setPortalsMenuOpen] = useState(false);
   const portalsMenuRef = useRef<HTMLDivElement>(null);
   const [activeMenuRowId, setActiveMenuRowId] = useState<string | null>(null);
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
+  const [revealingUserId, setRevealingUserId] = useState<string | null>(null);
+
+  const handleRevealPassword = async (u: UserDirectoryItem) => {
+    if (revealedPasswords[u.userId]) {
+      setRevealedPasswords((prev) => {
+        const next = { ...prev };
+        delete next[u.userId];
+        return next;
+      });
+      return;
+    }
+    setRevealingUserId(u.userId);
+    try {
+      const res = await fetch("/api/erp/users/password/reveal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: u.userId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(json?.error?.message || th("Unable to reveal password"));
+        return;
+      }
+      const pwd = json?.data?.password;
+      if (pwd) {
+        setRevealedPasswords((prev) => ({ ...prev, [u.userId]: String(pwd) }));
+      } else {
+        showToast(th("Password not saved in vault yet — click the key icon once to set and save it."));
+      }
+    } catch {
+      showToast(th("Unable to reveal password"));
+    } finally {
+      setRevealingUserId(null);
+    }
+  };
 
   // Modals
   const [printModalUser, setPrintModalUser] = useState<UserDirectoryItem | null>(null);
@@ -1169,6 +1205,10 @@ export default function SuperAdminAllUsersDirectoryPage() {
   // Dynamic context
   const currentTime = "24 Apr 2025, 14:32";
   const [sess, setSess] = useState<any>(null);
+  const canViewVaultPassword = Boolean(
+    sess?.isSuperAdmin ||
+    (sess?.roles ?? []).some((r: string) => r === "super_admin" || r === "country_admin")
+  );
   const [brandCompany, setBrandCompany] = useState<string | null>(null);
 
   useEffect(() => {
@@ -2038,12 +2078,34 @@ export default function SuperAdminAllUsersDirectoryPage() {
                         </div>
                       </td>
 
-                      {/* 10. Password with eye toggle, copy & change modal - Strictly authorized for Super Admin */}
+                      {/* 10. Password with encrypted vault eye toggle, copy & change modal (Super Admin & scoped Country Admin) */}
                       <td className="py-3.5 px-3">
-                        {sess?.isSuperAdmin ? (
-                          <div className="flex items-center gap-1.5 font-mono text-xs text-slate-800 dark:text-slate-200">
-                            {/* SECURITY: passwords are hashed and never shown or copied; only "Change Password" (reset) is available. */}
-                            <span className="font-medium select-none tracking-widest">••••••••</span>
+                        {canViewVaultPassword ? (
+                          <div className="flex items-center gap-1 font-mono text-xs text-slate-800 dark:text-slate-200" dir="ltr">
+                            {revealedPasswords[u.userId] ? (
+                              <>
+                                <span className="font-bold text-indigo-700 dark:text-indigo-300 select-all">{revealedPasswords[u.userId]}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => copyToClipboard(revealedPasswords[u.userId], `pwd-${u.userId}`)}
+                                  title={th("Copy")}
+                                  className="p-1 rounded hover:bg-muted text-slate-500 hover:text-foreground cursor-pointer shrink-0"
+                                >
+                                  <Copy className="w-3 h-3" />
+                                </button>
+                              </>
+                            ) : (
+                              <span className="font-medium select-none tracking-widest">••••••••</span>
+                            )}
+                            <button
+                              type="button"
+                              disabled={revealingUserId === u.userId}
+                              onClick={() => void handleRevealPassword(u)}
+                              title={revealedPasswords[u.userId] ? th("Hide") : th("View Password")}
+                              className="p-1 rounded hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 hover:text-blue-700 cursor-pointer shrink-0 transition-colors disabled:opacity-50"
+                            >
+                              {revealedPasswords[u.userId] ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenPasswordModal(u)}
@@ -2079,43 +2141,9 @@ export default function SuperAdminAllUsersDirectoryPage() {
                         </div>
                       </td>
 
-                      {/* 13. Actions */}
+                      {/* 13. Actions — Consolidated inside the 3-dot menu (Rules, Slip, Edit, Reset Password) */}
                       <td className="py-3.5 px-3 text-center print:hidden">
-                        <div className="flex items-center justify-center gap-1.5">
-                          {/* Rules button */}
-                          <Button
-                            size="sm"
-                            onClick={() => openUserInspector(u)}
-                            className="h-7 px-2.5 text-[11px] font-bold bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white rounded-md shadow-xs cursor-pointer flex items-center gap-1.5 transition-all hover:scale-[1.02]"
-                            title={th("User Rules & Form Allocation")}
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>{th("Rules")}</span>
-                          </Button>
-
-                          {/* A4 Slip button */}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => { setPrintModalUser(u); setShowBatchPrint(false); }}
-                            className="h-7 px-2 text-[11px] font-bold bg-white dark:bg-card border-blue-600 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-md shadow-xs cursor-pointer flex items-center gap-1"
-                            title={th("Print A4 Handover Slip")}
-                          >
-                            <FileText className="w-3 h-3" />
-                            <span>{th("Slip")}</span>
-                          </Button>
-
-                          {/* Pencil Edit Icon */}
-                          <Link href={`/dashboard/new-entry/users/registration?userId=${u.userId}`}>
-                            <button
-                              type="button"
-                              title={th("Edit User")}
-                              className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors cursor-pointer"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          </Link>
-
+                        <div className="flex items-center justify-center">
                           {/* 3 Dots Menu */}
                           <div className="relative">
                             <button
@@ -2125,13 +2153,21 @@ export default function SuperAdminAllUsersDirectoryPage() {
                                 setActiveMenuRowId(activeMenuRowId === u.userId ? null : u.userId);
                               }}
                               title={th("More Actions")}
-                              className="p-1 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors cursor-pointer"
+                              className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors cursor-pointer"
                             >
-                              <MoreVertical className="w-3.5 h-3.5" />
+                              <MoreVertical className="w-4 h-4" />
                             </button>
 
                             {activeMenuRowId === u.userId && (
                               <div className="absolute right-0 mt-1 w-52 rounded-xl border border-border bg-popover text-popover-foreground shadow-xl z-50 p-1 text-xs text-left animate-in fade-in zoom-in-95">
+                                <Link
+                                  href={`/dashboard/new-entry/users/registration?userId=${u.userId}`}
+                                  onClick={() => setActiveMenuRowId(null)}
+                                  className="w-full text-left p-2 rounded-lg hover:bg-muted flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200"
+                                >
+                                  <Pencil className="w-3.5 h-3.5 text-slate-600" />
+                                  <span>{th("Edit User")}</span>
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => { openUserInspector(u); setActiveMenuRowId(null); }}
