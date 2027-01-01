@@ -93,6 +93,9 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+/** A page opened without a source starts on the bookings; this turns the mixed list on. */
+const showAll = async () => { fireEvent.click(await screen.findByRole("button", { name: /^All Sources/ })); };
+
 describe("Four Sales payment journal entrypoints with both source types", () => {
   it.each([
     ["Advance", () => AdvancePage({ searchParams: Promise.resolve({}) }), ["AD"]],
@@ -102,6 +105,9 @@ describe("Four Sales payment journal entrypoints with both source types", () => 
   ] as const)("%s displays eligible Sales Booking and Local Sales rows and filters each source", async (_label, page, included) => {
     render(await page());
     await screen.findByText(`S#SB-${included[0]}`);
+    // without a source the page starts on the bookings; the mixed list is only one click away
+    expect(screen.queryByText(`S#LS-${included[0]}`)).toBeNull();
+    await showAll();
     expect(screen.getByText(`S#LS-${included[0]}`)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Sales Booking \(/i }));
     await waitFor(() => expect(screen.queryByText(`S#LS-${included[0]}`)).toBeNull());
@@ -127,6 +133,7 @@ it.each(["SB", "LS"] as const)("reprints the same persisted %s receipt twice via
     return body([]);
   });
   render(await FinalPage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   const bill = await screen.findByRole("button", { name: `S#${source}-CL` });
   fireEvent.click(bill.closest("tr")!);
   const actions = await screen.findByLabelText("Payment actions");
@@ -155,6 +162,7 @@ it.each([
       currency_code: currency, exchange_rate: 1, status: "posted", reference_no: "QA-73",
     }] }) : body([]));
   render(await FinalPage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   fireEvent.click((await screen.findByRole("button", { name: "S#LS-RE" })).closest("tr")!);
   const paymentRow = (await screen.findByText("Ref: QA-73")).closest("tr")!;
   expect(paymentRow.textContent).toContain(expectedOriginal);
@@ -189,6 +197,7 @@ it.each([
   render(lane === "remaining" ? await RemainingPage({ searchParams: Promise.resolve({}) }) :
     lane === "credit" ? await CreditPage({ searchParams: Promise.resolve({}) }) : await AdvancePage({ searchParams: Promise.resolve({ payment: lane }) }));
   await screen.findByRole("button", { name: "S#SB-CENT" });
+  await showAll();
   for (const source of ["SB", "LS"]) {
     await waitFor(() => expect(screen.queryByRole("button", { name: `S#${source}-ZERO` })).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: `Payment Entry ${source}-CENT` }));
@@ -241,6 +250,7 @@ it("does not offer a new receipt in Final when the authoritative register proves
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
     ? body({ salesOrders: [stale], nextCursor: null }) : isRegister(url) ? registerBody(url, [postedSale(stale, 367)]) : body([]));
   render(await FinalPage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   const row = (await screen.findByRole("button", { name: "S#LS-REALPAID" })).closest("tr")!;
   expect(await within(row).findByText("Fully Paid")).toBeTruthy();
   expect(within(row).queryByRole("button", { name: "Payment Entry LS-REALPAID" })).toBeNull();
@@ -289,6 +299,7 @@ it("does not open a draft invoice shortcut even if the original bill itself has 
 it("does not let a bare bill-number URL bypass the selected payment stage", async () => {
   window.history.replaceState({}, "", "/?salesOrderNo=LS-CR");
   render(await RemainingPage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   expect(await screen.findByRole("button", { name: "S#LS-RE" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "S#LS-CR" })).toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -301,6 +312,7 @@ it("keeps a zero-balance bill visible for Final reconciliation without a payment
   fetchMock.mockImplementation((url: string) => url.startsWith("/api/erp/sales/orders?")
     ? body({ salesOrders: [record], nextCursor: null }) : body({ payments: [] }));
   render(await FinalPage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   fireEvent.click((await screen.findByRole("button", { name: "S#LS-ZERO" })).closest("tr")!);
   expect(await screen.findByText(/No payment transactions posted yet/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /payment entry/i })).toBeNull();
@@ -315,6 +327,7 @@ it.each(["SB", "LS"] as const)("opens the matching fields for each category and 
     return url.startsWith("/api/erp/sales/orders?") ? body({ salesOrders: rows, nextCursor: null }) : body({ payments: [] });
   });
   render(await AdvancePage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   fireEvent.click(await screen.findByRole("button", { name: `Payment Entry ${source}-AD` }));
   await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByTestId("bpe-new"));
@@ -357,6 +370,7 @@ it.each([
     return url.startsWith("/api/erp/sales/orders?") ? body({ salesOrders: [record], nextCursor: null }) : body({ payments: [] });
   });
   render(await AdvancePage({ searchParams: Promise.resolve({}) }));
+  await showAll();
   const bill = await screen.findByRole("button", { name: `S#${source}-LEGACY` });
   fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
   fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));
@@ -399,6 +413,7 @@ describe.each(["SB", "LS"] as const)("existing %s payment routes", source => {
           report_payload: { loadedQuantity: 1, netWeight: 20, grossWeight: 21, priceRateC1: 100 }
         }] }) : body({ payments: [] }));
     render(await page());
+    await showAll();
     const bill = await screen.findByRole("button", { name: `S#${source}-OLD` });
     fireEvent.click(within(bill.closest("tr")!).getByRole("button", { name: "Row actions" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Payment Entry$/ }));

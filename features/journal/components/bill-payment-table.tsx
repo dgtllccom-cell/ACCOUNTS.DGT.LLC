@@ -1,6 +1,9 @@
 "use client";
 
+import { useMemo } from "react";
 import { CreditCard } from "lucide-react";
+import { JourneyLoadingCell, JourneyReceivingCell, LocalPlaceCell } from "@/components/design/journey-cells";
+import { purchaseJourney } from "@/lib/journal/bill-journey";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import { JournalRowMenu } from "@/features/journal/components/journal-row-menu";
 import { isMarkedBill, MARKED_ROW } from "@/features/journal/components/marked-bill";
@@ -41,8 +44,9 @@ export function billPaymentRow(r: any, finalCurrency: string) {
   };
 }
 
-export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf, postedByKey, showUsd = false, onPay, onView, onFullBill, onInvoice, onEdit }: {
+export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf, postedByKey, loadingRecords = [], showUsd = false, onPay, onView, onFullBill, onInvoice, onEdit }: {
   rows: any[]; lang: string; markedBill?: string; finalCurrencyOf?: (row: any) => string; postedByKey?: ReadonlyMap<string,PostedBill>; /** the register says this user may see USD */ showUsd?: boolean;
+  /** the saved loadings of the purchase bookings: where the goods load and arrive */ loadingRecords?: any[];
   onPay: (row: any) => void; onView: (row: any) => void; onFullBill?: (row: any) => void; onInvoice?: (row: any) => void; onEdit?: (row: any) => void;
 }) {
   const s = useErpScreen("btr", lang);
@@ -51,13 +55,14 @@ export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf,
   const end = `${td} !text-end tabular-nums whitespace-nowrap`;
   const sub = "block text-[11.5px] font-medium text-slate-600 dark:text-slate-300";
   const two = (x: ReturnType<typeof billPaymentRow>, v: number, fc: string, cls = "") => <><b className={cls}>{money(v)} <CurrencyName code={x.currency} /></b>{x.final(v) != null && <span className={sub}>{money(x.final(v)!)} <CurrencyName code={fc} /></span>}</>;
+  const byBill = useMemo(() => { const map = new Map<string, any[]>(); for (const r of loadingRecords) { const id = String(r?.purchase_order_id ?? ""); if (id) map.set(id, [...(map.get(id) ?? []), r]); } return map; }, [loadingRecords]);
   return (
     <table className={`w-full border-collapse ${showUsd ? "min-w-[1600px]" : "min-w-[1420px]"}`} data-testid="bill-payment-table">
-      <thead><tr>{[s.t("bill", "Bill"), s.t("sales_account", "Sales account"), s.t("goods", "Goods"), s.t("quantity", "Quantity"), s.t("gross_net", "Gross / Net (KG)"), s.t("st_loading", "Loading"), `${s.t("purchase_amount", "Purchase amount")} / ${s.t("final_amount", "Final amount")}`, s.t("paid", "Paid"), s.t("balance_left", "Balance left"), ...(showUsd ? [s.t("usd_col", "US dollars (USD)")] : []), s.t("where", "Where is this bill now?"), s.t("action", "Action")].map((h, i) => <th key={h} scope="col" className={`${th} ${(showUsd ? [3, 4, 6, 7, 8, 9] : [3, 4, 6, 7, 8]).includes(i) ? "!text-end" : ""}`}>{h}</th>)}</tr></thead>
+      <thead><tr>{[s.t("bill", "Bill"), s.t("sales_account", "Sales account"), s.t("goods", "Goods"), s.t("quantity", "Quantity"), s.t("gross_net", "Gross / Net (KG)"), s.t("st_loading", "Loading"), s.tGlobal("pjy.col_receiving", "Receiving"), `${s.t("purchase_amount", "Purchase amount")} / ${s.t("final_amount", "Final amount")}`, s.t("paid", "Paid"), s.t("balance_left", "Balance left"), ...(showUsd ? [s.t("usd_col", "US dollars (USD)")] : []), s.t("where", "Where is this bill now?"), s.t("action", "Action")].map((h, i) => <th key={h} scope="col" className={`${th} ${(showUsd ? [3, 4, 6, 7, 8, 9] : [3, 4, 6, 7, 8]).includes(i) ? "!text-end" : ""}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((r, i) => {
         const fc = String(finalCurrencyOf?.(r) || "").toUpperCase();
         const x = billPaymentRow(r, fc), f = x.form;
-        const marked = isMarkedBill(r, markedBill);
+        const marked = isMarkedBill(r, markedBill), records = byBill.get(String(r.id)) ?? [];
         const due = resolveAgreedDueDate(r);
         const postedBill = postedByKey?.get(postedBillKey(r.id, x.local ? "local" : "booking"));
         const verified = postedByKey ? postedBillFigures(postedBill) : null;
@@ -75,7 +80,12 @@ export function BillPaymentTable({ rows, lang, markedBill = "", finalCurrencyOf,
             <td className={td}>{x.goods.slice(0, 3).map((g, k) => <span key={k} className="block"><b>{g.name || r.goods_name || "—"}</b><span className={sub}>{[g.brand, g.size, g.origin].filter((v) => v && v !== "-").join(", ")}</span></span>)}{x.goods.length > 3 && <span className={sub}>+{x.goods.length - 3}</span>}</td>
             <td className={end}><b>{figure(x.ordered)}</b><span className={sub}>{localizeUom(s.lang, x.unit)}</span></td>
             <td className={end}><b>{figure(x.gross)}</b><span className={sub}>{figure(x.net)}</span></td>
-            <td className={td}>{x.local ? "—" : x.loadings === 0 ? <span className="text-slate-600 dark:text-slate-300">{s.t("not_started", "Not started")}</span> : <><b>{x.loadings} {s.t("loadings", "loadings")}</b>{x.quantities.slice(0, 4).map((q, k) => <span key={k} className={sub}><bdi>{k + 1}:</bdi> <bdi>{figure(q)}</bdi> <bdi>{localizeUom(s.lang, x.unit)}</bdi></span>)}{x.loadings > 4 && <span className={sub}>+{x.loadings - 4}</span>}</>}</td>
+            <td className={td}>{(() => {
+              if (x.local) return <LocalPlaceCell row={r} part="loading" lang={s.lang} />;
+              const counted = x.loadings > 0 && <><span className={sub}><b>{x.loadings} {s.t("loadings", "loadings")}</b></span>{x.quantities.slice(0, 4).map((q, k) => <span key={k} className={sub}><bdi>{k + 1}:</bdi> <bdi>{figure(q)}</bdi> <bdi>{localizeUom(s.lang, x.unit)}</bdi></span>)}{x.loadings > 4 && <span className={sub}>+{x.loadings - 4}</span>}</>;
+              return <JourneyLoadingCell journey={purchaseJourney(r, records)} lang={s.lang}>{counted}</JourneyLoadingCell>;
+            })()}</td>
+            <td className={td}>{x.local ? <LocalPlaceCell row={r} part="receiving" lang={s.lang} /> : <JourneyReceivingCell journey={purchaseJourney(r, records)} lang={s.lang} />}</td>
             <td className={end}>{verified ? show(verified.originalTotal,verified.total) : two(x, x.money.total, fc)}{x.final(1) != null && <span className={sub}><bdi dir="ltr">{x.op === "/" ? "÷" : "×"} {x.rate}</bdi></span>}</td>
             <td className={end}>{verified ? show(verified.paidOriginal,verified.paid,(verified.paid ?? 0) > 0 ? "text-green-800 dark:text-green-300" : "") : two(x, x.money.paid, fc, x.money.paid > 0 ? "text-green-800 dark:text-green-300" : "")}</td>
             <td className={end}>{verified ? show(verified.dueOriginal,verified.due,open ? "text-red-700 dark:text-red-300" : "") : two(x, x.money.remaining, fc, open ? "text-red-700 dark:text-red-300" : "text-green-800 dark:text-green-300")}{verified?.status === "review" && <span className={sub}>{translateHeader(s.lang,"Requires review")}</span>}{open && due && <span className={sub}>{s.t("pay_by", "Pay by")} <bdi dir="ltr">{day(due)}</bdi></span>}</td>

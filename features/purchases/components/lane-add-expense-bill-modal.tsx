@@ -22,7 +22,7 @@ const money2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits:
 
 export function paymentHrefOf(r: Row): string {
   if (r.source_type === "local_purchase") return `/dashboard/purchase/local-purchase/${encodeURIComponent(String(r.local_purchase_id ?? r.source_id ?? ""))}/payment`;
-  return "/dashboard/journal/purchase-order-payment";
+  return "/dashboard/journal/purchase-order-payment/advance?source=booking";
 }
 
 export function AddExpenseBillModal({ T, s, load, billTypeLabel, onClose }: {

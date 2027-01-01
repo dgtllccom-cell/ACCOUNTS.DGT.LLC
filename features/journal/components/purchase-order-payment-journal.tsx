@@ -95,6 +95,7 @@ import { Input } from "@/components/ui/input";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
+import { localLoaded, purchaseJourney } from "@/lib/journal/bill-journey";
 import { localBillPlaces, localPurchaseDueDate, localPurchaseGoods } from "@/lib/journal/local-payment-row";
 import { FinalPaymentReconciliation } from "./final-payment-reconciliation";
 import { finalPaymentReconciliation } from "@/lib/journal/final-payment-reconciliation";
@@ -2766,7 +2767,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   };
   const viewBill = (id: string) => { selectOrder(id); setViewOnlyId(id); };
   const lockedSource = purchaseSourceFilter(source);
-  const [sourceFilterState, setSourceFilterState] = useState<"all" | "purchase_booking" | "local_purchase">(lockedSource ?? "all");
+  const [sourceFilterState, setSourceFilterState] = useState<"all" | "purchase_booking" | "local_purchase">(lockedSource ?? "purchase_booking");
   const sourceFilter = lockedSource ?? sourceFilterState;
   const setSourceFilter = (value: "all" | "purchase_booking" | "local_purchase") => { if (!lockedSource) setSourceFilterState(value); };
   const [settlementFilter, setSettlementFilter] = useState<"all" | "paid" | "remaining">("all");
@@ -2781,7 +2782,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   const [partyFilter, setPartyFilter] = useState("");
 
   const reset = () => {
-    setSourceFilter("all");
+    setSourceFilter("purchase_booking");
     setSettlementFilter("all");
     setQuery("");
     setDraftFilter("");
@@ -3076,7 +3077,6 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
   useEffect(() => {
     if (!paymentPage || !["remaining", "final"].includes(activeMode)) return;
     let cancelled = false;
-    setRegistryLoadingRecords([]);
     setRegistryDueBills([]);
     setRegistryDueReady(false);
     fetch(`/api/erp/purchases/remaining-due?includeSettled=1&lang=${currentLanguage}`, { credentials: "include", cache: "no-store" })
@@ -3087,6 +3087,13 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       })
       .catch(err => { if (!cancelled) console.warn("[RemainingDue] background fetch failed:", err); })
       .finally(() => { if (!cancelled) setRegistryDueReady(true); });
+    return () => { cancelled = true; };
+  }, [paymentPage, activeMode, currentLanguage, paymentsTick]);
+  // Every payment list shows where the goods of a booking load and arrive (owner, 1-Jan-2027); local bills keep their loadings themselves.
+  const needsLoadings = Boolean(paymentPage) && (sourceFilter !== "local_purchase" || ["remaining", "final"].includes(activeMode));
+  useEffect(() => {
+    if (!needsLoadings) return;
+    let cancelled = false;
     fetch(`/api/erp/purchases/loading-records?limit=10000&lang=${currentLanguage}`, { credentials: "include", cache: "no-store" })
       .then(async response => {
         const body = await response.json().catch(() => null);
@@ -3095,7 +3102,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       })
       .catch(err => { if (!cancelled) console.warn("[LoadingRecords] background fetch failed:", err); });
     return () => { cancelled = true; };
-  }, [paymentPage, activeMode, currentLanguage, paymentsTick]);
+  }, [needsLoadings, activeMode, currentLanguage, paymentsTick]);
   const [loadingRemainingLoadingRecords, setLoadingRemainingLoadingRecords] = useState(false);
   // Stable per-payment-attempt key so a genuine double submission (double-click, network retry)
   // replays against the same server-side idempotency lock instead of posting twice. Regenerated
@@ -3421,6 +3428,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       const urlOrderNo = urlParamPurchaseOrderNo || (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("purchaseOrderNo") || "" : "");
       if (urlOrderNo && !entryClosedRef.current) {
         const match = rows.find((r) => r.purchase_order_no === urlOrderNo || r.id === urlOrderNo);
+        // a link that names a bill without its kind shows the list of that kind
+        if (match) setSourceFilter(isLocalPurchaseRecord(match) ? "local_purchase" : "purchase_booking");
         // Enter the Payments tab for a new link, but do not reset a draft
         // when data refreshes for the bill that is already open.
         if (match && match.id !== selectedId) selectOrder(match.id);
@@ -5394,7 +5403,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       {/* ── 3-State Source Table Component (All Sources, Purchase Booking with Same-Row Loading/Receiving, Local Purchase) ── */}
       {activeMode === "final" && sourceFilter !== "local_purchase" ? (
         <FinalPaymentReconciliation
-          rows={displayRows} dueBills={registryDueBills} ready={registryDueReady} error={error}
+          rows={displayRows} dueBills={registryDueBills} loadingRecords={registryLoadingRecords} ready={registryDueReady} error={error}
           sourceFilter={sourceFilter} sourceLocked={Boolean(lockedSource)} onSourceChange={setSourceFilter} lang={currentLanguage}
           onOpenFullBill={(row: any) => viewBill(row.id)} onPrintStatement={(row: any) => {
             const r = finalPaymentReconciliation(row, registryDueBills.find(bill => String(bill.id) === String(row.id)));
@@ -5621,7 +5630,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 goods: due
                   ? loadedGoodsLines(goods.map((g: any) => billGoodsLine(g, factor)), { quantity: due.quantity, gross: due.grossWeightKg ?? 0, net: due.netWeightKg ?? 0, value: due.value }, factor)
                   : goods.map((g: any) => billGoodsLine(g, factor)),
-                advancePercent, countryId: selected.country_id ?? null, ...(isLocalSelected ? localBillPlaces(selected, "purchase", tGlobal(currentLanguage, "gtj.purchase_location", "Purchase location")) : billPlaces(form)),
+                advancePercent, countryId: selected.country_id ?? null, ...(isLocalSelected ? { ...localBillPlaces(selected, "purchase", tGlobal(currentLanguage, "gtj.purchase_location", "Purchase location")), loaded: localLoaded(selected, "purchase") } : { ...billPlaces(form), journey: purchaseJourney(selected, registryLoadingRecords, due ? String(due.id) : undefined) }),
               };
               const toRow = (p: any): Omit<BillPaymentRow, "balance"> => ({
                 id: String(p.id), kind: String(p.kind || ""), date: String(p.entry_date || p.created_at || ""),

@@ -133,7 +133,7 @@ describe("P/S General Transfer — 4 bill types & destination routing", () => {
 
     expect(destinationRoute("general_purchase_expenses")).toBe("/dashboard/expenses/purchase");
     expect(destinationRoute("general_sales_expenses")).toBe("/dashboard/expenses/sales");
-    expect(destinationRoute("remaining_payment", "purchase_booking")).toBe("/dashboard/journal/purchase-order-payment/remaining");
+    expect(destinationRoute("remaining_payment", "purchase_booking")).toBe("/dashboard/journal/purchase-order-payment/remaining?source=booking");
     expect(destinationRoute("remaining_payment", "sales_booking")).toBe("/dashboard/sales/sales-order");
     expect(destinationRoute("jc_journal_voucher")).toBe("/dashboard/reports/journal");
     expect(destinationRoute("pc_petty_cash")).toBe("/dashboard/daily-payment-entry");

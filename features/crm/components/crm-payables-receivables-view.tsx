@@ -1,6 +1,7 @@
 "use client";
 
 import { printScreen } from "@/lib/reports/print-dom-fragment";
+import { withPaymentSource } from "@/lib/journal/payment-options";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
@@ -695,7 +696,7 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
               </Badge>
             </div>
             <Link
-              href="/dashboard/journal/purchase-order-payment/advance"
+              href="/dashboard/journal/purchase-order-payment/advance?source=booking"
               className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
             >
               <span>{pt("open_payment_page", "Open Purchase Payments")}</span>
@@ -821,15 +822,16 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <Link
-                            href={
+                            href={withPaymentSource(
                               item.category === "credit"
                                 ? "/dashboard/journal/purchase-order-payment/credit"
                                 : item.category === "remaining"
                                 ? "/dashboard/journal/purchase-order-payment/remaining"
                                 : item.category === "endorsement"
                                 ? "/dashboard/journal/purchase-order-payment/endorsement"
-                                : "/dashboard/journal/purchase-order-payment/advance"
-                            }
+                                : "/dashboard/journal/purchase-order-payment/advance",
+                              item.sourceType === "local_purchase" ? "local" : "booking"
+                            )}
                             className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                             title="Go to Payment Journal"
                           >
@@ -860,7 +862,7 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
               </Badge>
             </div>
             <Link
-              href="/dashboard/journal/sales-order-payment/advance"
+              href="/dashboard/journal/sales-order-payment/advance?source=booking"
               className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
             >
               <span>{pt("open_payment_page", "Open Sales Receipts")}</span>
@@ -986,13 +988,14 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <Link
-                            href={
+                            href={withPaymentSource(
                               item.category === "credit"
                                 ? "/dashboard/journal/sales-order-payment/credit"
                                 : item.category === "remaining"
                                 ? "/dashboard/journal/sales-order-payment/remaining"
-                                : "/dashboard/journal/sales-order-payment/advance"
-                            }
+                                : "/dashboard/journal/sales-order-payment/advance",
+                              item.localSale ? "local" : "booking"
+                            )}
                             className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                             title="Go to Sales Payment Journal"
                           >
@@ -1019,13 +1022,13 @@ export function CrmPayablesReceivablesView({ onBackToOverview }: CrmPayablesRece
             </h3>
             <div className="flex items-center gap-3 text-xs">
               <Link
-                href="/dashboard/journal/purchase-order-payment/history"
+                href="/dashboard/journal/purchase-order-payment/history?source=booking"
                 className="text-blue-600 dark:text-blue-400 hover:underline font-bold"
               >
                 Purchase History &rarr;
               </Link>
               <Link
-                href="/dashboard/journal/sales-order-payment/history"
+                href="/dashboard/journal/sales-order-payment/history?source=booking"
                 className="text-emerald-600 dark:text-emerald-400 hover:underline font-bold"
               >
                 Sales History &rarr;

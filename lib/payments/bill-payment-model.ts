@@ -1,3 +1,4 @@
+import type { BillJourney, LocalLoaded } from "@/lib/journal/bill-journey";
 import type { PaymentCategory, PaymentEntryDetails } from "./entry-details";
 
 export type FxOperator = "mul" | "div";
@@ -26,6 +27,8 @@ export type BillPaymentBill = {
   module?: "purchase_booking" | "local_purchase" | "sales_booking" | "local_sales"; stage?: "endorsement" | "final";
   /** display only: where and when the goods load and arrive, as saved on the bill */
   loading?: string; receiving?: string;
+  /** display only: a booking's loading and receiving with where the goods are now; a local bill's loaded yes or not yet */
+  journey?: BillJourney; loaded?: LocalLoaded;
 };
 
 /** "Country · port, dd/mm/yyyy" for loading and receiving, from whichever names the bill's own form saved them under. */

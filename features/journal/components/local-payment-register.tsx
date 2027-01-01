@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -11,7 +11,9 @@ import { isMarkedBill, MARKED_ROW } from "@/features/journal/components/marked-b
 import { localPaymentRow, type LocalPlace } from "@/lib/journal/local-payment-row";
 import { postedBillFigures, postedBillKey, type PostedBill } from "@/lib/journal/posted-payment-summary";
 import { calculatePaymentDueTracking } from "@/lib/services/payment-due-tracking";
-import { loadSalesLoadingPages } from "@/lib/sales/loading-pagination";
+import { useSalesLoadings } from "@/lib/sales/use-sales-loadings";
+import { LocalLoadedChip } from "@/components/design/journey-cells";
+import { localLoaded } from "@/lib/journal/bill-journey";
 import type { LoadingRecord } from "@/lib/sales/loading-workflow";
 
 const money = (v: number | null) => (v == null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -19,27 +21,16 @@ const qty = (v: number) => (v ? v.toLocaleString("en-US", { maximumFractionDigit
 const day = (v: string | null | undefined) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10).split("-").reverse().join("/") : v || "—");
 const BLUE = "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100";
 
-/** The loadings already saved for local sales, so that a bill shows where its goods were loaded. Without them the bill's own delivery part is shown. */
-function useLocalSalesLoadings(on: boolean): LoadingRecord[] {
-  const [records, setRecords] = useState<LoadingRecord[]>([]);
-  useEffect(() => {
-    if (!on) return;
-    const stop = new AbortController();
-    loadSalesLoadingPages(new URLSearchParams({ source: "local_sales" }), stop.signal).then((data) => { if (!stop.signal.aborted) setRecords(data.records); }).catch(() => {});
-    return () => stop.abort();
-  }, [on]);
-  return records;
-}
-
 /**
  * Local Purchase and Local Sales: one payment list for Advance, Credit, Remaining, History and Final (owner, 1-Jan-2027), in the design of the
  * Remaining list: bill, accounts, goods, money, loading and receiving, payment status; every payment of a bill stands under it.
  */
-export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKey, firstNumber = 1, markedBill = "", loading, empty, branchOf, onOpen, onPay, actions, extra, onRow }: {
+export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKey, firstNumber = 1, markedBill = "", loading, empty, branchOf, onOpen, onPay, actions, extra, onRow, salesLoadings }: {
   side: "purchase" | "sales"; rows: any[]; lang: string; level: "super" | "country" | "branch"; mode: string;
   postedByKey?: ReadonlyMap<string, PostedBill>; firstNumber?: number; markedBill?: string; loading?: boolean; empty?: string;
   branchOf: (row: any) => { code?: string; name?: string; path?: string; userCode?: string; userName?: string };
   onOpen: (row: any) => void;
+  /** Local Sales: the saved loadings, when the page already has them */ salesLoadings?: readonly LoadingRecord[];
   /** the + button; null when nothing can be paid on this bill here */
   onPay: (row: any) => (() => void) | null;
   /** the row's own ⋮ menu, as it was */
@@ -49,7 +40,7 @@ export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKe
 }) {
   const s = useErpScreen("lpr", lang), g = (key: string, english: string) => s.tGlobal(key, english);
   const sales = side === "sales";
-  const loadings = useLocalSalesLoadings(sales);
+  const own = useSalesLoadings(sales && !salesLoadings, "local"), loadings = salesLoadings ?? own;
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const condition = (key: string) => {
     const k = key.toLowerCase();
@@ -64,6 +55,8 @@ export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKe
     if (!first && !where && !p.detail && !p.date) return <span className="text-slate-500">—</span>;
     return <><b className="block">{first || where}</b>{first && where && <RgSub><bdi>{where}</bdi></RgSub>}{p.detail && <RgSub><bdi dir="ltr">{p.detail}</bdi></RgSub>}{p.date && <RgSub><bdi dir="ltr">{day(p.date)}</bdi></RgSub>}</>;
   };
+  // the loading place and the loading date are always answered: a dash says that they were not saved
+  const loadingPlace = (p: LocalPlace) => <>{place({ ...p, date: "" , ...(p.place || p.how ? {} : { place: p.detail ? "—" : "" }) })}<RgSub><bdi dir="ltr">{p.date ? day(p.date) : "—"}</bdi></RgSub></>;
   const account = (label: string, name: string, no: string) => <span className="block [&+span]:mt-1"><small className="block text-[10.5px] font-semibold text-slate-500">{label}</small><b><bdi>{name || no || "—"}</bdi></b>{name && no && <RgSub><bdi dir="ltr">{no}</bdi></RgSub>}</span>;
   const columns = 14;
   return (
@@ -121,7 +114,7 @@ export function LocalPaymentRegister({ side, rows, lang, level, mode, postedByKe
                 <td className={cn(rgTd, rgNum)}><RgMoney value={money(total)} cur={currency} /></td>
                 <td className={cn(rgTd, rgNum)}><RgMoney tone="green" value={money(paid)} cur={currency} /></td>
                 <td className={cn(rgTd, rgNum)}><RgMoney tone={settled ? "green" : "red"} value={money(balance)} cur={currency} />{v?.status === "review" && posted && <RgSub>{translateHeader(s.lang, "Requires review")}</RgSub>}</td>
-                <td className={cn(rgTd, "min-w-[110px]")}>{place(r.loading)}</td>
+                <td className={cn(rgTd, "min-w-[110px]")} data-testid="local-loading"><LocalLoadedChip value={localLoaded(row, side, loadings)} lang={s.lang} />{loadingPlace(r.loading)}</td>
                 <td className={cn(rgTd, "min-w-[110px]")}>{place(r.receiving)}</td>
                 <td className={cn(rgTd, "min-w-[122px]")}>
                   <b>{condition(r.condition)}{r.conditionDetail && <> · <bdi>{r.conditionDetail.startsWith("days:") ? `${r.conditionDetail.slice(5)} ${s.t("days", "days")}` : r.conditionDetail}</bdi></>}</b>

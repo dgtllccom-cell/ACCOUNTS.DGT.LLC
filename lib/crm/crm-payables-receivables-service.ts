@@ -1,4 +1,5 @@
 import { crmScopeIds } from "@/lib/crm/crm-access";
+import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { withLocalPg } from "@/lib/db/local-postgres";
 import { ErpSession } from "@/lib/auth/session";
 import { calculatePaymentDueTracking, PaymentDueTrackingResult } from "@/lib/services/payment-due-tracking";
@@ -65,6 +66,8 @@ export interface CrmPayablesReceivablesPayload {
   salesItems: (PaymentDueTrackingResult & {
     id: string;
     sourceType: "sales_order";
+    /** a Local Sale; otherwise a Sales Booking: the payment page opens on that kind only */
+    localSale?: boolean;
     countryName?: string;
     branchName?: string;
     orderDate?: string;
@@ -259,6 +262,7 @@ export async function getCrmPayablesReceivablesData(params: {
         ...calc,
         id: r.id,
         sourceType: "sales_order",
+        localSale: isLocalSalesFormData(r.form_data),
         countryName: r.country_name || "—",
         branchName: r.branch_name || "—",
         orderDate: r.order_date ? String(r.order_date).slice(0, 10) : (r.created_at ? String(r.created_at).slice(0, 10) : undefined)

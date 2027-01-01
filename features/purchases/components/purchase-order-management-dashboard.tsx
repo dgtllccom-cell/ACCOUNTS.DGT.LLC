@@ -1807,7 +1807,7 @@ export function PurchaseOrderManagementDashboard() {
       // Redirect to the bill's active Purchase Payment journal directly after successful transfer
       const orderNo = itemToTransfer.purchaseBookingOrderNumber || itemToTransfer.purchase_order_no || itemToTransfer.purchaseOrderNo || "";
       window.location.href = transferPayload.data?.destinationPath
-        ? `${transferPayload.data.destinationPath}?purchaseOrderNo=${encodeURIComponent(orderNo)}`
+        ? `${transferPayload.data.destinationPath}?source=booking&purchaseOrderNo=${encodeURIComponent(orderNo)}`
         : buildPurchaseBookingPaymentEntryUrl(itemToTransfer, orderNo);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Error transferring booking.");

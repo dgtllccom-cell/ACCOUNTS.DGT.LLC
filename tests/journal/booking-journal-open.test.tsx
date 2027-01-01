@@ -141,6 +141,10 @@ it("keeps Local Purchase entry working and can return to a Booking entry", async
   permitFixturePayment = true;
   localRecords = [{ id: "44444444-4444-4444-8444-444444444444", manual_bill_no: "LP-12", payment_mode: "Advance", advance_percentage: 40, advance_amount: 40, remaining_balance: 60, final_cost: 100, quantity_kgs: 10, numbers: 10, goods_name: "Almonds", sales_account_no: "CR-1", status: "posted", purchase_currency: "AED", exchange_rate: 1 }];
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
+  // the page starts on the bookings (owner, 1-Jan-2027); the switch brings the local bills in
+  expect(await screen.findByText("AE-001-0007")).toBeTruthy();
+  expect(screen.queryByText("LP-12")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^All( Sources)? \(/ }));
   const row = (await screen.findByText("LP-12")).closest("tr")!;
   openNewEntry(within(row));
   expect(await screen.findByTestId("bill-payment-screen")).toBeTruthy();

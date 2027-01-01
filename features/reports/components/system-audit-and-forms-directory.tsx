@@ -280,7 +280,7 @@ export const ERP_FORMS_CATALOG: ErpFormItem[] = [
     name: "Purchase Order Advance Payment Entry",
     nameUrdu: "خریداری کے ایڈوانس ادائیگی کی انٹری",
     category: "Trade & Purchase",
-    route: "/dashboard/journal/purchase-order-payment/advance",
+    route: "/dashboard/journal/purchase-order-payment/advance?source=booking",
     roles: ["Super Admin", "Branch Admin", "Accountant"],
     description: "Record advance down-payments against pending purchase orders with automated receipt voucher generation.",
     status: "Production Ready"
@@ -290,7 +290,7 @@ export const ERP_FORMS_CATALOG: ErpFormItem[] = [
     name: "Purchase Order Remaining Payment Entry",
     nameUrdu: "بقایا ادائیگی کی انٹری",
     category: "Trade & Purchase",
-    route: "/dashboard/journal/purchase-order-payment/remaining",
+    route: "/dashboard/journal/purchase-order-payment/remaining?source=booking",
     roles: ["Super Admin", "Branch Admin", "Accountant"],
     description: "Final settlement postings for delivered purchase shipments tracking remaining liabilities.",
     status: "Production Ready"

@@ -3,14 +3,16 @@
 import { CurrencyName } from "@/components/i18n/currency-name";
 import React from "react";
 import { t } from "@/lib/i18n/ui";
+import { JourneyLoadingCell, JourneyReceivingCell, LocalPlaceCell } from "@/components/design/journey-cells";
+import { purchaseJourney } from "@/lib/journal/bill-journey";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { finalPaymentReconciliation } from "@/lib/journal/final-payment-reconciliation";
 import type { RemainingDueBill } from "@/lib/journal/remaining-loading-entry";
 
 type Row = Record<string, any>;
 type Source = "all" | "purchase_booking" | "local_purchase";
-export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourceFilter, sourceLocked = false, onSourceChange, lang, onOpenFullBill, onPrintStatement }: {
-  rows: Row[]; dueBills: RemainingDueBill[]; ready: boolean; error?: string; sourceFilter: Source;
+export function FinalPaymentReconciliation({ rows, dueBills, loadingRecords = [], ready, error, sourceFilter, sourceLocked = false, onSourceChange, lang, onOpenFullBill, onPrintStatement }: {
+  rows: Row[]; dueBills: RemainingDueBill[]; /** the saved loadings: where the goods load and arrive */ loadingRecords?: Row[]; ready: boolean; error?: string; sourceFilter: Source;
   onSourceChange: (source: Source) => void; lang: string;
   /** Daily Payment Entry option page: source fixed by the menu → no source buttons. */
   sourceLocked?: boolean;
@@ -33,10 +35,13 @@ export function FinalPaymentReconciliation({ rows, dueBills, ready, error, sourc
     </div>}
     <div className="overflow-x-auto rounded-xl border bg-white dark:bg-slate-900">
       <table className="w-full text-start"><thead className="bg-amber-100 text-slate-900"><tr>
-        {[label("Bill No."), label("Date"), label("Supplier"), label("Branch"), label("Currency"), tr("rdue.col_bill_total", "Bill Total"), tr("ppe.f_advance_paid", "Total Advance Paid"), `${tr("ppe.kind_advance", "Advance")} · ${tr("ppe.f_balance", "Balance")}`, tr("ppe.f_remaining_paid", "Total Remaining Paid"), tr("ppe.f_total_paid", "Total Paid"), tr("ppe.f_balance", "Balance"), label("Status"), label("Actions")].map((title, i) => <th className={cell + " text-start"} key={i}>{title}</th>)}
+        {[label("Bill No."), label("Date"), label("Supplier"), label("Branch"), tr("pjy.col_loading", "Loading"), tr("pjy.col_receiving", "Receiving"), label("Currency"), tr("rdue.col_bill_total", "Bill Total"), tr("ppe.f_advance_paid", "Total Advance Paid"), `${tr("ppe.kind_advance", "Advance")} · ${tr("ppe.f_balance", "Balance")}`, tr("ppe.f_remaining_paid", "Total Remaining Paid"), tr("ppe.f_total_paid", "Total Paid"), tr("ppe.f_balance", "Balance"), label("Status"), label("Actions")].map((title, i) => <th className={cell + " text-start"} key={i}>{title}</th>)}
       </tr></thead><tbody>{summaries.map(({ row, report: r }) => <tr key={`${r.local}:${r.id}`}>
         <td className={cell}><button type="button" className="text-blue-700 underline" onClick={() => onOpenFullBill(row)}>{r.billNo}</button></td>
-        <td className={cell}>{r.date}</td><td className={cell}>{r.supplier}</td><td className={cell}>{r.branch}</td><td className={cell}><CurrencyName code={r.currency} /></td>
+        <td className={cell}>{r.date}</td><td className={cell}>{r.supplier}</td><td className={cell}>{r.branch}</td>
+        <td className={cell + " align-top"}>{r.local ? <LocalPlaceCell row={row} part="loading" lang={lang} /> : <JourneyLoadingCell journey={purchaseJourney(row, loadingRecords)} lang={lang} />}</td>
+        <td className={cell + " align-top"}>{r.local ? <LocalPlaceCell row={row} part="receiving" lang={lang} /> : <JourneyReceivingCell journey={purchaseJourney(row, loadingRecords)} lang={lang} />}</td>
+        <td className={cell}><CurrencyName code={r.currency} /></td>
         {[r.total, r.advancePaid, r.afterAdvance, r.remainingPaid, r.totalPaid, r.outstanding].map((amount, i) => <td className={cell + " text-end tabular-nums"} key={i}>{fmt(amount)}</td>)}
         <td className={cell}>{r.outstanding <= 0.05 && r.total > 0 ? tr("rdue.status_paid", "Paid in full") : label(r.totalPaid > 0 ? "Partially Paid" : "Open")}</td>
         <td className={cell}><button type="button" disabled={!ready || !!error} className="underline disabled:opacity-50" onClick={() => onPrintStatement(row)}>{label("Print")} / PDF</button></td>

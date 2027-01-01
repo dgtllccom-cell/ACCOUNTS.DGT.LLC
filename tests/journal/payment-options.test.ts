@@ -14,7 +14,7 @@ describe("Daily Payment Entry — four Payment Options on the existing journal p
     expect(PAYMENT_TYPES.purchase.map(t => t.type)).toEqual(["advance", "endorsement", "credit", "remaining", "history", "final"]);
   });
 
-  it("maps ?source= to the journal's existing source filter; no source keeps the combined view", () => {
+  it("maps ?source= to the journal's existing source filter; no source leaves the choice to the page", () => {
     expect(paymentSourceParam("local")).toBe("local");
     expect(paymentSourceParam(["booking"])).toBe("booking");
     expect(paymentSourceParam("all")).toBeUndefined();
