@@ -10,7 +10,7 @@ import { BookingCompanySelect, LoadingPartyLinksFields, type BookingSide } from 
 import { bookingTransitStops, partyNamesFromLinks, readPartyLinks, readTransitStops, routeText, transitPayload, type LoadingPartyLinks, type TransitStop } from "@/lib/purchases/loading-party-links";
 
 import { BookingRouteFields } from "@/features/location-master/components/booking-route-fields";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PapFilters, PapMenu, PapRefresh, PapSearch } from "@/components/purchase-ui/purchase-approved-header";
 import "@/components/purchase-ui/purchase-table-skin.css";
@@ -242,8 +242,11 @@ export function LoadDetailsModal({
   onClose,
   onSaved,
   useSharedPanel = BOOKING_USES_SHARED_PANEL,
+  editEntry = false,
 }: {
   record: LoadingRecord;
+  /** opens with the Edit Entry form of `record` itself (chosen on the ⋮ of the details window) */
+  editEntry?: boolean;
   onClose: () => void;
   onSaved?: () => void;
   useSharedPanel?: boolean;
@@ -720,6 +723,14 @@ export function LoadDetailsModal({
       window.removeEventListener("erp:purchase-loading-saved", handleSaved);
     };
   }, [record.purchase_order_id, record.purchase_order_no, record.id, savingNewLoading]);
+
+  // the entry chosen on the details window opens in its form once, when this bill's loadings have been read
+  const openedEntry = useRef(false);
+  useEffect(() => {
+    if (!editEntry || openedEntry.current) return;
+    const h = history.find((x) => x.id === record.id);
+    if (h) { openedEntry.current = true; handleEditHistory(h); }
+  }, [editEntry, history, record.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every non-cancelled loading of THIS bill: what the New Loading panel counts (null until fetched -> the panel uses the history above).
   const [billRows, setBillRows] = useState<LoadingRecord[] | null>(null);
@@ -2845,6 +2856,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
   const [message, setMessage] = useState("");
   const [form, setForm] = useState(() => emptyForm());
   const [selectedLoadDetailsRecord, setSelectedLoadDetailsRecord] = useState<LoadingRecord | null>(null);
+  const [editChosenEntry, setEditChosenEntry] = useState(false);
   const [receivingRecord, setReceivingRecord] = useState<LoadingRecord | null>(null);
 
   useEffect(() => {
@@ -3316,7 +3328,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
   return (
     <div className="w-full max-w-none space-y-3 px-2 py-3 text-slate-900 dark:text-slate-100 sm:px-4">
       {selectedLoadDetailsRecord && (
-        <LoadDetailsModal record={selectedLoadDetailsRecord} onClose={() => setSelectedLoadDetailsRecord(null)} onSaved={() => void loadRecords()} />
+        <LoadDetailsModal key={selectedLoadDetailsRecord.id} record={selectedLoadDetailsRecord} editEntry={editChosenEntry} onClose={() => setSelectedLoadDetailsRecord(null)} onSaved={() => void loadRecords()} />
       )}
       {receivingRecord && (
         <ReceivingModal record={receivingRecord} onClose={() => setReceivingRecord(null)} onReceived={() => void loadRecords()} />
@@ -3332,7 +3344,7 @@ export function PurchaseLoadingRecordsView({ openRecordId }: { openRecordId?: st
         apiScope={apiScope}
         activeLang={activeLang}
         loading={loading}
-        onEditRecord={(rec) => setSelectedLoadDetailsRecord(rec)}
+        onEditRecord={(rec, editEntry) => { setEditChosenEntry(Boolean(editEntry)); setSelectedLoadDetailsRecord(rec); }}
         onReceiveRecord={(rec) => setReceivingRecord(rec)}
         onRefresh={() => void loadRecords()}
         onBack={pageNav.back}
