@@ -1817,7 +1817,7 @@ export function LedgerReportView({
                             label: t(effectiveLang, "lgen.view_report", "View Report"),
                             variant: "primary",
                             icon: <Eye className="h-4 w-4" aria-hidden />,
-                            onClick: () => void loadSelectedStatement(row.ledgerId),
+                            onClick: () => router.push(`/dashboard/ledger/detailed?account=${encodeURIComponent(row.ledgerId)}&print=1` as never),
                           },
                           {
                             key: "open-ledger",

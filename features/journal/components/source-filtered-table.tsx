@@ -1058,6 +1058,8 @@ export function SourceFilteredTable({
       ? remainingFinalRows.length === 0
       : (sourceFilter === "all" ? generalRows.length === 0 : rows.length === 0);
 
+  // Owner audit 1-Jan-2027: the card counts advances already paid, the list shows only bills still awaiting one — say how many are left out.
+  const advancePaidHidden = activeMode === "advance" ? advanceRowsToRender.filter((r: any) => Number(r.advance_paid || r.form_data?.form?.advancePaid || 0) > 0).length - advanceFinalRows.filter((r: any) => Number(r.advance_paid || r.form_data?.form?.advancePaid || 0) > 0).length : 0;
   const shownRows: any[] = activeMode === "advance" ? advanceFinalRows : activeMode === "remaining" ? remainingFinalRows : sourceFilter === "all" ? generalRows : rows;
   const markedRow = markedBill ? uniqueRows.find((r) => isMarkedBill(r, markedBill)) : null;
 
@@ -1230,6 +1232,12 @@ export function SourceFilteredTable({
         </div>
       )}
 
+      {activeMode === "advance" && filterStatus === "all" && advancePaidHidden > 0 ? (
+        <div data-testid="advance-paid-hidden" className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-5 py-2 text-xs font-semibold text-amber-900">
+          <span>{invoiceLabels.t("adv_paid_hidden", "Bills whose advance is already paid are not in this list: {n}").replace("{n}", String(advancePaidHidden))}</span>
+          <button type="button" onClick={() => setFilterStatus("fully paid")} className="rounded-md bg-amber-600 px-3 py-1 text-white hover:bg-amber-700">{invoiceLabels.t("adv_show_paid", "Show paid advances")}</button>
+        </div>
+      ) : null}
       {/* ── Table Container ── */}
       <div className="overflow-x-auto">
         {/* ========================================================================= */}

@@ -168,7 +168,7 @@ function normalizeOrder(row: any) {
     translations: row.form_data?.translations ?? {},
     translationStatus: row.form_data?.translationStatus ?? { status: "pending", fields: {} },
     quantity,
-        unit: form.qtyName ?? goods[0]?.qtyName ?? "-",
+        unit: goods[0]?.qtyName || form.qtyName || "-",
         totalWeight,
         totalGrossWeight,
         totalNetWeight,

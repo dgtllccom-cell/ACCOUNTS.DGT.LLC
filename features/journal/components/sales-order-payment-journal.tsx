@@ -4186,7 +4186,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       ? (formatErpDate(String(rawDate).slice(0, 10), currentLanguage) || String(rawDate).slice(0, 10))
       : "—";
 
-    const partyName = form.customerName || form.salesAccountName || form.salesCompanyName || form.partyName || "—";
+    const partyName = form.customerAccountName || form.customerName || (row as any).customer_name || form.partyName || form.salesAccountName || "—";
     const goodsName = goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(", ") || form.goodsName || "—";
 
     const totalQty = goods.length > 0
@@ -4277,7 +4277,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           <td className="py-2.5 px-2.5 whitespace-nowrap max-w-[160px]">
             <div className="font-extrabold text-slate-900 dark:text-white text-xs truncate" title={partyName}>{partyName}</div>
             <div className="text-[10px] font-mono text-blue-600 dark:text-blue-400 truncate" title={sCode || pCode || "—"}>
-              {sCode || pCode || "—"}
+              {form.customerAccountNo || sCode || pCode || "—"}{form.salesAccountName && form.salesAccountName !== partyName ? ` · ${form.salesAccountName}` : ""}
             </div>
           </td>
 
@@ -4374,7 +4374,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   </span>
                 ) : dueTracking.isUpcoming ? (
                   <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 whitespace-nowrap">
-                    {dueTracking.daysRemaining}d {tGlobal(currentLanguage, "paytrack.days_remaining", "Remaining")}
+                    {dueTracking.daysRemaining} {tGlobal(currentLanguage, "paytrack.days_remaining", "Remaining")}
                   </span>
                 ) : null)}
 
@@ -6180,7 +6180,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                             </span>
                           ) : sTrack.isUpcoming ? (
                             <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 whitespace-nowrap">
-                              {sTrack.daysRemaining}d {tGlobal(currentLanguage, "paytrack.days_remaining", "Days Remaining")}
+                              {sTrack.daysRemaining} {tGlobal(currentLanguage, "paytrack.days_remaining", "Days Remaining")}
                             </span>
                           ) : null}
 

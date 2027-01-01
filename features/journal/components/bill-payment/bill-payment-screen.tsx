@@ -323,7 +323,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       case "dr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.drNo}</bdi></span>{sub(v.drName)}</td>;
       case "cr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.crNo}</bdi></span>{sub(v.crName)}</td>;
       case "roz": return <td key={key} className="whitespace-nowrap">{v.rozType}{sub(v.manualNo)}</td>;
-      case "transfer": return <td key={key} className="whitespace-nowrap">{v.transferNo ? <bdi dir="ltr">{v.transferNo}</bdi> : "—"}</td>;
+      case "transfer": return <td key={key} className="[overflow-wrap:anywhere]">{v.transferNo ? <bdi dir="ltr">{v.transferNo.split("/").map((part, i) => <React.Fragment key={i}>{i ? <>/<wbr /></> : null}{part}</React.Fragment>)}</bdi> : "—"}</td>;
       case "rozno": return <td key={key} className="whitespace-nowrap" title={v.rozNo}><bdi dir="ltr">{v.rozShort}</bdi></td>;
       case "details": return <td key={key} className="rmk"><bdi>{v.remarks.join(", ") || "—"}</bdi></td>;
       case "amount": return <td key={key} className={cn(NUM, "font-semibold")}>{sign(bill.billCurrency, row.amount)}</td>;
@@ -398,7 +398,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       { key: "goods", title: remainingView ? (loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")) : s.t("goods", "Goods"), table: {
         cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("brand", "Brand")], [s.t("size", "Size")], [s.t("hs_code", "HS code")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("goods_final", "Final amount"), 1] as const] : [])],
         rows: bill.goods.map((g, i) => [String(i + 1), [g.name || "—"], g.brand || "—", g.size || "—", g.hsCode || "—", g.origin || "—", [plain(g.quantity), g.qtyName || ""],
-          { pairs: [[s.t("gw", "G.W"), `${plain(g.gross)} ${s.t("kgs", "KGs")}`], [s.t("nw", "N.W"), `${plain(g.net)} ${s.t("kgs", "KGs")}`]] as const }, [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || ""], [cur(g.amount, bill.billCurrency)], ...(twoCurrencies ? [[cur(g.final, bill.finalCurrency)]] : [])]),
+          { pairs: [[s.t("gw", "G.W"), `${plain(g.gross)} ${s.t("kgs", "KGs")}`], [s.t("nw", "N.W"), `${plain(g.net)} ${s.t("kgs", "KGs")}`]] as const }, [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || "", g.freight ? `+ ${money2(g.freight)} ${s.tGlobal("ls.freight", "Freight")}` : ""], [cur(g.amount, bill.billCurrency)], ...(twoCurrencies ? [[cur(g.final, bill.finalCurrency)]] : [])]),
         empty: s.t("no_goods", "No goods are saved on this bill."),
       } },
     ],

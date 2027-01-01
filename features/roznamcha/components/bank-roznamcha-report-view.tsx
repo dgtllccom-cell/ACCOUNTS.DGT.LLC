@@ -48,6 +48,7 @@ import { BankPicker } from "@/features/banks/components/bank-picker";
 import { getBankById } from "@/features/banks/bank-api";
 import { SimpleModal } from "@/components/ui/simple-modal";
 import { apiGet, apiPost } from "@/lib/api/client";
+import { BankLedgerAccounts } from "@/features/roznamcha/components/bank-ledger-accounts";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
@@ -587,6 +588,8 @@ export function BankRoznamchaReportView({ lang, pageTitle }: { lang: SupportedLa
             <span>{tt("bankroz.new_cheque", "New Cheque")}</span>
           </button>
       </DemoTopBar>
+
+      <BankLedgerAccounts lang={activeLang} />
 
       {/* Collapsible Search & Scope Filter Box */}
       {filtersOpen && (

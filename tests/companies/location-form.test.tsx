@@ -52,6 +52,9 @@ describe("Company Incorporation registered address", () => {
     const { unmount } = render(<CompanyIncorporationForm initialCompanyId="fixture" />);
     await waitFor(() => expect(screen.getByTestId("address-country").textContent).toBe("uae"));
     await waitFor(() => expect((screen.getByTestId("branch-link") as HTMLInputElement).checked).toBe(true));
+    // Next and Save are reachable on the first step too, not only inside the hidden panel of step 3
+    expect(screen.getByTestId("company-step-footer").closest(".hidden")).toBeNull();
+    expect(screen.getByTestId("company-next")).toBeTruthy(); expect((screen.getByTestId("save-company") as HTMLButtonElement).hidden).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Choose Mumbai" }));
     expect((screen.getByTestId("country") as HTMLSelectElement).value).toBe("uae");
     expect((screen.getByTestId("branch-link") as HTMLInputElement).checked).toBe(true);
