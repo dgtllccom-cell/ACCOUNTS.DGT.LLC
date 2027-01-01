@@ -363,7 +363,7 @@ export function PurchaseLoadingFormView() {
                 currency: r.purchaseCurrency,
                 amountPKR: String(a.remainingFinal)
               }).toString();
-              window.open(`/dashboard/journal/purchase-order-payment/remaining?${queryParams}`, "_self");
+              window.open(`/dashboard/journal/purchase-order-payment/remaining?source=booking&${queryParams}`, "_self");
             }}
           />
         </DemoTablePanel>

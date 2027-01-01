@@ -22,9 +22,9 @@ import { usePostedPaymentRegister, type PostedPaymentRegisterResult } from "@/li
  * Payment-type rows are links to the EXISTING routes — no new pages.
  */
 /** A payment-type tab stays inside the Payment Option the user is on (Booking / Local, from ?source=). */
-function keepPaymentOption(route: string): string {
+function keepPaymentOption(route: string, shown?: "booking" | "local"): string {
   const current = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("source") : null;
-  return withPaymentSource(route, paymentSourceParam(current));
+  return withPaymentSource(route, paymentSourceParam(current) ?? shown);
 }
 
 export type PayModule = "purchase" | "sales";
@@ -184,7 +184,7 @@ export function PaymentModuleHeader({
     count: count === null ? "—" : fmtInt(count),
     tone: def.tone,
     valueTone: def.valueTone,
-    onClick: def.key === activeKey ? undefined : () => router.push(keepPaymentOption(def.route)),
+    onClick: def.key === activeKey ? undefined : () => router.push(keepPaymentOption(def.route, source)),
   }));
   const countryRows: PapCountryRow[] = m.groups.map(g => ({
     key: g.key,

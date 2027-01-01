@@ -8,7 +8,8 @@
  *
  * No new module, page, table or API: the existing journal pages under /dashboard/journal/{sales,purchase}-order-payment/<type>
  * render every option. The option is the `source` query parameter, which fixes the journal's existing source filter.
- * A link without `source` keeps the existing combined view (old bookmarks and deep links keep working).
+ * A link without `source` opens the booking list and keeps the page's All / Booking / Local switch; the mixed list is never the first view
+ * (owner, 1-Jan-2027). Every link that knows its bill kind must carry it: withPaymentSource().
  */
 export type PaymentArea = "sales" | "purchase";
 export type PaymentSource = "booking" | "local";
@@ -44,7 +45,7 @@ export const PAYMENT_TYPES: Record<PaymentArea, ReadonlyArray<{ type: PaymentTyp
   ],
 };
 
-/** `?source=` value → option source; anything else (missing, "all", junk) → undefined = the existing combined view. */
+/** `?source=` value → option source; anything else (missing, "all", junk) → undefined: the page starts on booking, with its switch. */
 export function paymentSourceParam(value: unknown): PaymentSource | undefined {
   const v = Array.isArray(value) ? value[0] : value;
   return v === "booking" || v === "local" ? v : undefined;

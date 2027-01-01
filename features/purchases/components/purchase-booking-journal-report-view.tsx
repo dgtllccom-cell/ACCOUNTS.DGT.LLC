@@ -1698,7 +1698,7 @@ export function PurchaseBookingJournalReportView({
       const orderNo = reportToTransfer.purchaseBookingOrderNumber || (reportToTransfer as any).purchase_order_no || "";
       setMessage(`Sent ${orderNo} to Purchase Transfer Payment screen.`);
       const destUrl = transferPayload.data?.destinationPath
-        ? `${transferPayload.data.destinationPath}?purchaseOrderNo=${encodeURIComponent(orderNo)}`
+        ? `${transferPayload.data.destinationPath}?source=booking&purchaseOrderNo=${encodeURIComponent(orderNo)}`
         : buildPurchaseBookingTransferUrl(form.paymentType, orderNo);
       // posted: mark the row and show what was debited / credited; the user continues to the next stage from the panel
       setReports((prev) => prev.map((r) => (r.id === reportToTransfer.id ? ({ ...r, status: "Posted", ledger_posting_status: "posted", is_edited_since_transfer: false } as any) : r)));

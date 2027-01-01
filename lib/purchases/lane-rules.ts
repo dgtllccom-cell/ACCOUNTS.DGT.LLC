@@ -121,16 +121,17 @@ export function destinationRoute(dest: string, sourceType?: string, refNo?: stri
         if (salesOrderId) {
           const params = new URLSearchParams({ orderId: salesOrderId });
           if (refNo) params.set("salesOrderNo", refNo); // the journal selects the bill by its number
+          params.set("source", sourceType === "local_sales" ? "local" : "booking");
           if (loadingRecordId) { params.set("fromLoading", "true"); params.set("loadingRecordId", loadingRecordId); }
           return "/dashboard/journal/sales-order-payment/remaining?" + params;
         }
         return "/dashboard/sales/sales-order";
       }
       {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ source: sourceType === "local_purchase" ? "local" : "booking" });
         if (refNo) params.set("purchaseOrderNo", refNo);
         if (loadingRecordId) { params.set("fromLoading", "true"); params.set("loadingRecordId", loadingRecordId); }
-        return "/dashboard/journal/purchase-order-payment/remaining" + (params.size ? `?${params}` : "");
+        return "/dashboard/journal/purchase-order-payment/remaining?" + params;
       }
     case "jc_journal_voucher":
       return "/dashboard/reports/journal";

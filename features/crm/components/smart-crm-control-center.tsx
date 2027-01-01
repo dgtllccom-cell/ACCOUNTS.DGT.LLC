@@ -923,7 +923,7 @@ export function SmartCrmControlCenter() {
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
               <button
                 type="button"
-                onClick={() => router.push("/dashboard/journal/sales-order-payment/advance")}
+                onClick={() => router.push("/dashboard/journal/sales-order-payment/advance?source=booking")}
                 className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 font-bold text-slate-700 hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 transition text-left"
               >
                 <Plus className="h-3.5 w-3.5 text-purple-600 shrink-0" />
@@ -932,7 +932,7 @@ export function SmartCrmControlCenter() {
 
               <button
                 type="button"
-                onClick={() => router.push("/dashboard/journal/purchase-order-payment/advance")}
+                onClick={() => router.push("/dashboard/journal/purchase-order-payment/advance?source=booking")}
                 className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 transition text-left"
               >
                 <Plus className="h-3.5 w-3.5 text-rose-600 shrink-0" />

@@ -275,7 +275,7 @@ export function OpenFullBillModal({
     if (onOpenPaymentEntry) {
       onOpenPaymentEntry(order);
     } else {
-      router.push(`/dashboard/journal/purchase-order-payment/advance?purchaseOrderNo=${encodeURIComponent(poNumber)}`);
+      router.push(`/dashboard/journal/purchase-order-payment/advance?purchaseOrderNo=${encodeURIComponent(poNumber)}&source=${/local/i.test(String(order?.order_type || order?.source_type || "")) ? "local" : "booking"}`);
     }
   };
 

@@ -2,6 +2,20 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "pjy.not_loaded"
+  | "pjy.on_the_way"
+  | "pjy.arrived"
+  | "pjy.arrived_of"
+  | "pjy.loaded_yes"
+  | "pjy.loaded_part"
+  | "pjy.loaded_no"
+  | "pjy.planned"
+  | "pjy.expected"
+  | "pjy.received_on"
+  | "pjy.col_loading"
+  | "pjy.col_receiving"
+  | "pjy.col_sub"
+  | "pjy.where"
   | "plane.bill_added"
   | "plane.exb_admin_open"
   | "aview.money_own"
@@ -23515,6 +23529,20 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "pjy.not_loaded": "Not loaded yet",
+  "pjy.on_the_way": "On the way",
+  "pjy.arrived": "Arrived",
+  "pjy.arrived_of": "{a} of {n} loadings arrived",
+  "pjy.loaded_yes": "Loaded: yes",
+  "pjy.loaded_part": "Partly loaded",
+  "pjy.loaded_no": "Loaded: not yet",
+  "pjy.planned": "As planned on the booking",
+  "pjy.expected": "Expected",
+  "pjy.received_on": "Received",
+  "pjy.col_loading": "Loading",
+  "pjy.col_receiving": "Receiving",
+  "pjy.col_sub": "Country · port · date",
+  "pjy.where": "Where the goods are",
   "plane.bill_added": "Bill added",
   "plane.exb_admin_open": "Still unpaid: {amount}. You can add expense bills before the payment is complete.",
   "aview.money_own": "The totals need the whole ledger of this account, which your login does not open.",
@@ -61536,6 +61564,20 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "pjy.not_loaded": "ابھی لوڈ نہیں ہوا",
+  "pjy.on_the_way": "راستے میں",
+  "pjy.arrived": "پہنچ گیا",
+  "pjy.arrived_of": "{n} میں سے {a} لوڈنگ پہنچ گئی",
+  "pjy.loaded_yes": "لوڈ ہو گیا: ہاں",
+  "pjy.loaded_part": "کچھ حصہ لوڈ ہوا",
+  "pjy.loaded_no": "لوڈ ہو گیا: ابھی نہیں",
+  "pjy.planned": "بکنگ کے منصوبے کے مطابق",
+  "pjy.expected": "متوقع",
+  "pjy.received_on": "وصول ہوا",
+  "pjy.col_loading": "لوڈنگ",
+  "pjy.col_receiving": "وصولی",
+  "pjy.col_sub": "ملک · پورٹ · تاریخ",
+  "pjy.where": "مال کہاں ہے",
   "plane.bill_added": "بل شامل ہو گیا",
   "plane.exb_admin_open": "ابھی باقی ہے: {amount}۔ آپ ادائیگی پوری ہونے سے پہلے بھی خرچے کے بل شامل کر سکتے ہیں۔",
   "aview.money_own": "ٹوٹل کے لیے اس اکاؤنٹ کا پورا لیجر چاہیے، جو آپ کے لاگ اِن سے نہیں کھلتا۔",
@@ -99524,6 +99566,20 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "pjy.not_loaded": "لم يُحمّل بعد",
+  "pjy.on_the_way": "في الطريق",
+  "pjy.arrived": "وصل",
+  "pjy.arrived_of": "وصل {a} من {n} تحميلات",
+  "pjy.loaded_yes": "تم التحميل: نعم",
+  "pjy.loaded_part": "حُمّل جزء منه",
+  "pjy.loaded_no": "تم التحميل: ليس بعد",
+  "pjy.planned": "حسب خطة الحجز",
+  "pjy.expected": "متوقع يوم",
+  "pjy.received_on": "استُلم يوم",
+  "pjy.col_loading": "التحميل",
+  "pjy.col_receiving": "الاستلام",
+  "pjy.col_sub": "البلد · الميناء · التاريخ",
+  "pjy.where": "أين البضاعة",
   "plane.bill_added": "أُضيفت الفاتورة",
   "plane.exb_admin_open": "المتبقي: {amount}. يمكنك إضافة فواتير المصاريف قبل اكتمال الدفع.",
   "aview.money_own": "تحتاج الإجماليات إلى دفتر هذا الحساب كاملًا، ولا يفتحه تسجيل دخولك.",
@@ -137513,6 +137569,20 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "pjy.not_loaded": "هنوز بارگیری نشده",
+  "pjy.on_the_way": "در راه",
+  "pjy.arrived": "رسیده",
+  "pjy.arrived_of": "{a} از {n} بارگیری رسیده",
+  "pjy.loaded_yes": "بارگیری شد: بله",
+  "pjy.loaded_part": "بخشی بارگیری شد",
+  "pjy.loaded_no": "بارگیری شد: هنوز نه",
+  "pjy.planned": "طبق برنامه رزرو",
+  "pjy.expected": "مورد انتظار",
+  "pjy.received_on": "دریافت شد",
+  "pjy.col_loading": "بارگیری",
+  "pjy.col_receiving": "دریافت",
+  "pjy.col_sub": "کشور · بندر · تاریخ",
+  "pjy.where": "کالا کجاست",
   "plane.bill_added": "بل افزوده شد",
   "plane.exb_admin_open": "هنوز پرداخت نشده: {amount}. می‌توانید پیش از تکمیل پرداخت بل هزینه بیفزایید.",
   "aview.money_own": "جمع‌ها به دفتر کل کامل این حساب نیاز دارد که با ورود شما باز نمی‌شود.",
@@ -175501,6 +175571,20 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "pjy.not_loaded": "لا بار شوی نه دی",
+  "pjy.on_the_way": "په لاره کې",
+  "pjy.arrived": "رارسېدلی",
+  "pjy.arrived_of": "له {n} بارونو {a} رارسېدلي",
+  "pjy.loaded_yes": "بار شوی: هو",
+  "pjy.loaded_part": "یوه برخه بار شوې",
+  "pjy.loaded_no": "بار شوی: لا نه",
+  "pjy.planned": "د بکنګ د پلان له مخې",
+  "pjy.expected": "تمه ده",
+  "pjy.received_on": "ترلاسه شو",
+  "pjy.col_loading": "بارول",
+  "pjy.col_receiving": "ترلاسه کول",
+  "pjy.col_sub": "هېواد · بندر · نېټه",
+  "pjy.where": "مال چېرته دی",
   "plane.bill_added": "بل زیات شو",
   "plane.exb_admin_open": "لا پاتې دي: {amount}. تاسو د تادیې تر بشپړېدو مخکې هم د لګښت بلونه زیاتولی شئ.",
   "aview.money_own": "ټولټال د دې حساب بشپړ لېجر ته اړتیا لري، چې ستاسو په ننوتلو نه پرانیستل کېږي.",

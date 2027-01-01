@@ -510,7 +510,7 @@ function PurchaseTransferErpReportViewContent({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => router.push(`${destination.path}?purchaseOrderNo=${encodeURIComponent(bookingRef)}`)}
+                  onClick={() => router.push(`${destination.path}?source=booking&purchaseOrderNo=${encodeURIComponent(bookingRef)}`)}
                   className="w-full h-10 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md gap-2 flex items-center justify-center mt-1"
                 >
                   <span>{tt("pterv2.go_to_stage", "Proceed to")} {destination.currentStepName}</span>

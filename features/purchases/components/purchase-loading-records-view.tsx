@@ -1380,7 +1380,7 @@ export function LoadDetailsModal({
             <Plus className="h-3.5 w-3.5" /> {tt("plr.new_loading", "New Loading")}
           </button>
           {payableRemaining > 0.005 && (
-            <a href={`/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=${encodeURIComponent(record.purchase_order_no || poRow.purchase_order_no || "")}`}
+            <a href={`/dashboard/journal/purchase-order-payment/remaining?source=booking&purchaseOrderNo=${encodeURIComponent(record.purchase_order_no || poRow.purchase_order_no || "")}`}
               className={lsBtn} data-testid="open-payment-journal">
               <CreditCard className="h-3.5 w-3.5" /> {tt("plr.open_payment_journal", "Open Payment Journal")}
             </a>
