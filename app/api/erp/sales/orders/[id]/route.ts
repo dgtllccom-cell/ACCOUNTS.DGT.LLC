@@ -88,7 +88,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const invoiceBuyerView = request.nextUrl.searchParams.get("invoiceBuyer") === "1";
     if (transferView) assertFinancialAccess(session);
     const supabase = await createApiSupabaseClient();
-    const direct = transferView || invoiceBuyerView ? await withLocalPg(async sql => {
+    const direct = transferView || invoiceBuyerView ? await withReadPg(async sql => {
       const rows = await sql`select * from public.sales_orders where id = ${params.id}::uuid and deleted_at is null limit 1`;
       return rows[0] || null;
     }) : null;
