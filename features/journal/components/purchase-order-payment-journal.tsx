@@ -5,7 +5,7 @@ import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { fetchBranding, brandingName } from "@/lib/branding/client";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
 import { PaymentEntryDialog, type PaymentEntryValues } from "@/features/journal/components/bill-payment/payment-entry-dialog";
-import { billPlaces, billGoodsLine, categoryOfSaved, localToday, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
+import { billPlaces, loadedGoodsLines, billGoodsLine, categoryOfSaved, withBalances, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { findPartyLedger, savedPartyLedger } from "@/lib/payments/bill-party-ledger";
 import type { PaymentCategory } from "@/lib/payments/entry-details";
 import { markFirst } from "@/features/journal/components/marked-bill";
@@ -4745,7 +4745,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       for (let i = 0; i < parts.length; i++) {
         const part = parts[i];
         const exact = !sameCurrency && !isLocalSelected ? exactPurchaseAllocation({
-          amount: String(part.amount), manualRate: String(values.rate), operator: bill.operator, billCurrency: bill.billCurrency, tenderCurrency: bill.finalCurrency,
+          amount: String(part.amount), manualRate: String(values.rate), operator: values.operator, billCurrency: bill.billCurrency, tenderCurrency: bill.finalCurrency,
         }) : null;
         if (!sameCurrency && !isLocalSelected && !exact) throw new Error(tGlobal(currentLanguage, "bpe.bad_amount", "Write the amount with up to four decimals and a correct rate."));
         const local = Math.round(part.amount * (sameCurrency ? 1 : bill.factor) * 10000) / 10000;
@@ -4754,7 +4754,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           debitLedgerId: ledgerId(context.party), creditLedgerId: values.accountId,
           currencyCode: bill.finalCurrency, exchangeRate: sameCurrency ? 1 : bill.factor, amount: local, amountLocal: local, ...(exact ?? {}),
           narration: values.entry.remarks || undefined,
-          entryDate: context.replaces?.date || localToday(),
+          entryDate: values.date,
           referenceNo: values.entry.reference || values.entry.number || undefined,
           entry: values.entry,
           ...(context.replaces ? { replacePaymentId: context.replaces.id } : {}),
@@ -5597,7 +5597,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 return ledger ? ledgerAccount(ledger) : { no: "", name: fallback };
               };
               const bill: BillPaymentBill = {
-                side: "purchase", kind: activeMode === "remaining" ? "remaining" : activeMode === "credit" ? "credit" : "advance",
+                side: "purchase", module: isLocalSelected ? "local_purchase" : "purchase_booking", stage: (activeMode as string) === "endorsement" ? "endorsement" : undefined, kind: activeMode === "remaining" ? "remaining" : activeMode === "credit" ? "credit" : "advance",
                 billNo: [selected.purchase_order_no || selected.id, due?.loadingNo].filter(Boolean).join(" · "),
                 country: countryName, branch: branchName, user: userName, role: userRoleLabel, date: String(form.purchaseDate || form.bookingDate || selected.created_at || "").slice(0, 10),
                 quantity: due ? due.quantity : Number(totalQtyDisplay || 0), unit: String(goods[0]?.qtyName || goods[0]?.unit || ""),
@@ -5610,7 +5610,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 total, totalFinal, paid, paidFinal, balance, balanceFinal: balance <= 0.005 ? 0 : Math.max(0, due ? balance * factor : totalFinal - paidFinal),
                 // a loading shows what was really loaded, never the whole contract
                 goods: due
-                  ? [{ name: goods.map((g: any) => g.goodsName || g.name).filter(Boolean).join(" / "), quantity: due.quantity, gross: due.grossWeightKg ?? 0, net: due.netWeightKg ?? 0, amount: due.value, final: due.value * factor }]
+                  ? loadedGoodsLines(goods.map((g: any) => billGoodsLine(g, factor)), { quantity: due.quantity, gross: due.grossWeightKg ?? 0, net: due.netWeightKg ?? 0, value: due.value }, factor)
                   : goods.map((g: any) => billGoodsLine(g, factor)),
                 advancePercent, countryId: selected.country_id ?? null, ...billPlaces(form),
               };
@@ -5670,7 +5670,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                       key={entryWindow} lang={currentLanguage} bill={bill} fixedAccount={ledgerAccount(party)} countryId={selected.country_id ?? undefined}
                       accounts={(category) => paymentAccounts(category, ledgerId(party))}
                       rateLocked={isLocalSelected}
-                      editing={edited ? { id: edited.id, accountId: String(history.find((p) => String(p.id) === edited.id)?.credit_ledger_id || ""), amount: edited.amount, factor: edited.factor,
+                      editing={edited ? { id: edited.id, date: edited.date, accountId: String(history.find((p) => String(p.id) === edited.id)?.credit_ledger_id || ""), amount: edited.amount, factor: edited.factor,
                         entry: edited.entry ?? { category: edited.category ?? "bank", files: [] } } : null}
                       busy={processingPayment} error={paymentError} saved={paymentSuccess}
                       onClose={() => setEntryWindow(null)}

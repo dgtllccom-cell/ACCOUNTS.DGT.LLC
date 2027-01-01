@@ -1,0 +1,82 @@
+/* New / Edit / View payment entry: the owner's approved design, size for size (1-Jan-2027). Scoped under .pf. On phones only the boxes grow,
+   so that a finger hits them and the page does not zoom. */
+.pf{background:#fff;color:#0f1b33;color-scheme:light;font-feature-settings:normal;font-variant-numeric:tabular-nums}
+html:lang(en) .pf{font-family:Inter,var(--font-ui),system-ui,sans-serif}
+.pf *{min-width:0}
+.pf .l{display:flex;flex-direction:column;gap:2px;font-size:11.5px;line-height:16px;font-weight:400;color:#45536b}
+.pf .l i{color:#b42318;font-style:normal}
+.pf .i{box-sizing:border-box;display:block;width:100%;height:30px;margin:0;padding:0 8px;border:1px solid #9fb0c8;border-radius:6px;background-color:#fff;color:#0f1b33;font-family:inherit;font-size:12px;line-height:17px;font-weight:500;box-shadow:none;text-align:start}
+.pf .i::placeholder{color:#757575;font-weight:500;opacity:1}
+.pf .i.ro{background-color:#eef2f8;border-color:#cfd8e5}
+.pf span.i,.pf output.i{display:flex;align-items:center;overflow-wrap:anywhere}
+.pf .i.red{border-color:#b42318;background-color:#fff5f4}
+.pf .i:focus-visible,.pf .at:focus-within,.pf .b:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.pf .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:8px 10px;align-items:end}
+.pf .g.two{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));align-items:start}
+.pf .g.files{align-items:start}
+.pf .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;padding:8px 14px}
+.pf .sec{padding:8px 14px 10px;border-top:1px solid #dbe3ee;display:flex;flex-direction:column;gap:6px}
+.pf .sec.vw{padding-bottom:14px}
+.pf .sec>h3{margin:-8px -14px 2px;padding:3px 14px;background:#edf2fa;border-bottom:1px solid #dbe3ee;font-size:12px;line-height:17px;font-weight:600;color:#12305c}
+.pf .sec>.cards{padding:4px 0 0}
+.pf .cd{border:1px solid #c3cedd;border-radius:7px;overflow:hidden}
+.pf .cd>h3{margin:0;padding:1px 10px;background:#12305c;color:#fff;font-size:11.5px;line-height:17px;font-weight:600}
+.pf .cd.plain>h3{padding:3px 10px;line-height:18px}
+.pf .cd.pay>h3{background:#954708}.pf .cd.dr>h3{background:#1d4ed8}.pf .cd.cr>h3{background:#14743a}
+.pf .cd dl{margin:0}
+.pf .r{display:flex;justify-content:space-between;gap:10px;padding:1px 10px;border-top:1px solid #e2e8f0;font-size:11.5px;line-height:17px}
+.pf .r:first-child{border-top:0}
+.pf .cd.plain .r:first-child{border-top:1px solid #e2e8f0}
+.pf .r dt{color:#55637a;flex:none;font-weight:400}
+.pf .r dd{margin:0;font-weight:600;text-align:end;overflow-wrap:anywhere}
+.pf .r.soft dd{color:#55637a;font-weight:500}
+.pf .pay .r.last{background:#fdf1e4}.pf .pay .r.last dd{color:#14743a}.pf .pay .r.last.over dd{color:#b42318}
+.pf .dr .r.last{background:#e8f0fe}.pf .dr .r.last dd{color:#1a3fae}
+.pf .cr .r.last{background:#e8f5ed}.pf .cr .r.last dd{color:#0f5a2c}
+.pf .at{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border:1px solid #9fb0c8;border-radius:6px;background:#eef4ff;color:#1a3fae;font-size:12px;font-weight:600;cursor:pointer}
+.pf .at input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.pf .at svg{flex:none}
+.pf .at span{overflow-wrap:anywhere;line-height:13px}
+.pf .am{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end}
+.pf .am>.big{flex:3 1 200px}
+.pf .am>.rt{flex:0 0 136px;display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:6px}
+.pf .am>.ps{flex:0 0 120px}
+.pf .mn{position:relative;display:block}
+.pf .mn .i{padding-right:46px;text-align:left}
+.pf .mn b{position:absolute;right:9px;top:0;bottom:0;display:flex;align-items:center;font-size:11.5px;line-height:16px;font-weight:600;color:#45536b;pointer-events:none}
+.pf .rm{position:relative;margin-top:-4px;line-height:0}
+.pf .rm textarea.i{line-height:17px}
+.pf .rm textarea.i{height:44px;min-height:44px;padding:6px 8px;resize:vertical}
+/* speaking the remarks still works: the microphone comes up when the box is used */
+.pf .rm>span{position:absolute;inset-inline-end:6px;top:8px;opacity:0;transition:opacity .15s}
+.pf .rm:is(:hover,:focus-within)>span{opacity:1}
+.pf .ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:8px 14px;background:#eef2f8;border-top:1px solid #dbe3ee}
+.pf .ft>p{flex:1 1 240px;margin:0;font-size:12px;line-height:17px;font-weight:500;color:#b42318}
+.pf .ft>p:empty{flex:1 1 0}
+.pf .b{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 16px;border:1px solid #9fb0c8;border-radius:6px;background:#fff;color:#24344f;font-family:inherit;font-size:12px;line-height:17px;font-weight:600;cursor:pointer}
+.pf .b.go{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.pf .b.ok{background:#14743a;border-color:#14743a;color:#fff}
+.pf .b.ok:disabled{background:#6b7a93;border-color:#6b7a93;cursor:default}
+.pf .note{margin:0;padding:6px 10px;border:1px solid #f0d38a;border-radius:6px;background:#fffbef;color:#5c3a00;font-size:12px;line-height:17px;font-weight:500}
+.pf .err{margin:0;font-size:12px;line-height:17px;font-weight:500;color:#b42318}
+.pf .sub{margin:2px 0 0;font-size:11.5px;line-height:16px;color:#55637a;overflow-wrap:anywhere}
+.pf .pk{margin-top:4px;border:1px solid #9fb0c8;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 10px 24px rgba(5,12,28,.18)}
+.pf .pk>input{border:0;border-bottom:1px solid #dbe3ee;border-radius:0;outline:0!important}
+.pf .pk ul{list-style:none;margin:0;padding:0;max-height:230px;overflow-y:auto}
+.pf .pk li>button{display:flex;width:100%;align-items:center;gap:10px;min-height:34px;padding:4px 10px;border:0;border-top:1px solid #edf1f6;background:#fff;text-align:start;font-size:12px;line-height:16px;color:#0f1b33;cursor:pointer}
+.pf .pk li>button:hover{background:#eef4ff}
+.pf .pk small{display:block;font-size:11.5px;color:#55637a}
+.pf .sl{position:relative;cursor:pointer;padding-inline-end:22px}
+.pf .sl svg{position:absolute;inset-inline-end:4px;top:50%;margin-top:-7px}
+html:is(:lang(ur),:lang(ps),:lang(fa),:lang(ar)) .pf :is(.i,.r,.l,.b,.cd>h3,.sec>h3,.at span){line-height:1.7}
+@media(max-width:639px){
+.pf .i,.pf .at{height:42px;font-size:16px}
+.pf .at{font-size:14px}
+.pf span.i{height:auto;min-height:42px}
+.pf .mn output.i{height:42px}
+.pf .rm textarea.i{height:64px}
+.pf .b{height:44px;font-size:14px;padding:0 20px}
+.pf .am>.ps{flex:1 1 120px}
+.pf .am>.rt{flex:1 1 136px;grid-template-columns:minmax(0,1fr) 64px}
+.pf .pk li>button{min-height:44px}
+}

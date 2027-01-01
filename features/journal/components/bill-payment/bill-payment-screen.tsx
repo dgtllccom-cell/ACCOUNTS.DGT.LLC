@@ -8,11 +8,12 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { advanceOf, divideTotalOf, statusOf, transferNoOf, typedRate, type BillAccount, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { entryColumnLabel, hiddenAtFirst, visibleEntryColumns, ENTRY_COLUMNS, type EntryColumn, type EntryView } from "@/lib/reports/bill-payment-prints";
-import { BillPaymentPrintViewer, type PrintTab } from "./bill-payment-print-viewer";
+import { BillPaymentPrintViewer, type PrintTab, type PrintStart } from "./bill-payment-print-viewer";
 import type { PaymentEntryDetails } from "@/lib/payments/entry-details";
 import { CurrencySign } from "@/lib/payments/currency-sign";
 import { useAccountCompany, type AccountCompany } from "@/lib/payments/use-account-company";
 import { PaymentWindow } from "./payment-window";
+import { brandingName, fetchBranding, type Branding } from "@/lib/branding/client";
 import { RecordWindow, type RecordCard, type RecordRow, type RecordView } from "@/components/design/record-view";
 
 type Say = (key: string, fallback: string) => string;
@@ -56,6 +57,10 @@ function Line({ label, children, className }: { label: string; children: React.R
     </div>
   );
 }
+
+/** Width of each column of the payments list, in parts of the approved design; the columns that are shown share the whole width. */
+const WIDTH: Record<EntryColumn, number> = { date: 11, user: 9, branch: 7, type: 7, dr: 15.5, cr: 15.5, roz: 7.5, transfer: 11, rozno: 9, details: 20, amount: 8.5, rate: 5.5, final: 8.5, balance: 8.5 };
+const ACTION_WIDTH = 3.5;
 
 const NUM = "whitespace-nowrap text-end tabular-nums";
 
@@ -171,6 +176,17 @@ export function detailsText(say: Say, billNo: string, row: Pick<BillPaymentRow, 
   return [`${say("bill_cap", "Bill")} ${billNo}`, ...bits].filter((x) => x && String(x).trim()).join(" · ");
 }
 
+/** "Purchase Booking", "Local Sales"… and "Advance", "Endorsement"…: the words of the menu the bill was opened from. */
+export const moduleText = (say: Say, bill: Pick<BillPaymentBill, "module" | "side">) => {
+  const key = bill.module ?? (bill.side === "sales" ? "sales_booking" : "purchase_booking");
+  return key === "local_purchase" ? say("mod_local_purchase", "Local Purchase") : key === "local_sales" ? say("mod_local_sales", "Local Sales") : key === "sales_booking" ? say("mod_sales_booking", "Sales Booking") : say("mod_purchase_booking", "Purchase Booking");
+};
+export const stageText = (say: Say, bill: Pick<BillPaymentBill, "stage" | "kind">) => {
+  const key = bill.stage ?? bill.kind;
+  return key === "endorsement" ? say("stage_endorsement", "Endorsement") : key === "final" ? say("stage_final", "Final") : key === "credit" ? say("stage_credit", "Credit") : key === "remaining" ? say("stage_remaining", "Remaining") : say("stage_advance", "Advance");
+};
+const pageTitle = (say: Say, bill: BillPaymentBill) => `${moduleText(say, bill)}, ${bill.stage === "endorsement" ? say("kind_endorsement", "Endorsement payment") : kindText(say, bill.side, bill.kind)}`;
+
 /** What the money was for and to whom, one point after the other (owner, 31-Dec-2026): "Advance payment 20%", "Cash paid to: …", "Mobile number: …". */
 export function remarkParts(say: Say, bill: Pick<BillPaymentBill, "side" | "total">, row: Pick<BillPaymentRow, "entry" | "narration" | "kind" | "amount">): string[] {
   const e = row.entry, with_ = (label: string, value?: string) => (value && value.trim() ? `${label}: ${value.trim()}` : "");
@@ -204,7 +220,7 @@ function ColumnsChooser({ say, options, hidden, onChange }: { say: Say; options:
   return (
     <div ref={wrap} className="relative">
       <button type="button" data-testid="bpe-columns" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-400 bg-white px-3 font-semibold text-[#12325e] hover:bg-slate-50"><Settings2 className="h-4 w-4" />{say("columns", "Columns")}</button>
+        className="inline-flex h-[30px] items-center gap-2 rounded-lg border border-[#9fb0c8] bg-white px-3 text-xs font-medium text-[#24344f] hover:bg-slate-50"><Settings2 className="h-[15px] w-[15px]" />{say("columns", "Columns")}</button>
       {open && (
         <div className="absolute end-0 top-full z-50 mt-1 w-60 rounded-xl border border-slate-300 bg-white p-2.5 shadow-2xl dark:border-slate-700 dark:bg-slate-900" data-testid="bpe-columns-menu">
           <b className="mb-1 block text-sm text-slate-900 dark:text-white">{say("show_columns", "Show columns")}</b>
@@ -227,11 +243,13 @@ export interface RemainingLoadingInfo {
   advanceCounted?: number; billQuantity?: number;
 }
 
-export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, onBack, onPrintBill, onNew, onEdit, viewerRole, loadingInfo, advanceRows }: {
+export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, onBack, onPrintBill, onNew, onEdit, canEdit = true, viewerRole, loadingInfo, advanceRows }: {
   lang: string; bill: BillPaymentBill; rows: BillPaymentRow[]; loading?: boolean; notice?: React.ReactNode; canAdd: boolean;
   /** onPrintBill opens the bill's own order print (Purchase order / Sales order) */
   onBack: () => void; onPrintBill: () => void; onNew: () => void;
   onEdit: (row: BillPaymentRow) => void;
+  /** false for a bill whose saved entries cannot be corrected here */
+  canEdit?: boolean;
   /** @deprecated the entry voucher is now printed from this screen's own print viewer (⋮ → Print entry) */
   onPrintEntry?: (row: BillPaymentRow) => void;
   /** who is looking: decides the Branch column (Super Admin = short branch with hover, Country Admin = branch name, Branch = none) */
@@ -246,7 +264,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const role: ViewerRole = viewerRole ?? (scope.isSuperAdmin || scope.mode === "super_admin" ? "super" : scope.mode === "country" ? "country" : scope.mode === "unknown" ? "country" : "branch");
   const showBranch = role !== "branch";
   const [viewing, setViewing] = useState<BillPaymentRow | null>(null);
-  const [printing, setPrinting] = useState<{ tab: PrintTab; index: number; start?: "pdf" | "whatsapp" } | null>(null);
+  const [printing, setPrinting] = useState<{ tab: PrintTab; index: number; start?: PrintStart } | null>(null);
   const [hidden, setHidden] = useState<EntryColumn[]>(() => hiddenAtFirst(bill.side));
   useEffect(() => {
     try { const saved = JSON.parse(window.localStorage.getItem(colsKey(bill.side)) || "null"); if (Array.isArray(saved)) setHidden(ENTRY_COLUMNS.filter((k) => saved.includes(k))); } catch { /* the first choice stays */ }
@@ -257,7 +275,8 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const sales = bill.side === "sales";
   const twoCurrencies = bill.billCurrency !== bill.finalCurrency;
   const rateText = shownRate(bill.factor, bill.operator);
-  const cur = (value: number, code: string) => `${money2(value)} ${code}`;
+  // in a right-to-left sentence an amount stays one piece with its currency
+  const cur = (value: number, code: string) => (s.dir === "rtl" ? `\u2066${money2(value)} ${code}\u2069` : `${money2(value)} ${code}`);
   const statusText = status.state === "paid" ? s.t("st_paid", "Fully paid") : status.state === "unpaid" ? s.t("st_unpaid", "Not paid yet") : `${s.t("st_partly", "Partly paid")}, ${status.percent}%`;
   const totalLabel = sales ? s.t("total_sale", "Total sale") : s.t("total_purchase", "Total purchase");
   const paidLabel = adv ? (sales ? s.t("advance_received", "Advance received") : s.t("advance_paid", "Advance paid")) : s.t("paid", "Paid");
@@ -268,7 +287,6 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const remainingView = bill.kind === "remaining";
   const isAdvanceKind = (row: BillPaymentRow) => row.kind !== "remaining" && row.kind !== "final";
   const advList = remainingView ? (advanceRows ?? rows.filter(isAdvanceKind)) : [];
-  const mainRows = remainingView && !advanceRows ? rows.filter((row) => !isAdvanceKind(row)) : rows;
   const viewOf = (row: BillPaymentRow, index: number): EntryView => ({
     id: row.id, no: index + 1, date: day(row.date), serial: row.serial || "—", userCode: row.userCode || "—", userName: row.user || "—",
     branch: role === "super" ? (bill.branchCode && !row.branch ? bill.branchCode : shortBranch(branchName(row))) : branchName(row), branchTip: branchTip(row),
@@ -277,9 +295,13 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
     transferNo: transferNoOf(row), transferType: row.entry?.transferType ? transferText(s.t, row.entry.transferType) : "",
     rozNo: row.rozSerial || "—", rozShort: row.rozSerial ? shortRoz(row.rozSerial) : "—", manualNo: row.entry?.reference || "",
     details: detailsText(s.t, bill.billNo, row), remarks: remarkParts(s.t, bill, row),
-    amount: row.amount, rate: shownRate(row.factor, bill.operator), final: row.final, balance: row.balance,
+    type: stageText(s.t, { kind: row.kind as BillPaymentBill["kind"], stage: row.kind === "final" ? "final" : undefined }), typeSub: row.category === "business" ? s.t("type_invoice", "Invoice") : "",
+    raw: row, amount: row.amount, rate: shownRate(row.factor, bill.operator), final: row.final, balance: row.balance,
   });
-  const views: EntryView[] = rows.map(viewOf);
+  // one list, on the screen and on paper (owner, 31-Dec-2026): the advances already paid on the bill, then the entries of this page
+  const printed = [...advList.filter((x) => !rows.some((row) => row.id === x.id)), ...rows];
+  const views: EntryView[] = printed.map(viewOf);
+  const setReceipt = (row: BillPaymentRow) => setPrinting({ tab: "entry", index: Math.max(0, printed.findIndex((x) => x.id === row.id)) });
   const cols = visibleEntryColumns(bill, showBranch, hidden);
 
   const divideHead = bill.goods.find((g) => g.divideType)?.divideType || s.t("divide", "Divide");
@@ -288,10 +310,11 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const sign = (code: string, value: number) => <bdi dir="ltr"><CurrencySign code={code} /> {money2(value)}</bdi>;
   const cell = (row: BillPaymentRow, v: EntryView, key: EntryColumn) => {
     switch (key) {
-      case "date": return <td key={key} className="whitespace-nowrap"><bdi dir="ltr">{v.serial}</bdi>{sub(v.date)}</td>;
+      case "date": return <td key={key} className="whitespace-nowrap"><button type="button" data-testid="bpe-open-receipt" className="underline-offset-2 hover:text-blue-700 hover:underline" onClick={() => setReceipt(row)}><bdi dir="ltr">{v.serial}</bdi></button>{sub(v.date)}</td>;
       case "user": return <td key={key} className="whitespace-nowrap"><bdi>{v.userCode}</bdi>{sub(v.userName)}</td>;
       case "branch": return <td key={key} className="whitespace-nowrap">{role === "super"
-        ? <span title={v.branchTip} className="cursor-help border-b border-dotted border-slate-500"><bdi>{v.branch}</bdi></span> : <bdi>{v.branch}</bdi>}</td>;
+        ? <span title={v.branchTip} className="cursor-help"><bdi>{v.branch}</bdi></span> : <bdi>{v.branch}</bdi>}</td>;
+      case "type": return <td key={key} className="whitespace-nowrap">{v.type}{sub(v.typeSub)}</td>;
       case "dr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.drNo}</bdi></span>{sub(v.drName)}</td>;
       case "cr": return <td key={key} className="acc"><span className="whitespace-nowrap"><bdi>{v.crNo}</bdi></span>{sub(v.crName)}</td>;
       case "roz": return <td key={key} className="whitespace-nowrap">{v.rozType}{sub(v.manualNo)}</td>;
@@ -304,29 +327,32 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
       case "balance": return <td key={key} className={cn(NUM, "font-semibold text-red-700")}>{sign(bill.billCurrency, row.balance)}</td>;
     }
   };
-  const entryTable = (list: BillPaymentRow[], testId: string, editable: boolean) => (
+  const wide = cols.reduce((sum, key) => sum + WIDTH[key], ACTION_WIDTH);
+  const entryTable = (list: BillPaymentRow[], testId: string) => (
         <div className="tw">
-          <table data-testid={testId} data-no-cards>
+          <table data-testid={testId} data-no-cards style={{ tableLayout: "fixed", minWidth: Math.round(wide * 10.2) }}>
+            <colgroup>{cols.map((key) => <col key={key} style={{ width: `${(WIDTH[key] / wide) * 100}%` }} />)}<col style={{ width: `${(ACTION_WIDTH / wide) * 100}%` }} /></colgroup>
             <thead><tr>
               {cols.map((key) => { const h = entryColumnLabel(s.t, bill, key); return <th key={key} className={cn("whitespace-nowrap", h.num && "r")}>{h.label}</th>; })}
               <th><span className="sr-only">{s.t("action", "Action")}</span></th>
             </tr></thead>
             <tbody>
-              {list.map((row, index) => (
-                <tr key={row.id} data-testid={editable ? "bpe-entry-row" : "bpe-advance-row"}>
-                  {cols.map((key) => cell(row, views[rows.indexOf(row)] ?? viewOf(row, index), key))}
+              {list.map((row, index) => { const editable = rows.some((x) => x.id === row.id); return (
+                <tr key={row.id} data-testid={editable ? "bpe-entry-row" : "bpe-advance-row"} className="cursor-pointer hover:bg-blue-50" title={s.t("open_receipt", "Open the receipt of this payment")}
+                  onClick={(event) => { if (!(event.target as HTMLElement).closest("button, a") && !window.getSelection()?.toString()) setReceipt(row); }}>
+                  {cols.map((key) => cell(row, views[printed.indexOf(row)] ?? viewOf(row, index), key))}
                   <td className="text-center">
                     <RowMenu label={s.t("action", "Action")} items={!editable ? [
                       { key: "view", label: s.t("view", "View"), icon: <Eye className="h-5 w-5" />, tone: "text-blue-700 dark:text-blue-300", run: () => setViewing(row) },
                     ] : [
                       { key: "view", label: s.t("view", "View"), icon: <Eye className="h-5 w-5" />, tone: "text-blue-700 dark:text-blue-300", run: () => setViewing(row) },
-                      { key: "edit", label: s.t("edit", "Edit"), icon: <Pencil className="h-5 w-5" />, tone: "text-orange-800 dark:text-orange-300", run: () => onEdit(row) },
-                      { key: "print", label: s.t("print_entry", "Print entry"), icon: <Printer className="h-5 w-5" />, run: () => setPrinting({ tab: "entry", index: Math.max(0, rows.indexOf(row)) }) },
+                      ...(canEdit ? [{ key: "edit", label: s.t("edit", "Edit"), icon: <Pencil className="h-5 w-5" />, tone: "text-orange-800 dark:text-orange-300", run: () => onEdit(row) }] : []),
+                      { key: "print", label: s.t("print_entry", "Print entry"), icon: <Printer className="h-5 w-5" />, run: () => setReceipt(row) },
                     ]} />
                   </td>
                 </tr>
-              ))}
-              {!list.length && <tr><td colSpan={cols.length + 1} className="py-6 text-center text-slate-600">{loading ? s.t("loading", "Loading entries…") : remainingView && editable ? `${s.t("rem_empty", "No remaining payment entered yet. Due now")}: ${money2(bill.balance)} ${bill.billCurrency}${twoCurrencies ? ` (${money2(bill.balanceFinal)} ${bill.finalCurrency})` : ""}` : s.t("empty", "No payment has been entered for this bill yet.")}</td></tr>}
+              ); })}
+              {(!list.length || (remainingView && !rows.length)) && <tr><td colSpan={cols.length + 1} className="py-6 text-center text-slate-600">{loading ? s.t("loading", "Loading entries…") : remainingView ? `${s.t("rem_empty", "No remaining payment entered yet. Due now")}: ${money2(bill.balance)} ${bill.billCurrency}${twoCurrencies ? ` (${money2(bill.balanceFinal)} ${bill.finalCurrency})` : ""}` : s.t("empty", "No payment has been entered for this bill yet.")}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -342,23 +368,28 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   const billCard: RecordCard = { title: loadingInfo?.loadingNo ? (sales ? s.t("rem_c1_s", "Sales booking & loading") : s.t("rem_c1", "Purchase booking & loading")) : w("bill_details", "Bill details"), c: "bl", main: bill.billNo.split(" · ")[0], under: `${w("bill_date", "Bill date")} ${day(bill.date)}`, rows: ([
     [s.t("rem_loading_serial", "Loading serial"), loadingInfo?.loadingNo], [s.t("rem_entry_of", "Entry of the bill"), loadingInfo?.entry ? `${loadingInfo.entry[0]} / ${loadingInfo.entry[1]}` : ""], [s.t("rem_bl_vessel", "B/L · vessel"), [loadingInfo?.bl, loadingInfo?.vessel].filter(Boolean).join(" · ")],
     [s.t("branch", "Branch"), bill.branch], [s.t("payment_type", "Payment type"), bill.paymentType],
-    [s.t("goods_name", "Goods name"), [[...new Set(bill.goods.map((g) => g.name).filter(Boolean))].join(" / "), `${plain(bill.quantity)} ${bill.unit}`.trim()].filter(Boolean).join(" · ")],
+    [s.t("goods_name", "Goods name"), [[[...new Set(bill.goods.map((g) => g.name).filter(Boolean))].join(" / "), [...new Set(bill.goods.map((g) => g.origin).filter(Boolean))].join(" / ")].filter(Boolean).join(", "), `${plain(bill.quantity)} ${bill.unit}`.trim()].filter(Boolean).join(" · ")],
     [s.t("gross_net", "Gross / Net weight"), `${plain(bill.gross)} / ${plain(bill.net)} ${s.t("kgs", "KGs")}`],
     [s.t("rem_loading", "Loading"), loadingInfo?.loadPlace || bill.loading], [s.t("rem_receiving", "Receiving"), loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : bill.receiving], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
   ] as RecordRow[]).filter(([, v]) => v && v !== "—") };
   const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", wide: true, main: due, under: of, rows: [
-    ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, money2(adv.amount)] as const, [w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []),
-    [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText]], bar };
-  const sellerCompany = useAccountCompany(bill.side, bill.salesAccount.no, s.lang), buyerCompany = useAccountCompany(bill.side, bill.purchaseAccount.no, s.lang);
+    ...(adv ? [[`${s.t("advance_amount", "Advance amount")} (${adv.percent}%)`, money2(adv.amount)] as const] : []),
+    [paidLabel, money2(loadingInfo?.advanceCounted ?? bill.paid)], ...(adv ? [[w("advance_left", "Advance left"), money2(Math.max(0, adv.amount - bill.paid))] as const] : []), ...(twoCurrencies ? [[finalPaidLabel, cur(bill.paidFinal, bill.finalCurrency)] as const, [s.t("final_balance", "Final balance"), cur(bill.balanceFinal, bill.finalCurrency)] as const, [s.t("rate_short", "Rate"), rateText] as const] : []), [s.t("status", "Status"), statusText]], bar };
+  const [brand, setBrand] = useState<Branding | null>(null);
+  useEffect(() => { let live = true; Promise.resolve(fetchBranding(bill.countryId ?? null)).then((x) => { if (live) setBrand(x ?? null); }).catch(() => {}); return () => { live = false; }; }, [bill.countryId]);
+  // our own account without a company of its own belongs to the company of the bill's country, the one on top of the print
+  const ours = (co: AccountCompany | null): AccountCompany | null => (!brand ? co : { ...co, name: co?.name || brandingName(brand, s.lang) || brand.legalName, country: co?.country || bill.country, registrationNo: co?.registrationNo || brand.registrationNumber, taxNo: co?.taxNo || brand.taxNumber, phone: co?.phone || brand.phone, email: co?.email || brand.email, address: co?.address || brand.address, contactPerson: co?.contactPerson });
+  const sellerSaved = useAccountCompany(bill.side, bill.salesAccount.no, s.lang), buyerSaved = useAccountCompany(bill.side, bill.purchaseAccount.no, s.lang);
+  const sellerCompany = sales ? ours(sellerSaved) : sellerSaved, buyerCompany = sales ? buyerSaved : ours(buyerSaved);
   // the seller first and then the buyer, on a sale and on a purchase alike
   const accountCards = [card(sales ? w("sales_account", "Sales account") : w("supplier_account", "Supplier account"), "cr", bill.salesAccount, sellerCompany, "CR"),
     card(sales ? w("customer_account", "Customer account") : w("purchase_account", "Purchase account"), "dr", bill.purchaseAccount, buyerCompany, "DR")];
   const view: RecordView = {
-    title: kindText(s.t, bill.side, bill.kind), no: bill.billNo, sub: [day(bill.date), bill.country, bill.branch, (sales ? bill.purchaseAccount : bill.salesAccount).name].filter((x) => x && x !== "—").join(" · "), status: statusText, ok: status.state === "paid",
+    title: pageTitle(s.t, bill), no: bill.billNo, sub: [day(bill.date), bill.country, bill.branch, (sales ? bill.purchaseAccount : bill.salesAccount).name].filter((x) => x && x !== "—").join(" · "), status: statusText, ok: status.state === "paid",
     sections: [
       { key: "cards", title: w("cards", "Bill and accounts"), cards: [billCard, ...accountCards, payCard] },
       { key: "goods", title: remainingView ? (loadingInfo?.loadingNo ? s.t("rem_goods_loading", "Goods of this loading") : s.t("rem_goods_bill", "Goods of this bill")) : s.t("goods", "Goods"), table: {
-        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("final_amount", "Final amount"), 1] as const] : [])],
+        cols: [["#"], [s.t("goods_name", "Goods name")], [s.t("origin", "Origin")], [s.t("quantity", "Quantity"), 1], [`${s.t("gw", "G.W")} / ${s.t("nw", "N.W")} ${s.t("kgs", "KGs")}`, 1], [divideHead, 1], [priceHead, 1], [sales ? s.t("sales_amount", "Sales amount") : s.t("purchase_amount", "Purchase amount"), 1], ...(twoCurrencies ? [[s.t("goods_final", "Final amount"), 1] as const] : [])],
         rows: bill.goods.map((g, i) => [String(i + 1), [g.name || "—", [g.brand, g.size].filter(Boolean).join(", "), g.hsCode ? `HS ${g.hsCode}` : ""], g.origin || "—", [plain(g.quantity), g.qtyName || ""],
           { pairs: [[s.t("gw", "G.W"), `${plain(g.gross)} ${s.t("kgs", "KGs")}`], [s.t("nw", "N.W"), `${plain(g.net)} ${s.t("kgs", "KGs")}`]] as const }, [plain(divideTotalOf(g)), (g.divideType || "").replace(/^D\//i, "")], [g.price ? money2(g.price) : "—", g.priceType || g.per || ""], [cur(g.amount, bill.billCurrency)], ...(twoCurrencies ? [[cur(g.final, bill.finalCurrency)]] : [])]),
         empty: s.t("no_goods", "No goods are saved on this bill."),
@@ -374,24 +405,18 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
           { key: "print", label: s.t("print", "Print"), icon: <Printer className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0 }) },
           { key: "whatsapp", label: s.t("send_whatsapp", "Send PDF on WhatsApp"), icon: <MessageCircle className="h-5 w-5" />, run: () => setPrinting({ tab: "statement", index: 0, start: "whatsapp" }) },
         ]} />}
-        notice={notice ? <div className="sc nts">{notice}</div> : null}>
-        {remainingView && (
-          <section className="sc" data-testid="bpe-advance-section">
-            <h2>{sales ? s.t("rem_adv_title_s", "Advance receipt entries") : s.t("rem_adv_title", "Advance payment entries")} <span className="tg b">{advList.length} {s.t("rem_adv_made", "entries already made on the bill")}</span></h2>
-            {entryTable(advList, "bpe-advance-entries", false)}
-          </section>
-        )}
+        notice={notice ? <div className="sc nts" role="status">{notice}</div> : null}>
         <section className="sc">
-          <div className="hrow"><h2>{remainingView ? (sales ? s.t("rem_entries_s", "Remaining receipt entries") : s.t("rem_entries", "Remaining payment entries")) : sales ? s.t("payments_received", "Payments received") : s.t("payments_made", "Payments made")}</h2>
+          <div className="hrow"><h2>{sales ? s.t("payments_received", "Payments received") : s.t("payments_made", "Payments made")}</h2>
             <ColumnsChooser say={s.t} hidden={hidden} onChange={changeHidden} options={visibleEntryColumns(bill, showBranch, []).map((key) => ({ key, label: entryColumnLabel(s.t, bill, key).label }))} /></div>
-          {entryTable(mainRows, "bpe-entries", true)}
+          {entryTable(printed, "bpe-entries")}
         </section>
       </RecordWindow>
       {viewing && <PaymentEntryView lang={lang} bill={bill} row={viewing} onClose={() => setViewing(null)}
-        onEdit={() => { const row = viewing; setViewing(null); onEdit(row); }}
-        onPrint={() => { const index = rows.findIndex((r) => r.id === viewing.id); setViewing(null); setPrinting({ tab: "entry", index: Math.max(0, index) }); }} />}
+        onEdit={canEdit ? () => { const row = viewing; setViewing(null); onEdit(row); } : undefined}
+        onPrint={() => { const row = viewing; setViewing(null); setReceipt(row); }} />}
       {printing && <BillPaymentPrintViewer lang={s.lang} dir={s.dir} say={s.t} bill={bill} entries={views} showBranch={showBranch} cards={{ detail: billCard, accounts: accountCards, pay: payCard }}
-        kindTitle={kindText(s.t, bill.side, bill.kind)} start={printing.start} rateText={twoCurrencies ? rateText : ""} printedBy={scope.userName || bill.user}
+        kindTitle={pageTitle(s.t, bill)} start={printing.start} rateText={twoCurrencies ? rateText : ""} printedBy={scope.userName || bill.user}
         tab={printing.tab} entryIndex={printing.index} orderLabel={sales ? s.t("p_order_s", "Sales order") : s.t("p_order", "Purchase order")}
         onOrder={onPrintBill} onClose={() => setPrinting(null)} />}
     </>

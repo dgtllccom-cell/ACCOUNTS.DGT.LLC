@@ -10,6 +10,7 @@
  *
  * Returns null when the loading cannot be matched to the bill's goods lines (the caller then falls back to the quantity share).
  */
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 
 const num = (v: unknown): number => {
   const n = Number(String(v ?? "").replace(/,/g, "").trim());
@@ -67,7 +68,8 @@ export function contractLines(goodsEntries: unknown): ContractLine[] {
 /** the goods a loading carries: its own goods entries when it has them, otherwise the loading row's quantity and net weight */
 export function loadedGoodsOf(loading: { loaded_quantity?: unknown; net_weight?: unknown; report_payload?: unknown }): LoadedGoods[] {
   const payload: any = typeof loading.report_payload === "string" ? safeParse(loading.report_payload) : loading.report_payload || {};
-  const loadedQty = num(loading.loaded_quantity) || num(payload?.loadedQuantity);
+  // what was loaded, not what is left after sales: the value owed does not go down when its goods are sold
+  const loadedQty = originalLoadedQuantity(loading);
   const entries: any[] = Array.isArray(payload?.goodsEntries) ? payload.goodsEntries : [];
   const fromEntries: LoadedGoods[] = entries
     .map((e) => {

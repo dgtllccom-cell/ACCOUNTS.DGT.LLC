@@ -4,20 +4,27 @@
  * screen's own bill and entry rows; nothing is computed here that the screen does not already show.
  */
 import { escapeReportHtml as e } from "@/lib/reports/report-shell";
-import { advanceOf, divideTotalOf, type BillPaymentBill } from "@/lib/payments/bill-payment-model";
+import { advanceOf, divideTotalOf, type BillPaymentBill, type BillPaymentRow } from "@/lib/payments/bill-payment-model";
 import { currencySignHtml } from "@/lib/payments/currency-sign";
 import type { RecordCard } from "@/lib/reports/record-print";
 
 export type Say = (key: string, fallback: string) => string;
 
 /** Columns of the payment entries table, shared by the screen, its ⚙ Columns chooser and the print settings. */
-export const ENTRY_COLUMNS = ["date", "user", "branch", "dr", "cr", "roz", "transfer", "rozno", "details", "amount", "rate", "final", "balance"] as const;
+export const ENTRY_COLUMNS = ["date", "user", "branch", "type", "dr", "cr", "roz", "transfer", "rozno", "details", "amount", "rate", "final", "balance"] as const;
 export type EntryColumn = (typeof ENTRY_COLUMNS)[number];
 
 export const PRINT_SECTIONS = ["header", "branch", "bill", "pay", "goods", "entries", "signatures", "footer"] as const;
 export type PrintSection = (typeof PRINT_SECTIONS)[number];
 
+/** the look of the full print */
+export const PRINT_STYLES = ["colour", "plain", "green", "compact"] as const;
+export type PrintStyle = (typeof PRINT_STYLES)[number];
+export const PRINT_SIZES = ["a4", "a5", "a3", "letter"] as const;
+export type PrintSize = (typeof PRINT_SIZES)[number];
+
 export type BillPrintSettings = {
+  style: PrintStyle; size: PrintSize;
   paper: "landscape" | "portrait";
   hideSections: PrintSection[];
   hideColumns: EntryColumn[];
@@ -25,12 +32,13 @@ export type BillPrintSettings = {
 };
 /** Columns that stay off until the user turns them on: the party account and the balance are already in the cards above the table. */
 export const hiddenAtFirst = (side: BillPaymentBill["side"]): EntryColumn[] => ["user", side === "sales" ? "cr" : "dr", "transfer", "balance"];
-export const DEFAULT_PRINT_SETTINGS: BillPrintSettings = { paper: "portrait", hideSections: [], hideColumns: hiddenAtFirst("purchase"), grid: true };
+export const DEFAULT_PRINT_SETTINGS: BillPrintSettings = { style: "colour", size: "a4", paper: "portrait", hideSections: [], hideColumns: hiddenAtFirst("purchase"), grid: true };
 
 export function cleanPrintSettings(value: unknown, side: BillPaymentBill["side"] = "purchase"): BillPrintSettings {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const list = <T extends string>(x: unknown, allowed: readonly T[]) => (Array.isArray(x) ? allowed.filter((k) => x.includes(k)) : []);
   return {
+    style: PRINT_STYLES.find((x) => x === v.style) ?? "colour", size: PRINT_SIZES.find((x) => x === v.size) ?? "a4",
     paper: v.paper === "landscape" ? "landscape" : "portrait",
     hideSections: list(v.hideSections, PRINT_SECTIONS),
     hideColumns: Array.isArray(v.hideColumns) ? list(v.hideColumns, ENTRY_COLUMNS) : hiddenAtFirst(side),
@@ -42,11 +50,15 @@ export function cleanPrintSettings(value: unknown, side: BillPaymentBill["side"]
 export type EntryView = {
   id: string; no: number; date: string; serial: string; userCode: string; userName: string;
   branch: string; branchTip: string;
+  /** Advance, Credit, Remaining… and under it "Invoice" for an entry made against an invoice */
+  type: string; typeSub: string;
   drNo: string; drName: string; crNo: string; crName: string;
   rozType: string; rozSub: string; transferNo: string; transferType: string; rozNo: string; details: string;
   /** the number written by hand (reference), the Roznamcha number without its branch code, what the payment is for and to whom */
   manualNo: string; rozShort: string; remarks: string[];
   amount: number; rate: string; final: number; balance: number;
+  /** the entry itself, for a paper that asks more of it */
+  raw?: BillPaymentRow;
 };
 
 export type PrintCompany = { name: string; logoUrl?: string | null; branchLine: string; contact: string };
@@ -139,8 +151,11 @@ table.t{width:100%;border-collapse:collapse;border:1.2px solid #334155}
 .crd .pg div{border-top:1px solid #c3cedd;border-inline-start:1px solid #c3cedd;margin-inline-start:-1px;padding:1mm 2mm;color:#45536b}.crd .pg b{display:block;color:#0f172a}
 .hh{margin:0 0 1mm;font-size:11.5px;color:#12325e}
 .t th{background:#12325e;font-weight:500;font-size:9.2px}.t td{font-size:9.4px}
-.t .pr{display:flex;justify-content:space-between;gap:5px}.t .pr i{font-style:normal;color:#45536b}
+.t th.n,.t td.n{width:1%}.gd td:nth-child(5){width:1%}.t .pr{display:flex;justify-content:space-between;gap:5px}.t .pr i{font-style:normal;color:#45536b}
 .en td{font-size:9.2px}.en th{font-size:9px}.en td small{font-size:8.6px;font-weight:400}.en td.wrap{min-width:34mm;max-width:none}
+.plain .band,.plain .crd h3,.plain .t th{background:#fff!important;color:#0f172a!important}.plain .band{border:1px solid #0f172a;border-bottom-width:3px}.plain .band :is(h1,h2,p,p.st){color:#0f172a!important}.plain .band .logo{border:1px solid #0f172a;color:#0f172a}.plain .crd h3{border-bottom:1px solid #0f172a}.plain .crd{border-color:#0f172a}.plain .t th{border-bottom:2px solid #0f172a}.plain .hh{color:#0f172a}
+.green .band,.green .t th,.green .crd h3{background:#0f5a4a!important}.green .crd.dr h3{background:#1f6f8b!important}.green .crd.cr h3{background:#2f7d32!important}.green .crd.am h3{background:#7a5a12!important}.green .hh,.green .band .logo{color:#0f5a4a}
+.compact .sheet{gap:1.6mm}.compact .crd dl div,.compact .crd .m{padding-block:.4mm}.compact .t td,.compact .t th{padding-block:.55mm}.compact .band{padding-block:1.6mm}.compact .crd h3{padding-block:.5mm}.compact .sig{padding-top:6mm}
 @media print{.sheet{margin:0;width:auto!important;min-height:0!important;padding:0!important}}
 `;
 
@@ -175,7 +190,7 @@ function goodsTable(i: BillPrintInput) {
     + `<td class="n"><b>${plain(divideTotalOf(g))}</b><small>${e((g.divideType || "").replace(/^D\//i, "") || "—")}</small></td>`
     + `<td class="n"><b>${g.price ? money(g.price) : "—"}</b><small>${e(g.priceType || g.per || "")}</small></td>`
     + `<td class="n"><b>${money(g.amount)} ${e(bill.billCurrency)}</b></td>${two ? `<td class="n"><b>${money(g.final)} ${e(bill.finalCurrency)}</b></td>` : ""}</tr>`).join("");
-  return `<table class="t"><thead><tr><th>#</th><th>${e(s("goods_name", "Goods name"))}</th><th>${e(s("origin", "Origin"))}</th>`
+  return `<table class="t gd"><thead><tr><th>#</th><th>${e(s("goods_name", "Goods name"))}</th><th>${e(s("origin", "Origin"))}</th>`
     + `<th class="n">${e(s("quantity", "Quantity"))}</th><th class="n">${e(`${s("gw", "G.W")} / ${s("nw", "N.W")} ${kgs}`)}</th><th class="n">${e(divideHead)}</th><th class="n">${e(priceHead)}</th>`
     + `<th class="n">${e(bill.side === "sales" ? s("sales_amount", "Sales amount") : s("purchase_amount", "Purchase amount"))}</th>${two ? `<th class="n">${e(s("final_amount", "Final amount"))}</th>` : ""}</tr></thead>`
     + `<tbody>${rows || `<tr><td colspan="9">${e(s("no_goods", "No goods are saved on this bill."))}</td></tr>`}</tbody></table>`;
@@ -187,6 +202,7 @@ export function entryColumnLabel(s: Say, bill: Pick<BillPaymentBill, "side" | "b
     case "date": return { label: s("transfer_no", "Transfer no.") };
     case "user": return { label: s("user", "User") };
     case "branch": return { label: s("branch", "Branch") };
+    case "type": return { label: s("col_type", "Type") };
     case "dr": return { label: s("dr_account", "DR account") };
     case "cr": return { label: s("cr_account", "CR account") };
     case "roz": return { label: s("roznamcha", "Roznamcha") };
@@ -212,6 +228,7 @@ function entryCell(v: EntryView, key: EntryColumn, bill: BillPaymentBill) {
     case "date": return `<td><b>${b(v.serial)}</b><small>${b(v.date)}</small></td>`;
     case "user": return `<td><b>${b(v.userCode)}</b><small>${b(v.userName)}</small></td>`;
     case "branch": return `<td><b>${b(v.branch)}</b></td>`;
+    case "type": return `<td><b>${b(v.type)}</b>${v.typeSub ? `<small>${b(v.typeSub)}</small>` : ""}</td>`;
     case "dr": return `<td><b>${b(v.drNo)}</b><small>${b(v.drName)}</small></td>`;
     case "cr": return `<td><b>${b(v.crNo)}</b><small>${b(v.crName)}</small></td>`;
     case "roz": return `<td><b>${b(v.rozType)}</b>${v.manualNo ? `<small>${b(v.manualNo)}</small>` : ""}</td>`;
@@ -234,7 +251,7 @@ function entriesTable(i: BillPrintInput) {
 
 function documentHtml(i: BillPrintInput, title: string, paper: "landscape" | "portrait", body: string, paged = false) {
   return `<!doctype html><html lang="${e(i.lang)}" dir="${i.dir}" ${paged ? 'data-erp-paginate="true"' : 'data-voucher-portrait="true"'}><head><meta charset="utf-8"><title>${e(title)}</title>`
-    + `<style>@page{size:A4 ${paper}}${CSS}</style></head><body class="${i.settings.grid ? "" : "nogrid"}">${body}</body></html>`;
+    + `<style>@page{size:A4 ${paper}}${CSS}</style></head><body class="${i.settings.style}${i.settings.grid ? "" : " nogrid"}">${body}</body></html>`;
 }
 
 /** A4: company band, bill and account cards, payment, goods, payment entries, signatures, footer. */
@@ -255,63 +272,4 @@ export function buildBillPaymentStatement(i: BillPrintInput): string {
     + (!off("footer") ? `<div class="pf"><span>${b(i.company.name)} · ${e(title)} · ${b(i.bill.billNo)}</span></div>` : "")
     + `</div>`;
   return documentHtml(i, `${title} · ${i.bill.billNo}`, paper, body, true);
-}
-
-/** A4 portrait, two halves: the party side above, the side the money moved through below, a ✂ line between. */
-export function buildBillPaymentVoucher(i: BillPrintInput, index: number): string {
-  const s = i.say;
-  const { bill } = i;
-  const v = i.entries[index];
-  if (!v) return documentHtml(i, s("p_entry", "Entry voucher"), "portrait", `<div class="sheet port">${e(s("empty", "No payment has been entered for this bill yet."))}</div>`);
-  const off = (x: PrintSection) => i.settings.hideSections.includes(x);
-  const sales = bill.side === "sales";
-  const two = bill.billCurrency !== bill.finalCurrency;
-  const adv = advanceOf(bill);
-  const balanceBefore = v.balance + v.amount;
-  const paidBefore = Math.max(0, bill.total - balanceBefore);
-  const advanceLeft = adv ? Math.max(0, adv.amount - paidBefore - v.amount) : null;
-  // purchase: the supplier is DR and the bank / cash CR; sales: the customer is CR and the bank / cash DR
-  const party = sales ? { side: "CR" as const, no: v.crNo, name: v.crName } : { side: "DR" as const, no: v.drNo, name: v.drName };
-  const money_ = sales ? { side: "DR" as const, no: v.drNo, name: v.drName } : { side: "CR" as const, no: v.crNo, name: v.crName };
-  const tno = v.transferNo || v.rozType;
-  const cur = bill.billCurrency, fin = bill.finalCurrency;
-  const voucherWord = sales ? s("receipt_voucher", "Receipt voucher") : s("payment_voucher", "Payment voucher");
-  const docLine = `${e(s("serial", "Serial no."))} <b>${b(v.serial)}</b> · ${e(s("date", "Date"))} <b>${b(v.date)}</b> · ${e(s("roznamcha_no", "Roznamcha no."))} <b>${b(v.rozNo)}</b>`;
-  const mini = (side: "DR" | "CR", sub: string) => head(i, `${e(voucherWord)} · <span class="sd sd-${side}">${side}</span>`, [e(sub), docLine], true);
-  const branchLine = [v.branch, v.branchTip.split(" › ")[0]].filter((x, n, a) => x && a.indexOf(x) === n).join(" · ");
-  const roz = [v.rozType, v.rozSub].filter(Boolean).join(" · ");
-  const sig = (middle: string) => (!off("signatures") ? `<div class="sig sig2"><div>${e(s("prepared_by", "Prepared by"))}</div><div>${e(middle)}</div><div>${e(s("approved_by", "Approved by"))}</div></div>` : "");
-  const detailsBox = `<div class="box"><h3>${e(s("details", "Details"))}</h3><span class="free">${b(v.details)}</span></div>`;
-  const fx = (amount: number) => (two ? ` = ${money(amount)} ${fin}` : "");
-  const top = `<section class="half">${mini(party.side, `${s("party_account", "Party account")} — ${s("bill", "bill")} ${bill.billNo}`)}`
-    + `<div class="g2"><div class="box"><h3>${e(party.side === "DR" ? s("dr_account", "DR account") : s("cr_account", "CR account"))}</h3>${dl([[s("account_code", "Account code"), party.no], [s("account_name", "Account name"), party.name], [s("branch", "Branch"), branchLine], [s("user", "User"), [v.userCode, v.userName].filter((x) => x && x !== "—").join(" · ")]])}</div>`
-    + `<div class="box"><h3>${e(s("bill_advance", "Bill and advance"))}</h3>${dl([
-      [s("bill_no", "Bill no."), `${bill.billNo} · ${bill.paymentType}`],
-      [sales ? s("total_sale", "Total sale") : s("total_purchase", "Total purchase"), `${money(bill.total)} ${cur}${fx(bill.totalFinal)}`, "o"],
-      ...(adv ? [[`${s("advance_amount", "Advance amount")} (${adv.percent}%)`, `${money(adv.amount)} ${cur}${fx(adv.final)}`, "b"] as [string, string, string]] : []),
-      [adv ? s("adv_before", "Advance paid before") : s("paid_before", "Paid before"), `${money(paidBefore)} ${cur}`, "g"],
-    ])}</div></div>`
-    + (!off("goods") ? goodsTable(i) : "")
-    + `<table class="t"><thead><tr><th>${e(s("transfer_no", "Transfer no."))}</th><th>${e(s("roznamcha", "Roznamcha"))}</th><th class="n">${e(sales ? s("received_now", "Received now") : s("paid_now", "Paid now"))} (${e(cur)})</th>`
-    + (two ? `<th class="n">${e(s("rate_short", "Rate"))}</th><th class="n">${e(s("final", "Final"))} (${e(fin)})</th>` : "")
-    + (adv ? `<th class="n">${e(s("advance_left", "Advance left"))} (${e(cur)})</th>` : "") + `<th class="n">${e(s("bill_balance", "Bill balance"))} (${e(cur)})</th></tr></thead>`
-    + `<tbody><tr><td><b>${b(tno)}</b></td><td>${b(roz)}</td><td class="n"><b>${money(v.amount)}</b></td>`
-    + (two ? `<td class="n">${b(v.rate)}</td><td class="n gr"><b>${money(v.final)}</b></td>` : "")
-    + (adv ? `<td class="n am"><b>${money(advanceLeft ?? 0)}</b></td>` : "") + `<td class="n rd"><b>${money(balanceBefore)} → ${money(v.balance)}</b></td></tr></tbody></table>`
-    + `<div class="amt"><span><b style="color:#0f172a">${b(tno)}</b> ${e(s("against_bill", "against bill"))} ${b(bill.billNo)}</span><b class="big">${money(v.amount)} ${e(cur)}</b>`
-    + `<span>${e(s("p_left", "Left"))}: ${adv ? `${e(s("p_advance", "advance"))} <b class="am" style="color:#b45309">${money(advanceLeft ?? 0)}</b> · ` : ""}${e(s("bill", "bill"))} <b style="color:#b91c1c">${money(v.balance)} ${e(cur)}</b></span></div>`
-    + detailsBox + sig(sales ? s("paid_by_customer", "Paid by (customer)") : s("received_by_supplier", "Received by (supplier)")) + `</section>`;
-  const bottom = `<section class="half">${mini(money_.side, sales ? s("receiving_account", "Receiving account") : s("paying_account", "Paying account"))}`
-    + `<div class="g2"><div class="box"><h3>${e(sales ? s("dr_to", "DR account (money went to)") : s("cr_from", "CR account (money went from)"))}</h3>${dl([[s("account_code", "Account code"), money_.no], [s("account_name", "Account name"), money_.name], [s("roznamcha", "Roznamcha"), roz], [s("branch", "Branch"), branchLine]])}</div>`
-    + `<div class="box"><h3>${e(s("transfer", "Transfer"))}</h3>${dl([[s("transfer_no", "Transfer no."), tno], [s("f_transfer", "Transfer type"), v.transferType || v.rozType], [sales ? s("received_from", "Received from") : s("paid_to", "Paid to"), `${party.no} · ${party.name}`], [s("for_bill", "For bill"), `${bill.billNo} · ${bill.paymentType}`]])}</div></div>`
-    + `<table class="t"><thead><tr><th>${e(s("debit_credit", "Debit / Credit"))}</th><th>${e(s("account_code", "Account code"))}</th><th>${e(s("account_name", "Account name"))}</th><th class="n">${e(s("amount", "Amount"))} (${e(cur)})</th>`
-    + (two ? `<th class="n">${e(s("rate_short", "Rate"))}</th><th class="n">${e(s("final", "Final"))} (${e(fin)})</th>` : "") + `</tr></thead><tbody>`
-    + [["DR", s("debit_dr", "Debit (DR)"), v.drNo, v.drName], ["CR", s("credit_cr", "Credit (CR)"), v.crNo, v.crName]].map(([, label, no, name]) => `<tr><td>${e(label)}</td><td>${b(no)}</td><td><b>${b(name)}</b></td><td class="n">${money(v.amount)}</td>${two ? `<td class="n">${b(v.rate)}</td><td class="n">${money(v.final)}</td>` : ""}</tr>`).join("")
-    + `</tbody></table>`
-    + `<div class="amt"><span>${e(s("p_from", "From"))} <b style="color:#0f172a">${b(sales ? party.name : money_.name)}</b> · <b style="color:#0f172a">${b(tno)}</b></span><b class="big">${money(v.amount)} ${e(cur)}</b>${two ? `<span>=</span><b class="big" style="color:#047857">${money(v.final)} ${e(fin)}</b>` : ""}</div>`
-    + detailsBox + sig(s("cashier_bank", "Cashier / Bank")) + `</section>`;
-  const body = `<div class="sheet port">${top}<div class="cut"><span>✂</span></div>${bottom}`
-    + (!off("footer") ? `<div class="pf"><span>${b(i.company.name)} · ${e(voucherWord)} · ${b(v.serial)}</span><span>${e(s("p_entry_n", "Entry"))} ${index + 1} / ${i.entries.length}</span></div>` : "")
-    + `</div>`;
-  return documentHtml(i, `${voucherWord} · ${v.serial}`, "portrait", body);
 }

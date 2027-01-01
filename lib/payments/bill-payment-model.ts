@@ -22,6 +22,8 @@ export type BillPaymentBill = {
   countryId?: string | null;
   /** display only: a short branch code, when the record has one */
   branchCode?: string;
+  /** display only: the menu this bill was opened from, for the titles; stage is its page when that is not the kind (Endorsement, Final) */
+  module?: "purchase_booking" | "local_purchase" | "sales_booking" | "local_sales"; stage?: "endorsement" | "final";
   /** display only: where and when the goods load and arrive, as saved on the bill */
   loading?: string; receiving?: string;
 };
@@ -75,10 +77,10 @@ export function statusOf(bill: Pick<BillPaymentBill, "total" | "paid" | "balance
   return { percent: round(percent, 1), state: bill.paid <= 0 ? "unpaid" : bill.balance <= 0.01 ? "paid" : "partly" } as const;
 }
 
-/** Balance after each entry, oldest first, in the bill's own currency. */
-export function withBalances<T extends { amount: number; date: string }>(rows: T[], total: number, before = 0): Array<T & { balance: number }> {
+/** Balance after each entry, oldest first (payments of one day by their serial), in the bill's own currency. */
+export function withBalances<T extends { amount: number; date: string; serial?: string }>(rows: T[], total: number, before = 0): Array<T & { balance: number }> {
   let paid = before;
-  return [...rows].sort((a, b) => a.date.localeCompare(b.date)).map((row) => {
+  return [...rows].sort((a, b) => a.date.localeCompare(b.date) || (a.serial ?? "").localeCompare(b.serial ?? "", "en", { numeric: true })).map((row) => {
     paid += row.amount;
     return { ...row, balance: Math.max(0, round(total - paid, 4)) };
   });
@@ -119,6 +121,22 @@ export function billGoodsLine(g: Record<string, any>, factor: number): BillGoods
     hsCode: String(g.hsCode || g.hs_code || ""), qtyName: String(g.qtyName || g.unit || ""),
     divideType: String(g.divideType || ""), divideWeight: Number(g.divideWeight) > 0 ? Number(g.divideWeight) : undefined, priceType: String(g.priceType || ""),
   };
+}
+
+/**
+ * The goods of one loading as the bill describes them: brand, size, origin, packing, divide and price stay the contract's own, the quantity and the
+ * weight are what was loaded. A loading of a bill with several goods is split only when it carries the whole bill; otherwise one line names them all.
+ */
+export function loadedGoodsLines(lines: BillGoodsLine[], loaded: { quantity: number; gross: number; net: number; value: number }, factor: number): BillGoodsLine[] {
+  const total = lines.reduce((sum, g) => sum + g.quantity, 0);
+  if (lines.length > 1 && Math.abs(total - loaded.quantity) < 0.0001) return lines;
+  const same = <K extends keyof BillGoodsLine>(key: K) => (lines.every((g) => g[key] === lines[0]?.[key]) ? lines[0]?.[key] : undefined);
+  const names = (key: "name" | "brand" | "size" | "origin" | "hsCode") => [...new Set(lines.map((g) => g[key]).filter(Boolean))].join(" / ");
+  return [{
+    name: names("name"), brand: names("brand"), size: names("size"), origin: names("origin"), hsCode: names("hsCode"), qtyName: same("qtyName") ?? "",
+    divideType: same("divideType"), divideWeight: same("divideWeight"), price: same("price"), priceType: same("priceType"), per: same("per"),
+    quantity: loaded.quantity, gross: loaded.gross, net: loaded.net, amount: loaded.value, final: loaded.value * factor,
+  }];
 }
 
 /** Advance figures of an advance bill, for display (no advance % = null). */
