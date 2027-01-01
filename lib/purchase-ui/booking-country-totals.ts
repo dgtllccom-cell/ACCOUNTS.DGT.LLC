@@ -15,6 +15,7 @@ interface BookingReportRow {
   totalPurchaseAmount?: unknown;
   advance_paid?: unknown;
   remaining_paid?: unknown;
+  credit_amount?: unknown;
   exchange_rate?: unknown;
   form_data?: { form?: { secondaryCurrency?: unknown; exchangeRate?: unknown } };
 }
@@ -53,10 +54,12 @@ export function bookingCountryTotals(rows: readonly BookingReportRow[]): Booking
     if (total.purchaseAmount !== null && total.paidAmount !== null) {
       const rate = numberOrZero(row.exchange_rate || form?.exchangeRate || 1) || 1;
       const savedFinal = row.finalAmount;
-      total.purchaseAmount += savedFinal != null && String(savedFinal).trim() !== ""
-        ? numberOrZero(savedFinal)
-        : numberOrZero(row.purchaseAmount ?? row.totalPurchaseAmount) * rate;
-      total.paidAmount += (numberOrZero(row.advance_paid) + numberOrZero(row.remaining_paid)) * rate;
+      const purchase = numberOrZero(row.purchaseAmount ?? row.totalPurchaseAmount);
+      const final = savedFinal != null && String(savedFinal).trim() !== "" ? numberOrZero(savedFinal) : purchase * rate;
+      total.purchaseAmount += final;
+      // paid = advance + remaining + credit payments, converted the way the bill itself was (× or ÷)
+      const paid = numberOrZero(row.advance_paid) + numberOrZero(row.remaining_paid) + numberOrZero(row.credit_amount);
+      total.paidAmount += purchase > 0 && final > 0 ? paid * (final / purchase) : paid * rate;
     }
     groups.set(key, total);
   }

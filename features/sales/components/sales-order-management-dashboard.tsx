@@ -113,7 +113,7 @@ function salesOrdersToPayRows(list: SalesOrder[]): PayRow[] {
     const paid = Number(o.paid_amount || 0) * rate;
     const due = Math.max(0, total - paid);
     return {
-      country: String(o.country_name || f.branchCountry || "—"),
+      country: String(o.country_name || o.countryName || f.branchCountry || "—"),
       currency: String(o.currency_code || "AED").toUpperCase(),
       total,
       advance: paid,
@@ -315,7 +315,7 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
     const settlement = transferOnly ? salesPaymentTransferReport(order) : null;
     const exRate = Number(order.exchange_rate || 1);
     // order_total is in the final currency; the original-currency amount is order_total / rate
-    const purchaseAmount = settlement?.originalAmount ?? Number(order.order_total || 0) / exRate;
+    const purchaseAmount = settlement?.originalAmount ?? (Number(order.total_goods_original) || Number(order.order_total || 0) / exRate);
     const invPct = Number(f.invoicePercentage || 100);
     const invoiceAmt = (purchaseAmount * invPct) / 100;
     const postingState = deriveSalesBookingPostingState(order as any);
@@ -598,8 +598,12 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                   const settlement = transferOnly ? salesPaymentTransferReport(order) : null;
                   const exRate = Number(order.exchange_rate || 1);
                   // order_total is in the final currency; the original-currency amount is order_total / rate
-                  const purchaseAmount = settlement?.originalAmount ?? Number(order.order_total || 0) / exRate;
-                  const finalAmount = purchaseAmount * exRate;
+                  const purchaseAmount = settlement?.originalAmount ?? (Number(order.total_goods_original) || Number(order.order_total || 0) / exRate);
+                  const finalAmount = Number(order.order_total) || purchaseAmount * exRate;
+                  const lines: any[] = Array.isArray(raw.goodsEntries) ? raw.goodsEntries : [];
+                  const day = String(order.order_date || "").slice(0, 10).split("-").reverse().join("/");
+                  // what is really left after the receipts, not the agreed percentage
+                  const received = Math.min(finalAmount, salesOrdersToPayRows([order])[0].advance), leftFinal = Math.max(0, finalAmount - received), leftShare = finalAmount > 0 ? leftFinal / finalAmount : 0;
 
                   const invPct = Number(f.invoicePercentage || 100);
                   const invoiceAmt = (purchaseAmount * invPct) / 100;
@@ -609,8 +613,8 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                     && ["pending", "confirmed", "finalized", "completed"].includes(String(order.sales_status || "").toLowerCase())
                     && !["posted", "transferred"].includes(String(order.ledger_posting_status || "").toLowerCase());
 
-                  const branchName = f.branchName || "—";
-                  const branchCountry = f.branchCountry || "—";
+                  const branchName = f.branchName || order.branchName || "—";
+                  const branchCountry = f.branchCountry || order.countryName || "—";
                   const userDisplayName = f.userName || "—";
 
                   return (
@@ -629,9 +633,9 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                           <td className={cn(rgTd, "whitespace-nowrap")}>
                             <RgSerial no={order.sales_order_no} serials={[`${bt("rg.serial_super", "Super admin serial")}: ${sup}`, `${bt("rg.serial_city", "City serial")}: ${cty}`,
                               `${bt("rg.serial_branch", "Branch serial")}: ${brs}`, `${bt("rg.col_sales_code", "Sales code")}: ${order.sales_order_no}`]}
-                              date={<><span className="font-mono">#{sup}</span> · {order.order_date}</>} />
+                              date={<><span className="font-mono">#{sup}</span> · <bdi dir="ltr">{day}</bdi></>} />
                           </td>
-                          <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono" dir="ltr">{f.billNo || f.invoiceNo || order.manual_reference_number || "—"}</b><RgSub><span dir="ltr">{order.order_date}</span></RgSub></td>
+                          <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono" dir="ltr">{f.billNo || f.invoiceNo || order.manual_reference_number || "—"}</b><RgSub><span dir="ltr">{day}</span></RgSub></td>
                           <td className={cn(rgTd, "whitespace-nowrap")}>
                             <RgBranchOrUser level={regLevel} code={f.branchCode || localized(order, "branch_name", branchName)} name={localized(order, "branch_name", branchName)}
                               path={[localized(order, "country_name", branchCountry), localized(order, "branch_name", branchName)].filter((v) => v && v !== "—").join(" › ")}
@@ -642,19 +646,19 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                               { tag: "C", tone: "green", code: f.customerAccountNo || order.account_number || "", name: localized(order, "customer_name", order.customer_name || "") },
                               { tag: "S", tone: "amber", code: f.salesAccountNo || "", name: localized(order, "sales_account_name", f.salesAccountName || "") },
                               { tag: "P", tone: "green", code: f.purchaseAccountNo || "", name: localized(order, "purchase_account_name", f.purchaseAccountName || "") },
-                            ]} />
+                            ].filter((line) => line.code) as any} />
                           </td>
-                          <td className={cn(rgTd, "whitespace-nowrap")}><b>{localized(order, "product_name", order.product_summary || "—")}</b><RgSub>{[f.brand, f.size].filter(Boolean).join(" · ") || "—"}</RgSub></td>
-                          <td className={cn(rgTd, rgNum)}><b className="text-[13px]">{Number(order.quantity || 0).toLocaleString()}</b><RgSub>{f.qtyName || "—"}</RgSub></td>
-                          <td className={cn(rgTd, rgNum)}><span dir="ltr">{Number(f.grossWeight || 0).toLocaleString()}</span><RgSub><span dir="ltr">{Number(order.total_weight || 0).toLocaleString()}</span></RgSub></td>
+                          <td className={cn(rgTd, "whitespace-nowrap")}><b>{localized(order, "product_name", order.product_summary || lines.map((g) => g.goodsName || g.productName).filter(Boolean).join(", ") || "—")}</b><RgSub>{[f.brand || lines[0]?.brand, f.size || lines[0]?.size].filter((x) => x && x !== "-" && x !== "NIL").join(" · ") || "—"}</RgSub></td>
+                          <td className={cn(rgTd, rgNum)}><b className="text-[13px]">{Number(order.quantity || 0).toLocaleString()}</b><RgSub>{f.qtyName || lines[0]?.qtyName || lines[0]?.unit || "—"}</RgSub></td>
+                          <td className={cn(rgTd, rgNum)}><span dir="ltr">{(lines.reduce((sum, g) => sum + Number(g.grossWeight || 0), 0) || Number(f.grossWeight || 0)).toLocaleString()}</span><RgSub><span dir="ltr">{Number(order.total_weight || 0).toLocaleString()}</span></RgSub></td>
                           <td className={cn(rgTd, rgNum)}><RgMoney value={money(purchaseAmount)} cur={pCur} sub={`${bt("rg.rate", "Rate")} ${settlement?.rate != null ? `${settlement.operator === "/" ? "÷" : "×"} ${settlement.rate}` : exRate.toFixed(4)}`} /></td>
                           <td className={cn(rgTd, rgNum)}><RgMoney tone="blue" value={money(settlement?.finalAmount ?? finalAmount)} cur={fCur} /></td>
                           <td className={cn(rgTd, rgNum, "whitespace-nowrap")}>
                             {advPct ? <><span className="me-1 rounded bg-[#dbeafe] px-1.5 text-[10.5px] font-black text-[#1d4ed8]">{advPct}%</span><RgMoney tone="green" value={money(advP)} cur={pCur} sub={`${money(advF)} ${fCur}`} /></> : <span className="text-slate-400">—</span>}
                           </td>
-                          <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={money(purchaseAmount - advP)} cur={pCur} sub={`${money((settlement?.finalAmount ?? finalAmount) - advF)} ${fCur}`} /></td>
+                          <td className={cn(rgTd, rgNum)}><RgMoney tone={leftFinal > 0 ? "red" : "green"} value={money(purchaseAmount * leftShare)} cur={pCur} sub={`${money(leftFinal)} ${fCur}`} /></td>
                           <td className={cn(rgTd, "whitespace-nowrap")}>
-                            <span className={cn("inline-block rounded-full px-2 py-0.5 text-[10.5px] font-black", postingState.visualStatus === "red" ? "bg-[#fee2e2] text-[#b91c1c]" : "bg-slate-900 text-white dark:bg-slate-700")}>{postingState.label}</span>
+                            <span className={cn("inline-block rounded-full px-2 py-0.5 text-[10.5px] font-black", leftFinal > 0.005 ? "bg-[#fee2e2] text-[#b91c1c]" : "bg-[#d1fae5] text-[#047857]")}>{leftFinal <= 0.005 && finalAmount > 0 ? bt("paytrack.status_fully_paid", "Fully Paid") : received > 0.005 ? bt("paytrack.status_partially_paid", "Partially Paid") : bt("lpr.st_unpaid", "Not paid yet")}</span>
                           </td>
                           <td className={cn(rgTd, "min-w-[130px]")}>
                             <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-black", transferred ? "bg-[#d1fae5] text-[#047857]" : "bg-[#fee2e2] text-[#b91c1c]")}>

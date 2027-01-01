@@ -1,3 +1,5 @@
+import { bookingBillMoney } from "@/lib/purchases/booking-bill-money";
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
 import { NextRequest } from "next/server";
 import { apiOk, handleApiError } from "@/lib/api/response";
@@ -137,7 +139,7 @@ export async function GET(request: NextRequest) {
           where po.deleted_at is null
             and exists (
               select 1 from public.purchase_loading_records l
-              where l.purchase_order_id = po.id and l.deleted_at is null and coalesce(l.loaded_quantity, 0) > 0
+              where l.purchase_order_id = po.id and l.deleted_at is null
             )
             and (${scopedCityBranchIds ? sql`po.city_branch_id = any(${scopedCityBranchIds}::uuid[])` : sql`true`})
             and (${!scopedCityBranchIds && scopedCountryBranchIds ? sql`po.country_branch_id = any(${scopedCountryBranchIds}::uuid[])` : sql`true`})
@@ -168,13 +170,14 @@ export async function GET(request: NextRequest) {
             from public.purchase_loading_records
             where purchase_order_id = any(${poIds}::uuid[])
               and deleted_at is null
-              and coalesce(loaded_quantity, 0) > 0
               and coalesce(loading_status, '') <> 'cancelled'
             order by created_at asc, id asc;
           `;
 
           const loadingsByPo = new Map<string, any[]>();
           for (const l of loadings) {
+            // sold goods lower the saved column, but the loading stays a confirmed purchase
+            if (originalLoadedQuantity(l as any) <= 0) continue;
             const list = loadingsByPo.get(l.purchase_order_id) || [];
             list.push(l);
             loadingsByPo.set(l.purchase_order_id, list);
@@ -187,15 +190,16 @@ export async function GET(request: NextRequest) {
             const goodsEntries = Array.isArray(fd.goodsEntries) ? fd.goodsEntries : [];
             const goodsName = goodsEntries.map((g: any) => g.goodsName).filter(Boolean).join(", ") || form.goodsName || form.productName || "—";
             const lotNo = goodsEntries.map((g: any) => g.lotNo).filter(Boolean).join(", ") || form.lotNo || form.lotNumber || "—";
-            const unit = form.quantityUnit || "Cartons";
+            const unit = goodsEntries[0]?.qtyName || form.quantityUnit || "Cartons";
+            const bill = bookingBillMoney({ ...po, form_data: fd });
             const totalBooked = Number(fd.workflow?.totalQuantity || fd.totals?.totalQuantity || goodsEntries.reduce((s: number, g: any) => s + Number(g.qtyNo || g.quantity || 0), 0) || form.totalQuantity || 0);
-            const totalLoadedForPo = myLoadings.reduce((sum, l) => sum + Number(l.loaded_quantity || 0), 0);
+            const totalLoadedForPo = myLoadings.reduce((sum, l) => sum + originalLoadedQuantity(l), 0);
             const paymentType = form.paymentType || form.paymentCondition || "Advance";
             const supplier = form.supplierName || form.salesAccountName || "—";
             const supplierAcc = form.supplierAccountNo || form.salesAccountNo || null;
 
             myLoadings.forEach((load, idx) => {
-              const loadedQty = Number(load.loaded_quantity || 0);
+              const loadedQty = originalLoadedQuantity(load);
               const remainingQty = Math.max(0, totalBooked - totalLoadedForPo);
               const p = (typeof load.report_payload === "object" && load.report_payload !== null)
                 ? load.report_payload
@@ -241,10 +245,10 @@ export async function GET(request: NextRequest) {
                 totalPurchaseQuantity: totalBooked,
                 totalLoadedQuantity: totalLoadedForPo,
                 remainingLoadingQuantity: remainingQty,
-                currency: po.currency_code || "USD",
-                billTotal: Number(po.order_total || 0),
+                currency: bill.currency || "USD",
+                billTotal: bill.total,
                 advancePaid: Number(po.advance_paid || 0),
-                remainingPaid: Number(po.remaining_paid || 0),
+                remainingPaid: Number(po.remaining_paid || 0) + Number(po.credit_amount || 0),
                 paymentStatus: po.payment_status || "Pending",
                 countryName: po.country_name || form.countryName || "—",
                 branchName: po.branch_name || form.branchName || "—",

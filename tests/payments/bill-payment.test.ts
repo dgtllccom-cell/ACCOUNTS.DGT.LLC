@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { cleanEntryDetails, entryNarration, missingEntryFields, paymentEntrySchema } from "@/lib/payments/entry-details";
-import { categoryOfSaved, entryProblems, factorOf, localToday, parseAmount, statusOf, typedRate, withBalances } from "@/lib/payments/bill-payment-model";
+import { categoryOfSaved, entryProblems, factorOf, localToday, parseAmount, billGoodsLine, statusOf, typedRate, withBalances } from "@/lib/payments/bill-payment-model";
 import { findPartyLedger } from "@/lib/payments/bill-party-ledger";
 
 const save = vi.hoisted(() => vi.fn(async () => ({})));
@@ -87,4 +87,8 @@ describe("payment file upload", () => {
     expect((await send("<script>alert(1)</script>", "id.png", "image/png")).status).toBe(415);
     expect(save).toHaveBeenCalledTimes(1);
   });
+});
+
+it("a local sale line says what its price is for, and shows freight charged on top", () => {
+  expect(billGoodsLine({ goodsName: "Walnut", qtyNo: 2500, netWeight: 25000, priceBasis: "kg", divideKgs: 1, coursePrice: 18, freight: 18, totalAmount: 450018, unit: "CARTONS" }, 1)).toMatchObject({ divideType: "D/KGs", divideWeight: 1, priceType: "Price / Kg", price: 18, freight: 18, amount: 450018 });
 });

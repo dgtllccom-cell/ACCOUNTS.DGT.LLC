@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { bookingBillMoney } from "@/lib/purchases/booking-bill-money";
 import { Th } from "@/components/ui/translated-th";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -58,15 +59,6 @@ type OrdersPayload = {
   error?: { message?: string } | string;
 };
 
-const countryCurrency: Record<string, string> = {
-  "united arab emirates": "AED",
-  uae: "AED",
-  pakistan: "PKR",
-  afghanistan: "AFN",
-  india: "INR",
-  iran: "IRR"
-};
-
 function form(row: PurchaseOrderRow) {
   return row.form_data?.form || {};
 }
@@ -90,12 +82,7 @@ function branch(row: PurchaseOrderRow) {
   return String(f.branchName || f.purchaseAccountBranch || f.salesAccountBranch || "—");
 }
 
-function currency(row: PurchaseOrderRow) {
-  const f = form(row);
-  const explicit = String(f.purchaseCurrency || f.baseCurrency || row.currency_code || f.currency || "").trim().toUpperCase();
-  if (explicit) return explicit;
-  return countryCurrency[country(row).toLowerCase()] || "USD";
-}
+const currency = (row: PurchaseOrderRow) => bookingBillMoney(row).currency;
 
 function poNumber(row: PurchaseOrderRow) {
   return row.purchase_order_no || form(row).purchaseOrderNo || form(row).bookingNo || "-";
@@ -131,36 +118,11 @@ function containers(row: PurchaseOrderRow) {
   return Number(form(row).containersCount || form(row).containerCount || form(row).totalContainers || 0);
 }
 
-function amount(row: PurchaseOrderRow) {
-  const entries = goods(row);
-  const total = Number(row.order_total || row.form_data?.totals?.grandFinal || form(row).grandFinal || form(row).totalAmount || 0);
-  if (total > 0) return total;
-  return entries.reduce((sum: number, item: any) => sum + Number(item.finalAmount || item.localAmount || item.totalAmount || 0), 0);
-}
-
-function advance(row: PurchaseOrderRow) {
-  return Number(row.advance_paid || form(row).advanceAmount || 0);
-}
-
-function subsequentPaid(row: PurchaseOrderRow) {
-  return Number(row.remaining_paid || 0) + Number(row.credit_amount || 0);
-}
-
-function totalPaid(row: PurchaseOrderRow) {
-  return advance(row) + subsequentPaid(row);
-}
-
-function remaining(row: PurchaseOrderRow) {
-  const total = amount(row);
-  const paid = totalPaid(row);
-  if (paid >= total && total > 0) return 0;
-  if (row.remaining_due !== null && row.remaining_due !== undefined) {
-    const explicit = Number(row.remaining_due);
-    if (explicit <= 0.005) return 0;
-    return explicit;
-  }
-  return Math.max(0, total - paid);
-}
+// Every figure of a row comes from one place, in the bill's own currency (owner 1-Jan-2027)
+const amount = (row: PurchaseOrderRow) => bookingBillMoney(row).total;
+const advance = (row: PurchaseOrderRow) => bookingBillMoney(row).advance;
+const totalPaid = (row: PurchaseOrderRow) => bookingBillMoney(row).paid;
+const remaining = (row: PurchaseOrderRow) => bookingBillMoney(row).due;
 
 function paymentIndicator(row: PurchaseOrderRow) {
   const total = amount(row);

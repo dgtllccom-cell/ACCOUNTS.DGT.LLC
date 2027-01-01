@@ -3229,7 +3229,7 @@ export function PurchaseBookingJournalReportView({
                     </Td>}
 
                     {/* 7. ORIGIN */}
-                    {dOn("origin") && <Td center className={cn("text-[12px]", rowTextColor)}>{trField(report, "items.0.origin", g0?.origin || ctyName)}</Td>}
+                    {dOn("origin") && <Td center className={cn("text-[12px]", rowTextColor)}>{trField(report, "items.0.origin", g0?.origin || f.origin || f.originCountry || "—")}</Td>}
 
                     {/* 8. QTY (UNIT) — quantity and unit on one line */}
                     {dOn("qty") && <Td center className={cn("text-[12px]", rowTextColor)}>

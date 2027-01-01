@@ -485,6 +485,9 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
                'pending'
              ) as payment_status,
              coalesce(l.remaining_quantity, 0) as remaining_quantity,
+             -- what was really loaded: the saved column goes down when loaded goods are sold (lib/purchases/loaded-quantity.ts)
+             greatest(coalesce(l.loaded_quantity, 0), coalesce((select nullif(regexp_replace(coalesce(lr.report_payload->>'loadedQuantity', ''), '[^0-9.]', '', 'g'), '')::numeric
+               from public.purchase_loading_records lr where l.source_type = 'purchase_booking' and lr.id = l.source_id), 0)) as loaded_quantity,
              -- the payment option chosen on the bill (read-only, carried to the journal row)
              case
                when l.source_type = 'purchase_booking' then (select nullif(coalesce(po.form_data->'form'->>'paymentType', po.form_data->'form'->>'paymentCondition', po.form_data->>'paymentType'), '') from public.purchase_orders po where po.id = po_scope.id)
@@ -581,6 +584,8 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
       if (p && p.total > 0) {
         r.pay_currency = p.currency; r.pay_total = Math.round(p.total * 100) / 100;
         r.pay_paid = Math.round(Math.min(p.paid, p.total) * 100) / 100; r.pay_outstanding = transferOutstanding(p.total, p.paid);
+        // the status says what the payments say; a credit bill's saved balance column starts at 0 although nothing was paid
+        if (r.source_type === "local_purchase") r.payment_status = r.pay_outstanding <= 0.01 ? "completed" : r.pay_paid > 0.01 ? "partial" : "pending";
       }
     }
     // Expense bills saved on each load's Bill Expenses row (owner 19-Dec-2026: each one is a TX in the journal).

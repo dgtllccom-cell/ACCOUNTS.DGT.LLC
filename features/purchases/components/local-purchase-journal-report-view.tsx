@@ -264,6 +264,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
       totalPurchase: number;
       totalTax: number;
       totalPosted: number;
+      totalPaid: number;
       branchesMap: Record<string, { branchName: string; totalBills: number; totalPurchase: number; postedAmount: number; remainingBalance: number }>;
     }> = {};
 
@@ -282,6 +283,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
           totalPurchase: 0,
           totalTax: 0,
           totalPosted: 0,
+          totalPaid: 0,
           branchesMap: {}
         };
       }
@@ -290,6 +292,8 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
       map[cName].totalPurchase += cost;
       map[cName].totalTax += tax;
       map[cName].totalPosted += cost;
+      const paid = Math.min(cost, Number((p as any).posted_paid_amount || (p as any).paid_amount || 0));
+      map[cName].totalPaid += paid;
 
       if (!map[cName].branchesMap[bName]) {
         map[cName].branchesMap[bName] = {
@@ -302,7 +306,8 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
       }
       map[cName].branchesMap[bName].totalBills += 1;
       map[cName].branchesMap[bName].totalPurchase += cost;
-      map[cName].branchesMap[bName].postedAmount += cost;
+      map[cName].branchesMap[bName].postedAmount += paid;
+      map[cName].branchesMap[bName].remainingBalance += cost - paid;
     });
 
     return Object.values(map).map(cg => ({
@@ -462,7 +467,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
               ["CURRENCY:", <span key="c" className="font-mono"><CurrencyName code={cg.currency} /></span>],
               [`${th("TOTAL PURCHASE")}:`, <span key="p" className="font-mono">{cg.totalPurchase.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
               [`${th("TOTAL TRANSFERRED")}:`, <span key="t" className="font-mono text-emerald-600">{cg.totalPosted.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
-              [`${th("REMAINING BALANCE")}:`, <span key="r" className="font-mono">0.00</span>],
+              [`${th("REMAINING BALANCE")}:`, <span key="r" className="font-mono">{(cg.totalPurchase - cg.totalPaid).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>],
             ]} />
             <div className="mt-2 flex items-center justify-between text-[11px] font-extrabold uppercase text-slate-500">
               <span>{th("BRANCH BREAKDOWN")}</span>
@@ -480,7 +485,7 @@ export function LocalPurchaseJournalReportView({ session }: { session: any }) {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-400">{th("REM. BAL")}:</span>
-                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">0.00</span>
+                    <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{br.remainingBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               ))}
