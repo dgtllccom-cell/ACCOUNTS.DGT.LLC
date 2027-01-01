@@ -6,7 +6,7 @@ import { BookOpen, Eye, FileText, MoreVertical, Pencil, Printer } from "lucide-r
 import { t } from "@/lib/i18n/ui";
 
 /** The ⋮ menu at the end of a payment register row: Journal (payment), full bill view, invoice templates, edit. */
-export function JournalRowMenu({ lang, onJournal, onView, onFullBill, onInvoice, onEdit }: { lang: string; onJournal: () => void; onView: () => void; onFullBill?: () => void; onInvoice?: () => void; onEdit?: () => void }) {
+export function JournalRowMenu({ lang, onJournal, onView, onFullBill, onInvoice, onEdit, onPrint }: { lang: string; onJournal?: () => void; onPrint?: () => void; onView: () => void; onFullBill?: () => void; onInvoice?: () => void; onEdit?: () => void }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const L = (key: string, fallback: string) => t(lang as never, key as never, fallback);
@@ -24,6 +24,7 @@ export function JournalRowMenu({ lang, onJournal, onView, onFullBill, onInvoice,
     { key: "view", label: L("common.view_details", "View Details"), Icon: Eye, run: onView },
     { key: "full-bill", label: L("btr.full_bill", "Full bill with payments"), Icon: Printer, run: onFullBill },
     { key: "invoice", label: L("pjm.invoice", "Print / Invoice Template"), Icon: FileText, run: onInvoice },
+    { key: "print", label: L("common.print", "Print"), Icon: Printer, run: onPrint },
     { key: "edit", label: L("pjm.edit", "Edit Bill"), Icon: Pencil, run: onEdit },
   ];
 

@@ -664,3 +664,16 @@ html[dir=rtl] .rv.cmp .fo{margin:16px 0 16px 16px}
 }
 html:lang(ur) .rv.cmp :is(.hd h2,.mn1 b,.kv2,.wrw b,.wrw span,.sc .tw th,.sc .tw td,.sc .tw td small){line-height:1.8}
 @media(max-width:900px){.rv.cmp .fs{padding:8px}.rv.cmp :is(.hd,.c3v,.sc){padding-inline:12px}.rv.cmp>header .fk{min-height:40px}}
+/* four cards in one line (credit and local bills): a narrower sheet in the middle of the screen, every detail of the goods in its own column */
+.rv.cmp .sheet:has(.c4v){max-width:1280px;margin-inline:auto}
+.rv.cmp .c3v.c4v{grid-template-columns:repeat(auto-fit,minmax(min(226px,100%),1fr))}
+.rv.cmp .cv:not(.wide) .br{margin-top:auto;padding:6px 12px 8px;display:flex;flex-wrap:wrap;justify-content:space-between;font-size:12px;line-height:17px;color:#5f4a36}
+.rv.cmp .cv:not(.wide) .br>div{flex:0 0 100%;order:2;height:8px;margin:4px 0 0;background:#e6b48a}
+.rv.cmp .cv:not(.wide) .br u{display:none}.rv.cmp .cv:not(.wide) .br span{margin:0}
+.rv.cmp .cv.am:not(.wide) .mn1{background:#fdf1e4}
+.rv.cmp .sheet:has(.c4v) [data-testid=record-goods] table{table-layout:auto;min-width:900px}
+.rv.cmp .sheet:has(.c4v) [data-testid=record-goods] th:nth-child(n+1){width:auto}
+.rv.cmp .sheet:has(.c4v) [data-testid=record-goods] :is(th,td).r{width:1%}
+/* a message of the page is one line on the strip, not a box in a box */
+.rv.cmp .sc.nts>*{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:12px}
+.rv.cmp .rws .kv2 span{flex:none}

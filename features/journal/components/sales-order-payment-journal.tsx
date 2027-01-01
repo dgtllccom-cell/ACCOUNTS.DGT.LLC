@@ -90,6 +90,7 @@ import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
 import { GoodsPopoverCell } from "@/components/ui/goods-popover-cell";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { LocalPaymentRegister } from "./local-payment-register";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
@@ -3214,7 +3215,9 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       } else if (activeMode === "history") {
         // Show in history if fully cleared
         const isFullyCleared = isCreditBill ? isCreditPaid : ((advancePercent > 0 ? isAdvanceCleared : true) && isRemainingCleared);
-        if (!isFullyCleared && !isCreditPaid) return false;
+        // A local sale is in the history from its first receipt on, as the History card counts it (owner, 1-Jan-2027).
+        const hasReceipt = (row as any).order_type === "local_sales" && (totalPaid > 0.005 || Number(verifiedBill?.paid || 0) > 0);
+        if (!isFullyCleared && !isCreditPaid && !hasReceipt) return false;
       } else if (activeMode === "final") {
         // Final / Remaining Balance report: a read-only reconciliation across every
         // sales order regardless of bill type or payment status — intentionally no
@@ -4765,7 +4768,31 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
         {/* Table */}
         <div className="overflow-x-auto">
-          {activeMode === "remaining" ? (
+          {sourceFilter === "local_sales" ? (
+          <LocalPaymentRegister side="sales" rows={pageRows} lang={currentLanguage} level={remLevel} mode={activeMode} postedByKey={postedByKey} firstNumber={pageIndex * pageSize + 1} loading={loading}
+            onRow={(row) => setExpandedIds((prev) => ({ ...prev, [row.__rowKey || row.id]: !prev[row.__rowKey || row.id] }))}
+            extra={(row) => expandedIds[row.__rowKey || row.id] ? <NestedPaymentHistory row={row} ledgers={ledgers} baseCurrency={baseCurrency} activeMode={activeMode} selectOrder={mayOpenPayment(row) ? selectOrder : undefined}
+              expandedIds={expandedIds} setExpandedIds={setExpandedIds} logClientError={logClientError} onOpenFullBill={() => setViewingRow(row)} /> : null}
+            onOpen={setViewingRow} onPay={(row) => (mayOpenPayment(row) ? () => selectOrder(row.id) : null)}
+            branchOf={(row) => { const name = rowBranchName(row) || "—"; return { code: String(row.audit?.branchCode || row.form_data?.form?.branchCode || name), name, path: [rowCountryName(row), name].filter((v) => v && v !== "—").join(" › "), userCode: String(row.audit?.userCode || ""), userName: String(row.audit?.userName || "") }; }}
+            actions={(row) => (
+              <ViewportActionMenu
+                ariaLabel={translateHeader(currentLanguage, "Row actions")}
+                buttonClassName="inline-flex items-center justify-center h-8 w-8 rounded-md border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300"
+                trigger={<MoreVertical className="h-4 w-4" />}
+                menuClassName="font-semibold p-1 w-48 shadow-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 rounded-lg"
+              >
+                {(close) => (
+                  <div className="py-1 text-xs">
+                    {mayOpenPayment(row) && <button className="flex w-full items-center rounded px-3 py-2 font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40" onClick={() => { selectOrder(row.id); close(); }}><WalletCards className="me-2 h-4 w-4" /><span>{translateHeader(currentLanguage, "Payment Entry")}</span></button>}
+                    <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { setViewingRow(row); close(); }}><Eye className="me-2 h-4 w-4 text-blue-500" /><span>{translateHeader(currentLanguage, "Open Full Bill")}</span></button>
+                    <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { handleOpenA4PDF(row, true); close(); }}><Printer className="me-2 h-4 w-4 text-slate-500" /><span>{translateHeader(currentLanguage, "Print Statement")}</span></button>
+                    <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { setExpandedIds((prev) => ({ ...prev, [row.__rowKey || row.id]: !prev[row.__rowKey || row.id] })); close(); }}><FileSpreadsheet className="me-2 h-4 w-4 text-slate-500" /><span>{translateHeader(currentLanguage, "View History")}</span></button>
+                  </div>
+                )}
+              </ViewportActionMenu>
+            )} />
+          ) : activeMode === "remaining" ? (
           <table data-no-cards data-testid="sales-remaining-register" className="w-max min-w-full border-collapse text-xs">
             <thead>
               <tr>
