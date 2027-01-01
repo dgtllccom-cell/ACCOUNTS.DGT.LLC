@@ -8,7 +8,7 @@ vi.mock("@/lib/auth/session", () => ({ requireErpSession: vi.fn(async () => ({ u
 vi.mock("@/lib/api/scope-middleware", () => ({ authorizeLogistics: vi.fn() }));
 vi.mock("@/lib/api/supabase", () => ({ writeAuditLog: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getRequestLanguage: vi.fn() }));
-vi.mock("@/lib/db/local-postgres", () => ({ withLocalPg: (fn: (sql: unknown) => unknown) => fn(mocks.sql) }));
+vi.mock("@/lib/db/local-postgres", () => ({ withLocalPg: (fn: (sql: unknown) => unknown) => fn(mocks.sql), withReadPg: (fn: (sql: unknown) => unknown) => fn(mocks.sql) }));
 vi.mock("@/lib/api/response", () => ({ apiOk: (data: unknown) => data, handleApiError: (error: unknown) => ({ error }) }));
 vi.mock("@/lib/services/purchase-lane-service", () => ({
   ensureLaneSchema: mocks.schema,

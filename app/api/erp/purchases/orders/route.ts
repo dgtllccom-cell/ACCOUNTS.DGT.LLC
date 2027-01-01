@@ -366,25 +366,25 @@ export async function GET(request: NextRequest) {
       if (r.country_id) countryIdMap.set(r.country_id, r.countryName);
       if (r.dest_country_id) countryIdMap.set(r.dest_country_id, r.dest_countries?.name ?? null);
     }
-    const localizedCountries = await localizeRecordNames(
+    const localizingCountries = localizeRecordNames(
       Array.from(countryIdMap, ([id, name]) => ({ id, name })),
       "countries",
       "name",
       lang
     );
-    const countryNameById = new Map(localizedCountries.map((c) => [c.id, c.name]));
-
     const branchIdMap = new Map<string, string | null>();
     for (const r of preMappedRows) {
       if (r.country_branch_id) branchIdMap.set(r.country_branch_id, r.branchName);
       if (r.dest_country_branch_id) branchIdMap.set(r.dest_country_branch_id, r.dest_country_branches?.name ?? null);
     }
-    const localizedBranches = await localizeRecordNames(
+    const localizingBranches = localizeRecordNames(
       Array.from(branchIdMap, ([id, name]) => ({ id, name })),
       "country_branches",
       "name",
       lang
     );
+    const [localizedCountries, localizedBranches] = await Promise.all([localizingCountries, localizingBranches]);
+    const countryNameById = new Map(localizedCountries.map((c) => [c.id, c.name]));
     const branchNameById = new Map(localizedBranches.map((b) => [b.id, b.name]));
 
     const mappedRows = preMappedRows.map((row: any) => ({

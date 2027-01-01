@@ -4,7 +4,7 @@ import type { ErpSession } from "@/lib/auth/session";
 import { listLaneLoads } from "@/lib/services/purchase-lane-service";
 
 const mock = vi.hoisted(() => ({ sql: vi.fn(), rows: [] as Record<string, unknown>[] }));
-vi.mock("@/lib/db/local-postgres", () => ({ withLocalPg: (fn: (sql: unknown) => unknown) => fn(mock.sql) }));
+vi.mock("@/lib/db/local-postgres", () => ({ withLocalPg: (fn: (sql: unknown) => unknown) => fn(mock.sql), withReadPg: (fn: (sql: unknown) => unknown) => fn(mock.sql) }));
 const uid = (n: number) => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const country = uid(1), branch = uid(2), destination = uid(3), origin = uid(4), other = uid(5);
 const scope = (city_branch_id: string) => ({ country_id: country, country_branch_id: branch, city_branch_id });

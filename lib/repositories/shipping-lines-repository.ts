@@ -1,5 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import postgres from "postgres";
+import { leasePg } from "@/lib/db/local-postgres";
 
 function getDbUrl(): string {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
@@ -114,7 +114,7 @@ export class ShippingLinesRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = q
           ? await localSql`
@@ -159,7 +159,7 @@ export class ShippingLinesRepository {
   async getById(id: string) {
     const localDbUrl = getDbUrl();
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = await localSql`
           SELECT * FROM public.shipping_lines WHERE id = ${id}::uuid AND deleted_at IS NULL LIMIT 1
@@ -191,7 +191,7 @@ export class ShippingLinesRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = await localSql`
           INSERT INTO public.shipping_lines (
@@ -249,7 +249,7 @@ export class ShippingLinesRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         const rows = await localSql`
           UPDATE public.shipping_lines SET
@@ -285,7 +285,7 @@ export class ShippingLinesRepository {
     const localDbUrl = getDbUrl();
 
     if (localDbUrl) {
-      const localSql = postgres(localDbUrl, { max: 1, prepare: false });
+      const localSql = leasePg(localDbUrl);
       try {
         await localSql`
           UPDATE public.shipping_lines SET deleted_at = ${now}, updated_at = ${now}, is_active = false

@@ -1,5 +1,5 @@
 import { laneExpenseBills, mayAddExpenseBillUnpaid } from "@/lib/purchases/lane-expense-bills";
-import { withLocalPg } from "@/lib/db/local-postgres";
+import { withLocalPg, withReadPg } from "@/lib/db/local-postgres";
 import type { ErpSession } from "@/lib/auth/session";
 import { recordInSessionScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { ApiClientError } from "@/lib/api/response";
@@ -446,8 +446,34 @@ function laneFinanceReader(session: ErpSession, resource: "purchases" | "sales")
   }
 }
 
+/** Expense bills saved on the given Bill Expenses rows; none where the link column has not arrived yet (migration 20261272). */
+async function savedExpenseBills(sql: Sql, beIds: unknown[]): Promise<Record<string, any>[]> {
+  if (!beIds.length) return [];
+  try {
+    return await sql`
+      select b.id, b.bill_expense_id, b.serial_no, b.expense_kind, b.bill_date, b.created_at, b.base_currency, b.transferred_to_roznamcha,
+             coalesce((select sum(bl.grand_amount) from public.expenses_bill_lines bl where bl.bill_id = b.id), 0) as total
+      from public.expenses_bills b
+      where b.bill_expense_id = any(${beIds}::uuid[]) and b.deleted_at is null
+      order by b.created_at asc, b.id asc`;
+  } catch { return []; }
+}
+
+/** Expense bill types of those rows that were saved without an amount (migration 20261290). */
+async function pendingExpenseTypes(sql: Sql, beIds: unknown[]): Promise<Record<string, any>[]> {
+  if (!beIds.length || (await sql`select to_regclass('public.bill_expense_pending_bills') is not null as ok`)[0]?.ok !== true) return [];
+  return await sql`
+    select id, bill_expense_id, lane_id, expense_kind, type_label, status, expenses_bill_id, created_at from public.bill_expense_pending_bills
+    where bill_expense_id = any(${beIds}::uuid[]) and status in ('pending', 'completed') order by seq asc`;
+}
+
+async function warehouseTransfersIfInstalled(sql: Sql, session: ErpSession, f: LaneFilters) {
+  const installed = (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
+  return installed ? await listWarehouseTransferJournal(sql, session, f) : [];
+}
+
 export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
-  return withLocalPg(async (sql: Sql) => {
+  return withReadPg(async (sql: Sql) => {
     // No automatic lane creation: a lane record is created only by the explicit Transfer action (transferFromSources).
     const term = f.q?.trim();
     const purchaseReader = laneFinanceReader(session, "purchases");
@@ -577,7 +603,14 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
       }
       return false;
     });
-    const payByBill = await purchasePaymentsForRows(sql, financeRows);
+    // What the rows need besides themselves is read side by side: payments, saved expense bills, pending bill types, warehouse transfers.
+    const beIds = [...new Set(rows.map((r: Record<string, any>) => r.expense_bill_id).filter((v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v as string)))];
+    const showWarehouse = !f.purchaseOrderId && (!f.sourceType || f.sourceType === "local_purchase") &&
+      (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
+    const [payByBill, savedBills, pendingTypes, warehouseTransfers] = await Promise.all([
+      purchasePaymentsForRows(sql, financeRows), savedExpenseBills(sql, beIds), pendingExpenseTypes(sql, beIds),
+      showWarehouse ? warehouseTransfersIfInstalled(sql, session, f) : Promise.resolve([] as Awaited<ReturnType<typeof listWarehouseTransferJournal>>),
+    ]);
     for (const r of financeRows) {
       if (r.source_type !== "purchase_booking" && r.source_type !== "local_purchase") continue;
       const key = r.source_type === "purchase_booking" ? `pb:${r.purchase_order_id}` : `lp:${r.local_purchase_id ?? r.source_id}`;
@@ -591,27 +624,11 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
     }
     // Expense bills saved on each load's Bill Expenses row (owner 19-Dec-2026: each one is a TX in the journal).
     // Read-only; the amount is shown only to a reader of the bill's money. A database without the link column shows none.
-    const beIds = [...new Set(rows.map((r: Record<string, any>) => r.expense_bill_id).filter((v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v as string)))];
     const billsByBe = new Map<string, Record<string, any>[]>();
-    if (beIds.length) {
-      try {
-        const bills = await sql`
-          select b.id, b.bill_expense_id, b.serial_no, b.expense_kind, b.bill_date, b.created_at, b.base_currency, b.transferred_to_roznamcha,
-                 coalesce((select sum(bl.grand_amount) from public.expenses_bill_lines bl where bl.bill_id = b.id), 0) as total
-          from public.expenses_bills b
-          where b.bill_expense_id = any(${beIds}::uuid[]) and b.deleted_at is null
-          order by b.created_at asc, b.id asc`;
-        for (const b of bills) billsByBe.set(String(b.bill_expense_id), [...(billsByBe.get(String(b.bill_expense_id)) ?? []), b]);
-      } catch { /* expenses_bills.bill_expense_id arrives with migration 20261272 */ }
-    }
+    for (const b of savedBills) billsByBe.set(String(b.bill_expense_id), [...(billsByBe.get(String(b.bill_expense_id)) ?? []), b]);
     // Types saved without an amount yet (migration 20261290); a completed one keeps its own name and load here.
     const typesByBe = new Map<string, Record<string, any>[]>();
-    if (beIds.length && (await sql`select to_regclass('public.bill_expense_pending_bills') is not null as ok`)[0]?.ok) {
-      const types = await sql`
-        select id, bill_expense_id, lane_id, expense_kind, type_label, status, expenses_bill_id, created_at from public.bill_expense_pending_bills
-        where bill_expense_id = any(${beIds}::uuid[]) and status in ('pending', 'completed') order by seq asc`;
-      for (const b of types) typesByBe.set(String(b.bill_expense_id), [...(typesByBe.get(String(b.bill_expense_id)) ?? []), b]);
-    }
+    for (const b of pendingTypes) typesByBe.set(String(b.bill_expense_id), [...(typesByBe.get(String(b.bill_expense_id)) ?? []), b]);
     const laneIds = new Set<string>(rows.map((r: Record<string, any>) => String(r.id)));
     for (const r of rows as Record<string, any>[]) {
       r.expense_bills = laneExpenseBills(r, laneIds, billsByBe.get(String(r.expense_bill_id ?? "")) ?? [], typesByBe.get(String(r.expense_bill_id ?? "")) ?? [], Boolean(r.payment_details_visible));
@@ -622,21 +639,18 @@ export async function listLaneLoads(session: ErpSession, f: LaneFilters = {}) {
     const laneStock = rows.filter((r: any) => r.lane_status !== "completed").reduce((a: number, r: any) => a + num(r.lane_stock_qty), 0);
     // Project the existing Goods Transfer journal into this screen, without minting a lane,
     // duplicating any stock mutation, or including historic amounts in the lane stock total.
-    const showWarehouse = !f.purchaseOrderId && (!f.sourceType || f.sourceType === "local_purchase") &&
-      (!f.status || f.status === "in_transit" || f.status === "arrived" || f.status === "completed");
-    const installed = showWarehouse &&
-      (await sql`select to_regclass('public.goods_transfers') is not null as ok`)[0]?.ok === true;
-    const warehouseTransfers = installed ? await listWarehouseTransferJournal(sql, session, f) : [];
     return { rows, summary, laneStockQty: laneStock, warehouseTransfers };
   });
 }
 
 export async function getLaneLoad(session: ErpSession, id: string) {
-  return withLocalPg(async (sql: Sql) => {
+  return withReadPg(async (sql: Sql) => {
     const l = (await sql`select * from public.purchase_lane_loads where id = ${id}::uuid and deleted_at is null and ${laneScopeSql(sql, session, "purchase_lane_loads")}`)[0];
     if (!l) return null;
-    const events = await sql`select * from public.purchase_lane_events where lane_load_id = ${id}::uuid order by created_at desc limit 200`;
-    const expenses = await sql`select * from public.purchase_lane_expenses where lane_load_id = ${id}::uuid and deleted_at is null order by created_at desc`;
+    const [events, expenses] = await Promise.all([
+      sql`select * from public.purchase_lane_events where lane_load_id = ${id}::uuid order by created_at desc limit 200`,
+      sql`select * from public.purchase_lane_expenses where lane_load_id = ${id}::uuid and deleted_at is null order by created_at desc`,
+    ]);
     return { load: l, events, expenses, canAct: canAct(session, l) };
   });
 }
@@ -645,7 +659,7 @@ export async function getLaneLoad(session: ErpSession, id: string) {
 export async function laneStatesForLoadingRecords(session: ErpSession, loadingRecordIds: string[]) {
   type LaneState = { id: string; lane_status: string; leg_no: number; owner_type: string; ownerChanged: boolean; current_location: string | null; assigned_to: string | null; disposition: string | null };
   if (!loadingRecordIds.length) return {} as Record<string, LaneState>;
-  return withLocalPg(async (sql: Sql) => {
+  return withReadPg(async (sql: Sql) => {
     const rows = await sql`
       select l.id, l.source_id, l.lane_status, l.leg_no, l.owner_type, l.current_location, l.disposition,
              (l.owner_city_branch_id is distinct from l.city_branch_id or l.owner_country_branch_id is distinct from l.country_branch_id or l.owner_type <> 'branch') as owner_changed,
@@ -822,12 +836,12 @@ async function purchasePaymentsForRows(sql: Sql, rows: Record<string, any>[]) {
   const lpIds = [...new Set(rows.filter((r) => r.source_type === "local_purchase").map((r) => String(r.local_purchase_id ?? r.source_id)))];
   const out = new Map<string, { currency: string; total: number; paid: number }>();
   if (poIds.length) {
-    const pos = await sql`
+    const [pos, pays, plrs] = await Promise.all([sql`
       select po.id, po.purchase_order_no, po.currency_code, po.purchase_currency, po.exchange_rate, po.order_total, po.total_goods_original, po.form_data, c.currency_code as country_currency
       from public.purchase_orders po left join public.countries c on c.id = po.country_id
-      where po.id = any(${poIds}::uuid[]) and po.deleted_at is null`;
-    const pays = await sql`select purchase_order_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, loading_record_id::text as loading_record_id, base_currency_amount, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null`;
-    const plrs = await sql`select id::text as id, purchase_order_id::text as purchase_order_id, loaded_quantity, net_weight, report_payload, created_at from public.purchase_loading_records where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null order by created_at asc, id asc`;
+      where po.id = any(${poIds}::uuid[]) and po.deleted_at is null`,
+      sql`select purchase_order_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id, loading_record_id::text as loading_record_id, base_currency_amount, to_jsonb(pop)->>'applied_purchase_amount' as applied_purchase_amount from public.purchase_order_payments pop where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null`,
+      sql`select id::text as id, purchase_order_id::text as purchase_order_id, loaded_quantity, net_weight, report_payload, created_at from public.purchase_loading_records where purchase_order_id = any(${poIds}::uuid[]) and deleted_at is null order by created_at asc, id asc`]);
     for (const po of pos) {
       try { const p = bookingPayment(po, pays.filter((x: any) => String(x.purchase_order_id) === String(po.id)), ""); out.set(`pb:${po.id}`, p); } catch { /* row keeps its status badge */ }
       // per-loading figure of every load of this bill (Advance / Endorsement bills): a load is judged on its own share
@@ -843,8 +857,8 @@ async function purchasePaymentsForRows(sql: Sql, rows: Record<string, any>[]) {
     }
   }
   if (lpIds.length) {
-    const lps = await sql`select id, purchase_currency, local_currency, exchange_rate, purchase_cost, manual_bill_no, entry_serial from public.local_purchases where id = any(${lpIds}::uuid[]) and deleted_at is null`;
-    const pays = await sql`select local_purchase_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id from public.purchase_order_payments where local_purchase_id = any(${lpIds}::uuid[]) and deleted_at is null`;
+    const [lps, pays] = await Promise.all([sql`select id, purchase_currency, local_currency, exchange_rate, purchase_cost, manual_bill_no, entry_serial from public.local_purchases where id = any(${lpIds}::uuid[]) and deleted_at is null`,
+      sql`select local_purchase_id, amount, exchange_rate, kind, status, currency_code, posted_to_journal, roznamcha_entry_id, debit_ledger_id, credit_ledger_id from public.purchase_order_payments where local_purchase_id = any(${lpIds}::uuid[]) and deleted_at is null`]);
     for (const lp of lps) {
       try { const p = localPurchasePayment(lp, pays.filter((x: any) => String(x.local_purchase_id) === String(lp.id)), ""); out.set(`lp:${lp.id}`, p); } catch { /* row keeps its status badge */ }
     }

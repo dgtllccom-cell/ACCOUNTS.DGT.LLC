@@ -1,5 +1,6 @@
 "use client";
  
+import { keepRows, lastRows } from "@/lib/api/last-rows";
 import { DemoCard, DEMO_CARD_COLORS } from "@/components/design/demo-kit";
 import { DemoCardsGrid } from "@/components/design/sl-demo-extras";
 import { BillPaymentScreen } from "@/features/journal/components/bill-payment/bill-payment-screen";
@@ -3024,6 +3025,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         };
       });
       setOrders(rows);
+      if (!invoiceReceipt) keepRows(`sales-payments:${currentLanguage}`, rows);
       if (invoiceReceipt) setVerifiedInvoiceReceiptKey(invoiceReceiptKey);
       // The invoice entry point selects by immutable UUID, never by a repeated bill number.
       // Do not reopen the form after the operator saves and closes it.
@@ -3045,6 +3047,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   }
 
   useEffect(() => {
+    const kept = invoiceReceipt ? null : lastRows<PurchaseOrderRow[]>(`sales-payments:${currentLanguage}`);
+    if (kept) setOrders(kept);
     void loadOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentLanguage, invoiceReceipt?.orderId, invoiceReceipt?.invoiceId]);
@@ -4885,7 +4889,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                 </tr>
               )}
 
-              {loading && (
+              {loading && !pageRows.length && (
                 <tr>
                   <td colSpan={28} className="py-16 text-center text-slate-400 text-xs font-bold animate-pulse">
                     {t("loading_records", currentLanguage)}

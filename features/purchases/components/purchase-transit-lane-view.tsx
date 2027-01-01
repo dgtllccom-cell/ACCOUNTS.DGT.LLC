@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import { apiGet, apiPatch, apiPost } from "@/lib/api/client";
+import { keepRows, lastRows } from "@/lib/api/last-rows";
 import {
   destinationRoute,
   defaultLaneTransferDestination,
@@ -385,7 +386,14 @@ export function PurchaseTransitLaneView({
   });
   const [deepDone, setDeepDone] = useState(false);
 
-  const load = useCallback(async () => {
+  type Register = { rows: Row[]; summary: Record<string, number>; laneStockQty: number; warehouseTransfers?: WarehouseTransferRow[] };
+  const showRegister = (d: Register) => {
+    setRows(d.rows ?? []);
+    setWarehouseTransfers(d.warehouseTransfers ?? []);
+    setSummary(d.summary ?? {});
+    setLaneStock(d.laneStockQty ?? 0);
+  };
+  const load = useCallback(async (opening = false) => {
     setLoading(true);
     setError(null);
     try {
@@ -395,13 +403,13 @@ export function PurchaseTransitLaneView({
       if (sourceType) qs.set("sourceType", sourceType);
       if (deep.po) qs.set("purchaseOrderId", deep.po);
       if (deep.sourceId) qs.set("sourceId", deep.sourceId);
-      const d = await apiGet<{ rows: Row[]; summary: Record<string, number>; laneStockQty: number; warehouseTransfers?: WarehouseTransferRow[] }>(
-        `/api/erp/purchases/lane?${qs.toString()}`
-      );
-      setRows(d.rows ?? []);
-      setWarehouseTransfers(d.warehouseTransfers ?? []);
-      setSummary(d.summary ?? {});
-      setLaneStock(d.laneStockQty ?? 0);
+      const url = `/api/erp/purchases/lane?${qs.toString()}`;
+      // a link that opens a transfer or a load waits for the fresh rows; a plain opening shows the last ones meanwhile
+      const kept = opening && !deep.action && !deep.laneIds.length && !deep.focus ? lastRows<Register>(url) : null;
+      if (kept) { showRegister(kept); setLoading(false); }
+      const d = await apiGet<Register>(url);
+      keepRows(url, d);
+      showRegister(d);
       setSelected(new Set());
     } catch (e) {
       setWarehouseTransfers([]);
@@ -409,10 +417,10 @@ export function PurchaseTransitLaneView({
     } finally {
       setLoading(false);
     }
-  }, [status, q, sourceType, deep.po, deep.sourceId]);
+  }, [status, q, sourceType, deep.po, deep.sourceId, deep.action, deep.laneIds, deep.focus]);
 
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
 
   const openDetail = useCallback(async (id: string) => {
