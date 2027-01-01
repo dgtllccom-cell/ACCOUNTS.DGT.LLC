@@ -165,6 +165,8 @@ export function UnifiedDetailedLedgerView() {
   const [openingBalanceUsd, setOpeningBalanceUsd] = useState(0);
   /** another branch's / country's account: only the entries of the login's own branch / country are shown */
   const [onlyOwnEntries, setOnlyOwnEntries] = useState(false);
+  /** open any account by number (another branch's opens with own entries only) */
+  const [openNo, setOpenNo] = useState("");
   // "Ask to see the whole ledger" → a request in the Transfer & Handover Center (owner rule 1-Jan-2027)
   const [accessAsk, setAccessAsk] = useState<"idle" | "busy" | "sent">("idle");
   const [accessError, setAccessError] = useState("");
@@ -937,8 +939,13 @@ export function UnifiedDetailedLedgerView() {
         </div>
       </div>
 
-      {!selectedLedgerId ? (
-        <LedgerList rows={listShown.rows} hidden={listShown.hidden} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} />
+      {!selectedLedgerId ? (<>
+        <form data-testid="ledger-open-by-number" className="mb-2 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const no = openNo.trim(); if (!no) return; setSelectedLedgerId(no); void loadStatement(no, undefined, undefined, true); }}>
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-200" htmlFor="ledger-open-no">{centralT(lang, "lgdet.open_by_no", "Open any account by its number")}</label>
+          <input id="ledger-open-no" dir="ltr" value={openNo} onChange={(e) => setOpenNo(e.target.value)} placeholder="ACC-000070" className="h-8 w-44 rounded-md border border-slate-300 px-2 text-xs dark:bg-slate-900" />
+          <button type="submit" className="h-8 rounded-md bg-[#1b2f7a] px-3 text-xs font-bold text-white hover:bg-[#15245f]">{centralT(lang, "lgdet.open_btn", "Open")}</button>
+        </form>
+        <LedgerList rows={listShown.rows} hidden={listShown.hidden} usd={showUsd} rates={rates} loading={searchingLedgers} onOpen={(v) => { setSelectedLedgerId(v); void loadStatement(v); }} /></>
       ) : (
         <>
           {statement && onlyOwnEntries ? <div role="status" data-testid="ledger-only-own" className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">

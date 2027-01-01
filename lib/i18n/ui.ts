@@ -2818,6 +2818,8 @@ export type UiKey =
   | "rozdate.day_mode"
   | "rozdate.range_mode"
   | "lgdet.debit_only"
+  | "lgdet.open_by_no"
+  | "lgdet.open_btn"
   | "lgdet.access_ask"
   | "lgdet.access_sent"
   | "lgdet.access_reason"
@@ -32276,6 +32278,8 @@ const en: Dict = {
   "rozdate.day_mode": "Day",
   "rozdate.range_mode": "From – To",
   "lgdet.debit_only": "Debit only",
+  "lgdet.open_by_no": "Open any account by its number",
+  "lgdet.open_btn": "Open",
   "lgdet.access_ask": "Ask to see the whole ledger",
   "lgdet.access_sent": "Request sent. It waits in the Transfer & Handover Center.",
   "lgdet.access_reason": "Why do you need the whole ledger? (optional)",
@@ -70521,6 +70525,8 @@ const ur: Dict = {
   "rozdate.day_mode": "دن",
   "rozdate.range_mode": "سے – تک",
   "lgdet.debit_only": "صرف ڈیبٹ",
+  "lgdet.open_by_no": "اکاؤنٹ نمبر لکھ کر کوئی بھی اکاؤنٹ کھولیں",
+  "lgdet.open_btn": "کھولیں",
   "lgdet.access_ask": "پورا لیجر دیکھنے کی درخواست",
   "lgdet.access_sent": "درخواست بھیج دی گئی۔ یہ Transfer & Handover Center میں منظوری کا انتظار کر رہی ہے۔",
   "lgdet.access_reason": "پورا لیجر کیوں چاہیے؟ (اختیاری)",
@@ -108332,6 +108338,8 @@ const ar: Dict = {
   "rozdate.day_mode": "يوم",
   "rozdate.range_mode": "من – إلى",
   "lgdet.debit_only": "المدين فقط",
+  "lgdet.open_by_no": "افتح أي حساب برقمه",
+  "lgdet.open_btn": "فتح",
   "lgdet.access_ask": "طلب عرض دفتر الأستاذ كاملاً",
   "lgdet.access_sent": "تم إرسال الطلب. وهو بانتظار الموافقة في مركز التحويل والتسليم.",
   "lgdet.access_reason": "لماذا تحتاج دفتر الأستاذ كاملاً؟ (اختياري)",
@@ -146133,6 +146141,8 @@ const fa: Dict = {
   "rozdate.day_mode": "روز",
   "rozdate.range_mode": "از – تا",
   "lgdet.debit_only": "فقط بدهکار",
+  "lgdet.open_by_no": "هر حسابی را با شماره‌اش باز کنید",
+  "lgdet.open_btn": "باز کردن",
   "lgdet.access_ask": "درخواست دیدن کل دفتر",
   "lgdet.access_sent": "درخواست ارسال شد. در مرکز انتقال و تحویل منتظر تأیید است.",
   "lgdet.access_reason": "چرا کل دفتر را نیاز دارید؟ (اختیاری)",
@@ -183972,6 +183982,8 @@ const ps: Dict = {
   "rozdate.day_mode": "ورځ",
   "rozdate.range_mode": "له – تر",
   "lgdet.debit_only": "یوازې ډیبټ",
+  "lgdet.open_by_no": "هر حساب د شمېرې په لیکلو پرانیزئ",
+  "lgdet.open_btn": "پرانیزئ",
   "lgdet.access_ask": "د ټول لیجر د لیدو غوښتنه",
   "lgdet.access_sent": "غوښتنه ولېږل شوه. د لېږد او سپارلو په مرکز کې د تایید انتظار کوي.",
   "lgdet.access_reason": "ټول لیجر ولې غواړئ؟ (اختیاري)",
