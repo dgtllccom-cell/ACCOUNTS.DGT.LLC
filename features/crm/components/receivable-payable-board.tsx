@@ -21,6 +21,7 @@ type Row = {
   id: string;
   kind: Kind;
   sourceType: string;
+  localSale?: boolean;
   no: string;
   party: string;
   currency: string;
@@ -50,7 +51,7 @@ function windowOf(item: { isOverdue: boolean; isDueToday: boolean; daysRemaining
 }
 
 function paymentHref(r: Row): string {
-  if (r.kind === "R") return "/dashboard/journal/sales-order-payment/remaining?source=booking";
+  if (r.kind === "R") return `/dashboard/journal/sales-order-payment/remaining?source=${r.localSale ? "local" : "booking"}`;
   return `/dashboard/journal/purchase-order-payment/remaining?source=${r.sourceType === "local_purchase" ? "local" : "booking"}`;
 }
 
@@ -92,6 +93,7 @@ export function ReceivablePayableBoard({ scope, userName }: { scope: Scope; user
       id: it.id,
       kind: kindOf,
       sourceType: it.sourceType,
+      localSale: Boolean(it.localSale),
       no: it.billOrInvoiceNumber,
       party: it.supplierOrCustomerName,
       currency: it.currency,

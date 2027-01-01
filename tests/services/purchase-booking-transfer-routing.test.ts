@@ -24,7 +24,7 @@ describe("purchase booking transfer routing", () => {
 
   it("adds the selected purchase order without changing the destination", () => {
     expect(buildPurchaseBookingTransferUrl("Credit", "PBO / 42")).toBe(
-      "/dashboard/journal/purchase-order-payment/credit?purchaseOrderNo=PBO%20%2F%2042"
+      "/dashboard/journal/purchase-order-payment/credit?purchaseOrderNo=PBO+%2F+42&source=booking"
     );
   });
 
@@ -43,7 +43,7 @@ describe("purchase booking transfer routing", () => {
         },
         "PK-001-0008"
       )
-    ).toBe("/dashboard/journal/purchase-order-payment/credit?purchaseOrderNo=PK-001-0008");
+    ).toBe("/dashboard/journal/purchase-order-payment/credit?purchaseOrderNo=PK-001-0008&source=booking");
 
     // 2. Advance bill before advance is cleared (even if form.paymentMode is "Cash") -> /advance
     expect(
@@ -57,7 +57,7 @@ describe("purchase booking transfer routing", () => {
         },
         "PK-001-0007"
       )
-    ).toBe("/dashboard/journal/purchase-order-payment/advance?purchaseOrderNo=PK-001-0007");
+    ).toBe("/dashboard/journal/purchase-order-payment/advance?purchaseOrderNo=PK-001-0007&source=booking");
 
     // 3. Advance bill AFTER required advance is paid (remaining 50% still open) -> /remaining
     expect(
@@ -72,7 +72,7 @@ describe("purchase booking transfer routing", () => {
         },
         "PK-001-0005"
       )
-    ).toBe("/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=PK-001-0005");
+    ).toBe("/dashboard/journal/purchase-order-payment/remaining?purchaseOrderNo=PK-001-0005&source=booking");
 
     // 4. Endorsement bill before endorsement paid -> /endorsement; after endorsement paid -> /remaining
     expect(

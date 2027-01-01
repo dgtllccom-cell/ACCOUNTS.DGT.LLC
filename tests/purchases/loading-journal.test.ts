@@ -27,8 +27,8 @@ describe("one bill, successive loading batches", () => {
   });
   it("opens Remaining on the saved bill/loading without putting financial amounts in the URL", () => {
     const url=new URL(destinationRoute("remaining_payment","purchase_booking","PO-10","load-2"),"http://localhost");
-    expect(Object.fromEntries(url.searchParams)).toEqual({purchaseOrderNo:"PO-10",fromLoading:"true",loadingRecordId:"load-2"});
-    expect(destinationRoute("remaining_payment")).toBe("/dashboard/journal/purchase-order-payment/remaining");
+    expect(Object.fromEntries(url.searchParams)).toEqual({source:"booking",purchaseOrderNo:"PO-10",fromLoading:"true",loadingRecordId:"load-2"});
+    expect(destinationRoute("remaining_payment")).toBe("/dashboard/journal/purchase-order-payment/remaining?source=booking");
   });
   it("links the same IDs to expenses and tracking without issuing a second transfer", () => {
     const links=loadingJournalLinks("lane-1","po-1");

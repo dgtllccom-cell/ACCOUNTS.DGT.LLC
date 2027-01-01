@@ -588,7 +588,7 @@ export function PurchaseBookingGlobalRegisterView({
 
   /** The payment page this bill is waiting on, with the bill marked red in its list (nothing is opened for entry). */
   const paymentPageUrl = (r: any, billNo: string) =>
-    `${resolvePurchaseBookingPaymentEntryDestination(r).path}?markBill=${encodeURIComponent(billNo)}`;
+    `${resolvePurchaseBookingPaymentEntryDestination(r).path}?source=booking&markBill=${encodeURIComponent(billNo)}`;
 
   const resetFilters = () => {
     setFilterDateFrom("");

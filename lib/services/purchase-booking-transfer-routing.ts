@@ -1,3 +1,4 @@
+import { withPaymentSource } from "@/lib/journal/payment-options";
 import { isAdvanceShortfallCleared } from "@/lib/purchases/advance-cleared";
 
 export type PurchaseBookingPaymentFlow = "advance" | "remaining" | "credit";
@@ -246,7 +247,7 @@ export function buildPurchaseBookingTransferUrl(
 ): string {
   const { path } = resolvePurchaseBookingTransferDestination(paymentType);
   const orderNo = String(purchaseOrderNo ?? "").trim();
-  return orderNo ? `${path}?purchaseOrderNo=${encodeURIComponent(orderNo)}` : path;
+  return withPaymentSource(orderNo ? `${path}?purchaseOrderNo=${encodeURIComponent(orderNo)}` : path, "booking");
 }
 
 export function buildPurchaseBookingPaymentEntryUrl(
@@ -264,9 +265,9 @@ export function buildPurchaseBookingPaymentEntryUrl(
         ).trim()
       : "";
   const orderNo = String(purchaseOrderNo ?? fallbackNo).trim();
-  return orderNo && orderNo !== "-" && orderNo !== "—"
+  return withPaymentSource(orderNo && orderNo !== "-" && orderNo !== "—"
     ? `${path}?purchaseOrderNo=${encodeURIComponent(orderNo)}`
-    : path;
+    : path, "booking");
 }
 
 export function canEditTransferredPurchaseBooking(session: {

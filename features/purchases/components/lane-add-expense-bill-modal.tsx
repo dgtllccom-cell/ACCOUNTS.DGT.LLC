@@ -22,10 +22,11 @@ const money2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits:
 
 export function paymentHrefOf(r: Row): string {
   if (r.source_type === "local_purchase") return `/dashboard/purchase/local-purchase/${encodeURIComponent(String(r.local_purchase_id ?? r.source_id ?? ""))}/payment`;
-  return "/dashboard/journal/purchase-order-payment";
+  return "/dashboard/journal/purchase-order-payment/advance?source=booking";
 }
 
-export function AddExpenseBillModal({ T, s, load, billTypeLabel, onClose }: {
+export function AddExpenseBillModal({ T, s, load, billTypeLabel, onClose, unlocked = false }: {
+  /** Super Admin and Country Admin add bills before the payment is complete (the server checks it again) */ unlocked?: boolean;
   T: (k: string, fb: string) => string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the screen helper object of the journal view
   s: any;
@@ -52,7 +53,7 @@ export function AddExpenseBillModal({ T, s, load, billTypeLabel, onClose }: {
           <b className="text-end" dir="auto">{(sales ? load.cr_name : load.dr_name) || "—"}</b>
         </div>
 
-        {unpaid ? (
+        {unpaid && !unlocked ? (
           <div className="space-y-2 rounded-xl border-2 border-rose-300 bg-rose-50 p-3 text-rose-900 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-100" data-testid="add-expense-locked" role="alert">
             <p className="flex items-center gap-2 text-[13px] font-extrabold"><Lock className="h-4 w-4" aria-hidden="true" />{T("exb_locked_title", "Bill not fully paid")}</p>
             <p>{T("exb_locked_hint", "Expense bills open after the purchase bill is fully paid. Pay the balance first, then add the expense bills here.")}</p>
@@ -67,6 +68,7 @@ export function AddExpenseBillModal({ T, s, load, billTypeLabel, onClose }: {
           </div>
         ) : (
           <>
+            {unpaid ? <p className="rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-amber-950" data-testid="add-expense-unpaid-note">{T("exb_admin_open", "Still unpaid: {amount}. You can add expense bills before the payment is complete.").replace("{amount}", `${money2(unpaid.unpaid)} ${unpaid.currency}`)}</p> : null}
             <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200" data-testid="add-expense-dest">
               {T("exb_goes_to", "Each bill you save here stands in {dest}. A Clearing Agent bill stands in the agent branch's Expenses.").replace("{dest}", dest)}
             </p>

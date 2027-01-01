@@ -122,8 +122,8 @@ const ALL_SYSTEM_FORMS = [
   // 4. Trade & Purchase
   { id: "form-po-wizard", name: "Purchase Booking Order Wizard", category: "Trade & Purchase", route: "/dashboard/purchase/new-purchase-booking-order" },
   { id: "form-po-confirm", name: "Purchase Booking Confirmation", category: "Trade & Purchase", route: "/dashboard/purchase/purchase-confirm" },
-  { id: "form-po-adv", name: "PO Advance Payment Entry", category: "Trade & Purchase", route: "/dashboard/journal/purchase-order-payment/advance" },
-  { id: "form-po-rem", name: "PO Remaining Payment Entry", category: "Trade & Purchase", route: "/dashboard/journal/purchase-order-payment/remaining" },
+  { id: "form-po-adv", name: "PO Advance Payment Entry", category: "Trade & Purchase", route: "/dashboard/journal/purchase-order-payment/advance?source=booking" },
+  { id: "form-po-rem", name: "PO Remaining Payment Entry", category: "Trade & Purchase", route: "/dashboard/journal/purchase-order-payment/remaining?source=booking" },
   { id: "form-po-local", name: "Local Purchase Orders", category: "Trade & Purchase", route: "/dashboard/purchase/local-purchases" },
   { id: "form-local-goods", name: "Local Goods Received Note", category: "Trade & Purchase", route: "/dashboard/purchase/local-goods-received" },
   { id: "form-consignment", name: "Consignment Management", category: "Trade & Purchase", route: "/dashboard/consignment" },

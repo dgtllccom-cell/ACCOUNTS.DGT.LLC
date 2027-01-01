@@ -75,7 +75,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { RgBranchOrUser, RgHead, RgMoney, RgPlace, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
+import { RgBranchOrUser, RgHead, RgMoney, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
 import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { usePostedPaymentRegister } from "@/lib/journal/use-posted-payment-register";
 import { postedBillIndex, postedBillKey, postedBillFigures, verifiedBillStatus } from "@/lib/journal/posted-payment-summary";
@@ -92,6 +92,10 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { localBillPlaces } from "@/lib/journal/local-payment-row";
 import { LocalPaymentRegister } from "./local-payment-register";
+import { JourneyLoadingCell, JourneyPhoneNote, JourneyReceivingCell } from "@/components/design/journey-cells";
+import { localLoaded, salesJourney } from "@/lib/journal/bill-journey";
+import { withPaymentSource } from "@/lib/journal/payment-options";
+import { useSalesLoadings } from "@/lib/sales/use-sales-loadings";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
@@ -2594,7 +2598,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     }, 250);
   };
   const lockedSource = salesSourceFilter(source);
-  const [sourceFilterState, setSourceFilterState] = useState<"all" | "sales_booking" | "local_sales">(lockedSource ?? "all");
+  const [sourceFilterState, setSourceFilterState] = useState<"all" | "sales_booking" | "local_sales">(lockedSource ?? "sales_booking");
   const sourceFilter = lockedSource ?? sourceFilterState;
   const setSourceFilter = (value: "all" | "sales_booking" | "local_sales") => { if (!lockedSource) setSourceFilterState(value); };
   const [query, setQuery] = useState("");
@@ -2611,7 +2615,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
 
   const reset = () => {
     setAdvancedPaymentFilters({});
-    setSourceFilter("all");
+    setSourceFilter("sales_booking");
     setQuery("");
     setDraftFilter("");
     setCountryFilter("");
@@ -2815,7 +2819,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   const [paymentSuccess, setPaymentSuccess] = useState("");
   const [paymentsTick, setPaymentsTick] = useState(0);
   const registerRefresh = useMemo(() => ({ orders, paymentsTick }), [orders, paymentsTick]);
-  const postedRegister = usePostedPaymentRegister("sales", source ?? (sourceFilter === "sales_booking" ? "booking" : sourceFilter === "local_sales" ? "local" : undefined), registerRefresh);
+  const shownSource = source ?? (sourceFilter === "sales_booking" ? "booking" as const : sourceFilter === "local_sales" ? "local" as const : undefined);
+  const postedRegister = usePostedPaymentRegister("sales", shownSource, registerRefresh);
+  // where the goods of a bill load and arrive, for the lists and for the opened bill (the local list reads its own)
+  const salesLoadings = useSalesLoadings(sourceFilter !== "local_sales", "booking"), localLoadings = useSalesLoadings(sourceFilter !== "sales_booking", "local");
   const postedByKey = useMemo(() => postedBillIndex(postedRegister.data?.rows ?? []), [postedRegister.data]);
   /** "new", the id of the receipt being edited, or null */
   const [entryWindow, setEntryWindow] = useState<string | null>(null);
@@ -3026,7 +3033,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       const urlOrderNo = getInitialPurchaseOrderNo();
       if (urlOrderNo) {
         const match = rows.find((r) => r.sales_order_no === urlOrderNo);
-        if (match) setSelectedId(match.id);
+        if (match) { setSelectedId(match.id); setSourceFilter((match as any).order_type === "local_sales" ? "local_sales" : "sales_booking"); }
       }
     } catch (err) {
       if (!current()) return;
@@ -4085,7 +4092,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       paymentType: /credit/i.test(String(form.paymentType || form.paymentCondition || "")) ? tGlobal(currentLanguage, "bpe.kind_credit_s", "Credit receipt") : translateHeader(currentLanguage, String(form.paymentType || form.paymentCondition || "")),
       billCurrency, finalCurrency, factor, operator, total, totalFinal, paid, paidFinal: Math.max(0, totalFinal - balanceFinal), balance, balanceFinal,
       goods: goods.map((g) => ({ ...billGoodsLine(g, factor * scale), ...(scale === 1 ? {} : { amount: Number(g.totalAmount || 0) * scale }) })),
-      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null, ...(row.order_type === "local_sales" ? localBillPlaces(row, "sales", tGlobal(currentLanguage, "gtj.purchase_location", "Purchase location")) : billPlaces(form)),
+      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null, ...(row.order_type === "local_sales" ? { ...localBillPlaces(row, "sales", tGlobal(currentLanguage, "gtj.purchase_location", "Purchase location"), localLoadings), loaded: localLoaded(row, "sales", localLoadings) } : { ...billPlaces(form), journey: salesJourney(row, salesLoadings) }),
     };
     const payments = selectedOrderPayments.filter((p: any) => p.kind !== "booking" && String(p.status || "posted") === "posted");
     const toBill = acceptedSettlement && foreign ? acceptedSettlement.original / acceptedSettlement.final : 1;
@@ -4207,12 +4214,6 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     const pCode = form.purchaseAccountNo || form.pCode || form.purchaseCode || "";
     const sCode = form.salesAccountNo || form.sCode || form.salesCode || "";
     const route = transport.shippingLine || transport.route || form.route || "";
-    const loadingCountry = transport.loadingCountry || form.loadingCountry || "";
-    const loadingPort = transport.loadingPort || form.loadingPort || "";
-    const loadingDate = transport.loadingDate || form.loadingDate || "";
-    const receivingCountry = transport.receivingCountry || form.receivingCountry || countryName;
-    const receivingPort = transport.receivingPort || form.receivingPort || "";
-    const receivingDate = transport.receivedDate || form.receivedDate || transport.arrivalDate || "";
 
     const rowBgClass = isSelected
       ? "bg-blue-50/90 dark:bg-blue-950/40"
@@ -4246,6 +4247,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                 <span>📅</span>
                 <span>{dateStr}</span>
               </div>
+              <JourneyPhoneNote journey={salesJourney(row, salesLoadings)} lang={currentLanguage} />
               <div className="flex items-center gap-1 mt-0.5">
                 {(row as any).order_type === "local_sales" ? (
                   <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 whitespace-nowrap">
@@ -4290,6 +4292,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               maxWidthClass="max-w-[160px]"
             />
           </td>
+
+          {/* 6a. Loading and receiving: country, port, date and where the goods are */}
+          <td className="px-2 py-2 text-start align-top"><JourneyLoadingCell journey={salesJourney(row, salesLoadings)} lang={currentLanguage} /></td>
+          <td className="px-2 py-2 text-start align-top"><JourneyReceivingCell journey={salesJourney(row, salesLoadings)} lang={currentLanguage} /></td>
 
           {/* 6. QTY / UNIT */}
           <td className="py-3 px-2 text-right font-mono whitespace-nowrap">
@@ -4349,16 +4355,6 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               {(calcs.remainingPurchaseFC * calcs.exRate).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </>}{verified?.status === "review" && <div className="text-xs">{translateHeader(currentLanguage,"Requires review")}</div>}</td>
-
-          {/* 13. LOADING / RECEIVE DATE */}
-          <td className="py-2.5 px-2 text-center font-mono text-[10px] whitespace-nowrap">
-            <div className="text-slate-700 dark:text-slate-300">
-              <span>📅 </span>{loadingDate || "—"}
-            </div>
-            <div className="text-slate-500 mt-0.5">
-              <span>📅 </span>{receivingDate || "—"}
-            </div>
-          </td>
 
           {/* 14. PAYMENT DUE TRACKING & DUE DATE */}
           <td className="py-2.5 px-3 whitespace-nowrap border-r border-slate-200/80 dark:border-slate-800 text-[11.5px]">
@@ -4525,6 +4521,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           <button type="button" title={serials.join("\n")} onClick={(e) => { e.stopPropagation(); selectOrder(row.id); }}
             className="cursor-help border-b border-dotted border-blue-400 font-mono font-extrabold text-[#1d4ed8] hover:underline dark:text-blue-300" dir="ltr">{row.sales_order_no ? `S#${row.sales_order_no}` : no}</button>
           <RgSub><span dir="ltr">{String(form.saleDate || form.bookingDate || row.created_at || "").slice(0, 10) || "—"}</span></RgSub>
+          <JourneyPhoneNote journey={salesJourney(row, salesLoadings)} lang={currentLanguage} />
         </td>
         <td className={cn(rgTd, "whitespace-nowrap")}>
           <RgBranchOrUser level={remLevel} code={String(row.audit?.branchCode || form.branchCode || branchName)} name={branchName}
@@ -4541,8 +4538,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         <td className={cn(rgTd, rgNum)}><RgMoney value={m(calcs.totalPurchaseFC)} cur={calcs.purchCurr} sub={`${m(calcs.totalPurchaseFC * calcs.exRate)} ${calcs.finalCurr}`} /></td>
         <td className={cn(rgTd, rgNum)}><RgMoney tone="green" value={m(calcs.advanceAmountFC)} cur={calcs.purchCurr} sub={`${m(calcs.advanceAmountFC * calcs.exRate)} ${calcs.finalCurr}`} /></td>
         <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={m(calcs.remainingPurchaseFC)} cur={calcs.purchCurr} sub={`${m(calcs.remainingPurchaseFC * calcs.exRate)} ${calcs.finalCurr}`} /></td>
-        <td className={rgTd}><RgPlace country={transport.loadingCountry || form.loadingCountry || undefined} port={transport.loadingPort || form.loadingPort || undefined} date={transport.loadingDate || form.loadingDate || undefined} /></td>
-        <td className={rgTd}><RgPlace country={transport.receivingCountry || form.receivingCountry || rowCountryName(row) || undefined} port={transport.receivingPort || form.receivingPort || undefined} date={transport.receivedDate || form.receivedDate || undefined} /></td>
+        <td className={rgTd}><JourneyLoadingCell journey={salesJourney(row, salesLoadings)} lang={currentLanguage} /></td>
+        <td className={rgTd}><JourneyReceivingCell journey={salesJourney(row, salesLoadings)} lang={currentLanguage} /></td>
         <td className={cn(rgTd, "whitespace-nowrap")}><b dir="ltr">{due.agreedDueDate || "—"}</b>
           <RgSub>{due.isOverdue ? `${due.overdueDays}d ${tGlobal(currentLanguage, "paytrack.overdue", "Overdue")}` : due.isUpcoming ? `${due.daysRemaining}d ${tGlobal(currentLanguage, "paytrack.days_remaining", "Remaining")}` : ""}</RgSub></td>
         <td className={cn(rgTd, "min-w-[120px]")}>
@@ -4624,7 +4621,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         title={translateHeader(currentLanguage, receiptQueue ? (receiptQueue === "cash" ? "Cash Payment" : "Account Transfer") : ({ advance: "Advance Payment / Receipt", advance_completed: "Advance Payment / Receipt", credit: "Credit Payment / Receipt", charges: "Credit Payment / Receipt", remaining: "Remaining Payment / Recovery", history: "Sales Payment History", final: "Final Payment" } as Record<string, string>)[activeMode] ?? "Sales Payments")}
         activeKey={activeMode === "credit" ? "credit" : activeMode === "advance_completed" ? "advance" : activeMode}
         rows={moduleRows}
-        source={source ?? (sourceFilter === "sales_booking" ? "booking" : sourceFilter === "local_sales" ? "local" : undefined)}
+        source={shownSource}
         refreshOn={orders}
         postedRegister={postedRegister}
         scopeBranch={branchFilter}
@@ -4639,7 +4636,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           <>
             {(["Cash", "Account Transfer"] as const).map(method => {
               const destination = salesWorkflowDestination(method, {});
-              return destination && <a key={method} className="dgt-pa-ctrl" href={destination.href}
+              return destination && <a key={method} className="dgt-pa-ctrl" href={withPaymentSource(destination.href, shownSource)}
                 aria-current={destination.payment === receiptQueue ? "page" : undefined}>
                 {translateHeader(currentLanguage, destination.label)}
               </a>;
@@ -4729,7 +4726,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 )}
               >
-                All Sources ({orders.length})
+                {translateHeader(currentLanguage, "All Sources")} ({orders.length})
               </button>
               <button
                 type="button"
@@ -4741,7 +4738,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 )}
               >
-                Sales Booking ({orders.filter((o: any) => o.order_type !== "local_sales").length})
+                {translateHeader(currentLanguage, "Sales Booking")} ({orders.filter((o: any) => o.order_type !== "local_sales").length})
               </button>
               <button
                 type="button"
@@ -4753,7 +4750,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
                 )}
               >
-                Local Sales ({orders.filter((o: any) => o.order_type === "local_sales").length})
+                {translateHeader(currentLanguage, "Local Sales")} ({orders.filter((o: any) => o.order_type === "local_sales").length})
               </button>
             </div>}
             {activeFiltersCount > 0 && (
@@ -4770,7 +4767,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
         {/* Table */}
         <div className="overflow-x-auto">
           {sourceFilter === "local_sales" ? (
-          <LocalPaymentRegister side="sales" rows={pageRows} lang={currentLanguage} level={remLevel} mode={activeMode} postedByKey={postedByKey} firstNumber={pageIndex * pageSize + 1} loading={loading}
+          <LocalPaymentRegister side="sales" salesLoadings={localLoadings} rows={pageRows} lang={currentLanguage} level={remLevel} mode={activeMode} postedByKey={postedByKey} firstNumber={pageIndex * pageSize + 1} loading={loading}
             onRow={(row) => setExpandedIds((prev) => ({ ...prev, [row.__rowKey || row.id]: !prev[row.__rowKey || row.id] }))}
             extra={(row) => expandedIds[row.__rowKey || row.id] ? <NestedPaymentHistory row={row} ledgers={ledgers} baseCurrency={baseCurrency} activeMode={activeMode} selectOrder={mayOpenPayment(row) ? selectOrder : undefined}
               expandedIds={expandedIds} setExpandedIds={setExpandedIds} logClientError={logClientError} onOpenFullBill={() => selectOrder(row.id)} /> : null}
@@ -4794,7 +4791,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               </ViewportActionMenu>
             )} />
           ) : activeMode === "remaining" ? (
-          <table data-no-cards data-testid="sales-remaining-register" className="w-max min-w-full border-collapse text-xs">
+          <table data-no-cards data-testid="sales-remaining-register" className="w-full min-w-[1180px] border-collapse text-xs [&_th]:!whitespace-normal [&_td]:!whitespace-normal [&_td]:!px-1.5 [&_th]:!px-1.5">
             <thead>
               <tr>
                 <th colSpan={2} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")} />
@@ -4831,7 +4828,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
             </tbody>
           </table>
           ) : (
-          <table data-no-cards className={cn("w-full min-w-[1850px] border-collapse text-xs", isRtl ? "text-right" : "text-left")}>
+          <table data-no-cards className={cn("w-full min-w-[1180px] border-collapse text-xs [&_th]:!whitespace-normal [&_td]:!whitespace-normal [&_td]:!px-1.5 [&_th]:!px-1.5", isRtl ? "text-right" : "text-left")}>
             <thead>
               <tr className="border-b border-amber-300 bg-[#ffd257] dark:border-amber-800 dark:bg-amber-950/40 text-[11px] font-black text-slate-900 dark:text-slate-100">
                 {[
@@ -4840,6 +4837,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   { label: "BRANCH / COUNTRY", tip: "Branch and Country" },
                   { label: "CUSTOMER / SALES ACCOUNT", tip: "Customer and Sales Account" },
                   { label: "GOODS / BRAND / SIZE", tip: "Goods Description" },
+                  { label: tGlobal(currentLanguage, "pjy.col_loading", "Loading"), tip: "Loading and Receiving Date" },
+                  { label: tGlobal(currentLanguage, "pjy.col_receiving", "Receiving"), tip: "Loading and Receiving Date" },
                   { label: "QTY / UNIT", tip: "Quantity and Unit" },
                   { label: "GROSS / NET WT (KG)", tip: "Gross and Net Weight (Kgs)" },
                   { label: "CURRENCY / FX RATE", tip: "Currency and Exchange Rate" },
@@ -4847,7 +4846,6 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                   { label: "ADV %", tip: "Advance Percentage" },
                   { label: verifiedReportView ? translateHeader(currentLanguage,"Paid") : "ADVANCE AMOUNT (PC / FC)", tip: verifiedReportView ? translateHeader(currentLanguage,"Paid Amount") : "Sales Advance Amount" },
                   { label: "REMAINING AMOUNT (PC / FC)", tip: "Remaining Sales Amount" },
-                  { label: "LOADING / RECEIVE DATE", tip: "Loading and Receiving Date" },
                   { label: "DUE DATE", tip: "Payment Due Date & Status" },
                   { label: "ACTION", tip: "Available Actions" }
                 ].map((col, i) => (
@@ -4855,10 +4853,10 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                     key={col.label}
                     title={translateHeader(currentLanguage, col.tip)}
                     className={cn(
-                      "px-2 py-2 whitespace-nowrap border-r border-amber-300/80 dark:border-slate-800/80 last:border-0 cursor-default",
+                      "px-2 py-2 border-r border-amber-300/80 dark:border-slate-800/80 last:border-0 cursor-default",
                       i === 4 ? "w-[180px] max-w-[180px]" : "",
-                      i === 5 || i === 6 || i === 8 || i === 10 || i === 11 ? "text-right" :
-                      i === 1 || i === 7 || i === 9 || i === 12 || i === 14 ? "text-center" : "text-left"
+                      i === 7 || i === 8 || i === 10 || i === 12 || i === 13 ? "text-right" :
+                      i === 1 || i === 9 || i === 11 || i === 15 ? "text-center" : "text-left"
                     )}
                   >
                     <span className="inline-flex items-center gap-1">
@@ -4875,7 +4873,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
               {!pageRows.length && !loading && (
                 <tr>
                   <td
-                    colSpan={15}
+                    colSpan={16}
                     className="py-16 text-center text-slate-400 dark:text-slate-500 text-xs"
                   >
                     <div className="flex flex-col items-center justify-center gap-2">

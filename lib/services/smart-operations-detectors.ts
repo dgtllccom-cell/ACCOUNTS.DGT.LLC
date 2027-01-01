@@ -8,6 +8,7 @@
  *
  * Severity: critical · needs_review · reminder.  A detector with zero findings reports "resolved".
  */
+import { sqlLocalSalesSource } from "@/lib/sales/local-sales-source";
 import type { ErpSession } from "@/lib/auth/session";
 import { sessionRecordSides } from "@/lib/api/tracking-access";
 import { withReadPg } from "@/lib/db/local-postgres";
@@ -102,7 +103,7 @@ const DETECTORS: Def[] = [
       LEFT JOIN public.countries c ON c.id = po.country_id
       WHERE p.deleted_at IS NULL AND p.status = 'posted' AND p.roznamcha_entry_id IS NULL AND ${sqlScopeCondition(sql, scope, "po")}
       ORDER BY p.entry_date DESC LIMIT ${LIMIT}`,
-    map: (r) => ({ reference: r.ref, detail: `${r.currency_code ?? ""} ${Number(r.amount ?? 0).toLocaleString("en-US")}`, date: iso(r.entry_date), href: `/dashboard/journal/purchase-order-payment/history?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
+    map: (r) => ({ reference: r.ref, detail: `${r.currency_code ?? ""} ${Number(r.amount ?? 0).toLocaleString("en-US")}`, date: iso(r.entry_date), href: `/dashboard/journal/purchase-order-payment/history?source=booking&q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
     detector: "settlement_discrepancy", side: "business", group: "accounting", severity: "needs_review",
@@ -114,12 +115,12 @@ const DETECTORS: Def[] = [
   {
     detector: "overdue_receivable", side: "business", group: "receivables", severity: "needs_review",
     run: (sql, scope) => sql`
-      SELECT so.sales_order_no AS ref, so.customer_name, so.remaining_amount, so.currency_code, so.order_date, c.name AS country
+      SELECT so.sales_order_no AS ref, so.customer_name, so.remaining_amount, so.currency_code, so.order_date, c.name AS country, ${sqlLocalSalesSource(sql, sql`so.form_data`)} AS is_local
       FROM public.sales_orders so LEFT JOIN public.countries c ON c.id = so.country_id
       WHERE so.deleted_at IS NULL AND coalesce(so.remaining_amount,0) > 0 AND coalesce(so.payment_status,'') NOT IN ('completed','paid','cancelled')
         AND coalesce(so.order_date, so.created_at::date) < current_date - 30 AND ${sqlScopeCondition(sql, scope, "so")}
       ORDER BY so.order_date LIMIT ${LIMIT}`,
-    map: (r) => ({ reference: r.ref, detail: `${r.customer_name ?? ""} · ${r.currency_code ?? ""} ${Number(r.remaining_amount).toLocaleString("en-US")}`, date: iso(r.order_date), href: `/dashboard/journal/sales-order-payment/remaining?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
+    map: (r) => ({ reference: r.ref, detail: `${r.customer_name ?? ""} · ${r.currency_code ?? ""} ${Number(r.remaining_amount).toLocaleString("en-US")}`, date: iso(r.order_date), href: `/dashboard/journal/sales-order-payment/remaining?source=${r.is_local ? "local" : "booking"}&q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
     detector: "overdue_payable", side: "business", group: "receivables", severity: "needs_review",
@@ -129,7 +130,7 @@ const DETECTORS: Def[] = [
       WHERE po.deleted_at IS NULL AND coalesce(po.remaining_due,0) > 0 AND po.payment_status::text NOT IN ('completed','cancelled')
         AND po.created_at < now() - interval '30 days' AND ${sqlScopeCondition(sql, scope, "po")}
       ORDER BY po.created_at LIMIT ${LIMIT}`,
-    map: (r) => ({ reference: r.ref, detail: `${r.currency_code ?? ""} ${Number(r.remaining_due).toLocaleString("en-US")}`, date: iso(r.created_at), href: `/dashboard/journal/purchase-order-payment/remaining?q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
+    map: (r) => ({ reference: r.ref, detail: `${r.currency_code ?? ""} ${Number(r.remaining_due).toLocaleString("en-US")}`, date: iso(r.created_at), href: `/dashboard/journal/purchase-order-payment/remaining?source=booking&q=${encodeURIComponent(r.ref ?? "")}`, country: r.country }),
   },
   {
     detector: "incomplete_workflow", side: "business", group: "receivables", severity: "needs_review",

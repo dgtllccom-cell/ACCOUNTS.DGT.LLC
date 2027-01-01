@@ -14,6 +14,7 @@ import { CurrencySign } from "@/lib/payments/currency-sign";
 import { useAccountCompany, type AccountCompany } from "@/lib/payments/use-account-company";
 import { PaymentWindow } from "./payment-window";
 import { brandingName, fetchBranding, type Branding } from "@/lib/branding/client";
+import { useJourneyText } from "@/components/design/journey-cells";
 import { RecordWindow, type RecordCard, type RecordRow, type RecordView } from "@/components/design/record-view";
 
 type Say = (key: string, fallback: string) => string;
@@ -263,6 +264,7 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
   advanceRows?: BillPaymentRow[];
 }) {
   const s = useErpScreen("bpe", lang), w = (key: string, english: string) => s.tGlobal(`rv.${key}`, english);
+  const journey = useJourneyText(lang);
   const scope = useErpScope();
   const role: ViewerRole = viewerRole ?? (scope.isSuperAdmin || scope.mode === "super_admin" ? "super" : scope.mode === "country" ? "country" : scope.mode === "unknown" ? "country" : "branch");
   const showBranch = role !== "branch";
@@ -373,7 +375,8 @@ export function BillPaymentScreen({ lang, bill, rows, loading, notice, canAdd, o
     [s.t("branch", "Branch"), bill.branch], [s.t("payment_type", "Payment type"), bill.paymentType],
     [s.t("goods_name", "Goods name"), [[[...new Set(bill.goods.map((g) => g.name).filter(Boolean))].join(" / "), [...new Set(bill.goods.map((g) => g.origin).filter(Boolean))].join(" / ")].filter(Boolean).join(", "), `${plain(bill.quantity)} ${bill.unit}`.trim()].filter(Boolean).join(" · ")],
     [s.t("gross_net", "Gross / Net weight"), `${plain(bill.gross)} / ${plain(bill.net)} ${s.t("kgs", "KGs")}`],
-    [s.t("rem_loading", "Loading"), loadingInfo?.loadPlace || bill.loading], [s.t("rem_receiving", "Receiving"), loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : bill.receiving], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
+    [s.tGlobal("pjy.where", "Where the goods are"), bill.journey ? [journey.state(bill.journey), journey.count(bill.journey)].filter(Boolean).join(" · ") : bill.loaded ? [journey.loaded(bill.loaded), bill.loaded.state === "part" ? `${plain(bill.loaded.loaded)} / ${plain(bill.loaded.booked)}` : ""].filter(Boolean).join(" ") : ""],
+    [s.t("rem_loading", "Loading"), bill.journey ? journey.loadingLine(bill.journey) : loadingInfo?.loadPlace || bill.loading], [s.t("rem_receiving", "Receiving"), bill.journey ? journey.receivingLine(bill.journey) : loadingInfo?.receivePlace ? [loadingInfo.receivePlace, loadingInfo.receiveDate ? day(loadingInfo.receiveDate) : ""].filter(Boolean).join(" · ") : bill.receiving], [s.t("rem_due", "Remaining date"), loadingInfo?.dueDate ? day(loadingInfo.dueDate) : ""], [s.t("rem_stage", "Stage"), loadingInfo?.stage],
   ] as RecordRow[]).filter(([, v]) => v && v !== "—") };
   // the payment is the fourth card on every bill, and the goods have a column for every detail (owner, 1-Jan-2027)
   const payCard: RecordCard = { title: s.t("payment_c", "Payment"), c: "am", main: due, under: of, rows: [

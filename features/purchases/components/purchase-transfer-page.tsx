@@ -34,6 +34,6 @@ export function PurchaseTransferPage() {
   return (
     <BookingLedgerTransferDialog open orderId={id} order={bill} lang={lang} onClose={back} onPosted={() => void load()}
       finalCurrency={String(bill.finalCurrency || bill.form_data?.form?.secondaryCurrency?.split(" ")?.[0] || "").toUpperCase()}
-      onOpenPayment={(o) => router.push(`${resolvePurchaseBookingPaymentEntryDestination(o).path}?markBill=${encodeURIComponent(String(o.purchaseBookingOrderNumber || o.purchase_order_no || ""))}`)} />
+      onOpenPayment={(o) => router.push(`${resolvePurchaseBookingPaymentEntryDestination(o).path}?source=booking&markBill=${encodeURIComponent(String(o.purchaseBookingOrderNumber || o.purchase_order_no || ""))}`)} />
   );
 }

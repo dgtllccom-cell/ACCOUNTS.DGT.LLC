@@ -1,4 +1,5 @@
 import { parseJsonish } from "@/lib/stock-journal/model";
+import { localLoadingLines } from "@/lib/purchases/local-purchase-loading-entry";
 import type { LoadingRecord } from "@/lib/sales/loading-workflow";
 
 type Row = Record<string, any>;
@@ -14,7 +15,7 @@ export type LocalPaymentRow = {
   loading: LocalPlace; receiving: LocalPlace;
 };
 
-const text = (...values: unknown[]) => { for (const v of values) { const s = String(v ?? "").trim(); if (s && !["-", "—", "null", "undefined", "n/a"].includes(s.toLowerCase())) return s; } return ""; };
+const text = (...values: unknown[]) => { for (const v of values) { const s = String(v ?? "").trim(); if (s && !["-", "—", "null", "undefined", "false", "n/a"].includes(s.toLowerCase())) return s; } return ""; };
 const num = (...values: unknown[]) => { for (const v of values) { const n = Number(String(v ?? "").replace(/,/g, "")); if (Number.isFinite(n) && n !== 0) return n; } return 0; };
 const iso = (...values: unknown[]) => text(...values).slice(0, 10);
 const list = (goods: Row[], ...keys: string[]) => [...new Set(goods.map((g) => text(...keys.map((k) => g[k]))).filter(Boolean))].join(", ");
@@ -39,8 +40,8 @@ export function localPurchaseGoods(lp: Row, total: number): Row[] {
 }
 
 /** Loading and receiving of a local bill in one line each, for its bill page. */
-export function localBillPlaces(row: Row, side: "purchase" | "sales", purchaseLocation: string): { loading: string; receiving: string } {
-  const r = localPaymentRow(row, side), line = (p: LocalPlace) => join(p.place === "Purchase location" ? purchaseLocation : p.place, p.detail, p.date.split("-").reverse().join("/"));
+export function localBillPlaces(row: Row, side: "purchase" | "sales", purchaseLocation: string, loadings: readonly LoadingRecord[] = []): { loading: string; receiving: string } {
+  const r = localPaymentRow(row, side, loadings), line = (p: LocalPlace) => join(p.place === "Purchase location" ? purchaseLocation : p.place, p.detail, p.date.split("-").reverse().join("/"));
   return { loading: line(r.loading), receiving: line(r.receiving) };
 }
 
@@ -57,7 +58,8 @@ export function localPaymentRow(row: Row, side: "purchase" | "sales", loadings: 
   };
   if (side === "purchase") {
     const details: Row = parseJsonish(row.loading_details) || {};
-    const truck = text(row.truck_no, details.truckNo), warehouse = text(row.warehouse_name, details.warehouseName);
+    const last = localLoadingLines(row).filter((l) => !l.draft && l.quantity > 0).pop();
+    const truck = text(last?.truckNo, row.truck_no, details.truckNo), warehouse = text(row.warehouse_name, details.warehouseName);
     return {
       ...base, billNo: text(row.purchase_order_no, row.journal_serial_no, row.manual_bill_no), date: iso(row.order_date, row.transfer_date, row.created_at),
       serials: [text(row.super_admin_serial), text(row.country_serial, row.country_serial_no), text(row.branch_serial, row.branch_serial_no)],
@@ -67,7 +69,7 @@ export function localPaymentRow(row: Row, side: "purchase" | "sales", loadings: 
       gross: sum("totalGrossWeight", "grossWeight") || num(row.total_gross_weight), net: sum("netWeight") || num(row.net_weight),
       currency: text(row.currency_code, row.local_currency).toUpperCase(), total: num(row.order_total, row.final_cost), paid: num(row.advance_paid) + num(row.remaining_paid), balance: Math.max(0, Number(row.remaining_due ?? 0) || 0),
       condition: text(form.paymentType, String(row.payment_mode ?? "").replace(/\s*\(.*$/, "")), conditionDetail: num(row.advance_percentage) ? `${num(row.advance_percentage)}%` : "",
-      loading: { how: truck ? "" : text(details.shipmentType), place: text(details.loadingPort, details.loadingBorder, row.origin_country_name), detail: join(truck, text(row.driver_name, details.driverName)), date: iso(row.loading_date, details.loadingDate) },
+      loading: { how: truck ? "" : text(details.shipmentType), place: text(last?.from, details.loadingPort, details.loadingBorder, row.origin_country_name), detail: join(truck, text(last?.driver, row.driver_name, details.driverName)), date: iso(last?.date, row.loading_date, details.loadingDate) },
       receiving: { how: warehouse ? "warehouse" : "", place: warehouse || text(row.country_name, row.countries?.name), detail: text(row.warehouse_plot_no, details.warehousePlotNo), date: iso(row.warehouse_transferred_at) },
     };
   }

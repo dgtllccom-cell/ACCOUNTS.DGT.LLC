@@ -885,7 +885,7 @@ export function PurchaseLoadingPaymentStatement({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    window.open(`/dashboard/journal/purchase-order-payment/remaining`, "_blank");
+                                    window.open(`/dashboard/journal/purchase-order-payment/remaining?source=booking`, "_blank");
                                     close();
                                   }}
                                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"

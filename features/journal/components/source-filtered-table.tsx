@@ -12,6 +12,8 @@ import { resolveAgreedDueDate } from "@/lib/services/payment-due-tracking";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateValue } from "@/lib/i18n/table-values";
 import { localizeUom } from "@/lib/i18n/uom";
+import { JourneyLoadingCell, JourneyPhoneNote, JourneyReceivingCell, LocalPlaceCell } from "@/components/design/journey-cells";
+import { purchaseJourney } from "@/lib/journal/bill-journey";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
@@ -24,7 +26,7 @@ import { loadingOutstanding, loadingPaidTotal } from "@/lib/journal/loading-paid
 import { postedBillKey, postedBillFigures, type PostedBill } from "@/lib/journal/posted-payment-summary";
 import { BillPaymentTable } from "./bill-payment-table";
 import { JournalRowMenu } from "./journal-row-menu";
-import { RgBranchOrUser, RgHead, RgMoney, RgPlace, RgSerial, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
+import { RgBranchOrUser, RgHead, RgMoney, RgSerial, RgSub, rgGroupTh, rgNum, rgTd } from "@/components/design/register-cells";
 type LanguageCode = string;
 import { FileSpreadsheet, BookOpen, Globe, Download, ChevronDown, RotateCcw, Search, Shield, WalletCards, Calendar, SlidersHorizontal, X, MoreVertical, Plus, Eye, Clock, Truck, Printer, Maximize2, Pencil } from "lucide-react";
 
@@ -853,52 +855,6 @@ export function SourceFilteredTable({
     return { goodsName, brand, size, qty, unit, grossKg, netKg, origin, form, totals, goodsEntries, rawData: data };
   };
 
-  // Helper to resolve accurate Loading and Receiving Dates
-  const resolveOrderDates = (r: any, linkedLr: any, form: any, data: any) => {
-    const workflow = (data?.workflow ?? {}) as Record<string, any>;
-    const purchaseBooking = (data?.purchaseBooking ?? {}) as Record<string, any>;
-    const workflowDates = (data?.workflowDates ?? r.workflowDates ?? {}) as Record<string, any>;
-
-    const rawLoadDate =
-      linkedLr?.loaded_at ||
-      linkedLr?.loading_date ||
-      form?.loadingDate ||
-      form?.expectedLoadingDate ||
-      workflow?.loadingDate ||
-      workflow?.expectedLoadingDate ||
-      workflowDates?.loadingDate ||
-      purchaseBooking?.loadingDate ||
-      purchaseBooking?.expectedLoadingDate ||
-      r?.loading_date ||
-      r?.purchase_date ||
-      linkedLr?.created_at ||
-      null;
-
-    const rawReceiveDate =
-      linkedLr?.received_at ||
-      linkedLr?.actual_arrival_date ||
-      form?.receivingDate ||
-      form?.receivedDate ||
-      form?.expectedReceivingDate ||
-      form?.arrivalDate ||
-      workflow?.receivingDate ||
-      workflow?.receivedDate ||
-      workflow?.expectedReceivingDate ||
-      workflowDates?.receivingDate ||
-      purchaseBooking?.receivingDate ||
-      purchaseBooking?.expectedReceivingDate ||
-      r?.receiving_date ||
-      r?.receive_date ||
-      r?.arrival_date ||
-      linkedLr?.eta_date ||
-      null;
-
-    return {
-      loadDate: formatDashDate(rawLoadDate),
-      receiveDate: formatDashDate(rawReceiveDate),
-    };
-  };
-
   const advanceFilterOptions = useMemo(() => {
     const countries = new Set<string>();
     const branches = new Set<string>();
@@ -1175,7 +1131,7 @@ export function SourceFilteredTable({
                     : "bg-white text-slate-800 hover:bg-slate-100"
                 )}
               >
-                All ({activeCounts.all})
+                {label("All")} ({activeCounts.all})
               </button>
               <button
                 type="button"
@@ -1187,7 +1143,7 @@ export function SourceFilteredTable({
                     : "bg-white text-slate-800 hover:bg-slate-100"
                 )}
               >
-                Purchase Booking ({activeCounts.booking})
+                {label("Purchase Booking")} ({activeCounts.booking})
               </button>
               <button
                 type="button"
@@ -1199,7 +1155,7 @@ export function SourceFilteredTable({
                     : "bg-white text-slate-800 hover:bg-slate-100"
                 )}
               >
-                Local Purchase ({activeCounts.local})
+                {label("Local Purchase")} ({activeCounts.local})
               </button>
             </div>}
           </div>
@@ -1245,7 +1201,7 @@ export function SourceFilteredTable({
                     : "text-blue-100 hover:text-white hover:bg-blue-800/50"
                 )}
               >
-                All Sources ({activeCounts.all})
+                {label("All Sources")} ({activeCounts.all})
               </button>
               <button
                 type="button"
@@ -1257,7 +1213,7 @@ export function SourceFilteredTable({
                     : "text-blue-100 hover:text-white hover:bg-blue-800/50"
                 )}
               >
-                Purchase Booking ({activeCounts.booking})
+                {label("Purchase Booking")} ({activeCounts.booking})
               </button>
               <button
                 type="button"
@@ -1269,7 +1225,7 @@ export function SourceFilteredTable({
                     : "text-blue-100 hover:text-white hover:bg-blue-800/50"
                 )}
               >
-                Local Purchase ({activeCounts.local})
+                {label("Local Purchase")} ({activeCounts.local})
               </button>
             </div>
           </div>}
@@ -1313,14 +1269,15 @@ export function SourceFilteredTable({
                 <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">{label("PAID")}</th>
                 <th className="py-3 px-3 text-right border-r border-amber-300 whitespace-nowrap">{label("BALANCE")}</th>
                 <th className="py-3 px-2.5 text-center border-r border-amber-300 whitespace-nowrap">{label("PAYMENT DATE")}</th>
-                <th className="py-3 px-2 text-center border-r border-amber-300 whitespace-nowrap text-[10px]">{label("LOAD / RCV DATE")}</th>
+                <th className="py-3 px-2 border-r border-amber-300 whitespace-nowrap">{rl("pjy.col_loading", "Loading")}</th>
+                <th className="py-3 px-2 border-r border-amber-300 whitespace-nowrap">{rl("pjy.col_receiving", "Receiving")}</th>
                 <th className="py-3 px-3 text-center whitespace-nowrap">{label("ACTION")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
               {advanceFinalRows.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="py-8 text-center text-xs text-slate-400 font-medium">
+                  <td colSpan={16} className="py-8 text-center text-xs text-slate-400 font-medium">
                     {label("NO ADVANCE BILLS FOUND")}
                   </td>
                 </tr>
@@ -1369,7 +1326,7 @@ export function SourceFilteredTable({
                   const fin = getAdvanceInvoiceFinancials(r);
                   const paymentDate = formatDashDate(r.advance_payment_date || (fin.summary?.payments && fin.summary.payments[0]?.date) || (advPaidPC > 0 ? billDate : null));
 
-                  const { loadDate, receiveDate } = resolveOrderDates(r, linkedLr, form, resolvedRawData);
+                  const journey = purchaseJourney(r, loadingRecords);
 
                   const isFullyPaid = advBalPC <= 0.05;
 
@@ -1479,17 +1436,9 @@ export function SourceFilteredTable({
                         {paymentDate}
                       </td>
 
-                      {/* 14. Loading Date / Receive Date */}
-                      <td className="py-2 px-1.5 text-center border-r border-slate-200 dark:border-slate-800 font-mono text-[10px] whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-1.5 text-slate-800 dark:text-slate-200 font-medium leading-tight">
-                          <span className="text-[9px] font-bold text-blue-700 dark:text-blue-300 bg-blue-100/90 dark:bg-blue-950/80 px-1 py-0.5 rounded leading-none">L:</span>
-                          <span>{loadDate}</span>
-                        </div>
-                        <div className="flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400 font-medium mt-0.5 leading-tight">
-                          <span className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/80 px-1 py-0.5 rounded leading-none">R:</span>
-                          <span>{receiveDate}</span>
-                        </div>
-                      </td>
+                      {/* 14. Loading and receiving: country, port, date and where the goods are */}
+                      <td className="border-r border-slate-200 px-2 py-2 text-start align-top dark:border-slate-800"><JourneyLoadingCell journey={journey} lang={lang} /></td>
+                      <td className="border-r border-slate-200 px-2 py-2 text-start align-top dark:border-slate-800"><JourneyReceivingCell journey={journey} lang={lang} /></td>
 
                       {/* 15. Action: one three-dot menu with New Entry and View */}
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
@@ -1516,7 +1465,7 @@ export function SourceFilteredTable({
           /* Owner demo 26-Dec-2026: one line per loading — loading serial · booking no. with "Entry n / N" (hover = four serials) ·
              role-wise branch / user · goods (size · brand · HS · origin) · B/L (vessel · containers) · loaded qty / weight ·
              this loading's purchase / advance / remaining · route · remaining date · status. Importer / exporter / notify stay in View. */
-          <table data-no-cards className="w-max min-w-full border-collapse text-xs" data-testid="remaining-register">
+          <table data-no-cards className="w-full min-w-[1180px] border-collapse text-xs [&_th]:!whitespace-normal [&_td]:!whitespace-normal [&_td]:!px-1.5 [&_th]:!px-1.5" data-testid="remaining-register">
             <thead>
               <tr>
                 <th colSpan={3} className={cn(rgGroupTh, "bg-[#e0e7ff] text-slate-800 dark:bg-slate-800 dark:text-slate-100")} />
@@ -1559,6 +1508,9 @@ export function SourceFilteredTable({
                   const pf = (po.form_data?.form || {}) as Record<string, any>;
                   const g0 = (po.form_data?.goodsEntries || [])[0] || {};
                   const ent = entryOf.get(r.id);
+                  // the saved loading of this line; without it, what the remaining list itself says about it
+                  const journey = purchaseJourney(po, [lr.purchase_order_id ? lr : { id: r.loadingId, loaded_at: (lr as any).loadedAt, received_at: (lr as any).receivedAt, loading_location: (lr as any).loadingLocation, receiving_location: (lr as any).receivingLocation }], r.loadingId);
+                  const loadedDate = r.source === "local_purchase" ? r.loadDate : journey.loading.date;
                   const sup = String(po.super_admin_serial_number || pf.superAdminSerialNo || "—");
                   const cty = String(po.country_transaction_serial_number || pf.countrySerialNo || "—");
                   const brs = String(po.branch_transaction_serial_number || pf.branchSerialNo || "—");
@@ -1570,11 +1522,12 @@ export function SourceFilteredTable({
                   return (
                     <tr key={r.id} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"}>
                       <td className={rgTd}><b>{String(i + 1).padStart(2, "0")}</b></td>
-                      <td className={cn(rgTd, "whitespace-nowrap")}><b className="font-mono text-[#7c3aed]" dir="ltr">{r.loadingNo}</b><RgSub><span dir="ltr">{r.loadDate ? displayDate(r.loadDate) : "—"}</span></RgSub></td>
+                      <td className={cn(rgTd, "whitespace-nowrap")}><b className="whitespace-nowrap font-mono text-[#7c3aed]" dir="ltr">{r.loadingNo}</b><RgSub><span dir="ltr" className="whitespace-nowrap">{loadedDate ? displayDate(loadedDate) : "—"}</span></RgSub></td>
                       <td className={cn(rgTd, "whitespace-nowrap")}>
                         <RgSerial no={r.billNo} serials={[`${rl("rg.serial_super", "Super admin serial")}: ${sup}`, `${rl("rg.serial_city", "City serial")}: ${cty}`, `${rl("rg.serial_branch", "Branch serial")}: ${brs}`, `${rl("rg.col_purchase_code", "Purchase code")}: ${r.billNo}`]}
                           extra={ent ? <span className="ms-1 rounded-md bg-[#4f46e5] px-1.5 py-px text-[10.5px] font-black text-white" dir="ltr">{rl("rp.entry", "Entry")} {ent[0]} / {ent[1]}</span> : null}
                           date={displayDate(r.billDate)} />
+                        {r.source !== "local_purchase" && <JourneyPhoneNote journey={journey} lang={lang} />}
                       </td>
                       <td className={cn(rgTd, "whitespace-nowrap")}>
                         <RgBranchOrUser level={rgLevel} code={String(po.city_branch_code || po.branch_code || r.cityBranch || r.branch || "")} name={r.cityBranch || r.mainBranch || r.branch}
@@ -1595,8 +1548,8 @@ export function SourceFilteredTable({
                       <td className={cn(rgTd, rgNum)}><RgMoney value={fmt(r.loadedInvoicePC)} cur={r.purchCurr} sub={`${fmt(r.loadedInvoiceFC)} ${r.finalCurr}`} /></td>
                       <td className={cn(rgTd, rgNum)}><RgMoney tone="green" value={fmt(r.advancePaidPC)} cur={r.purchCurr} sub={`${fmt(r.advancePaidFC)} ${r.finalCurr}`} /></td>
                       <td className={cn(rgTd, rgNum)}><RgMoney tone="red" value={fmt(r.remainingPC)} cur={r.purchCurr} sub={`${fmt(r.remainingFC)} ${r.finalCurr}`} /></td>
-                      <td className={rgTd}><RgPlace country={r.loadCountry && r.loadCountry !== "—" ? localizeCountryName(r.loadCountry, lang) : undefined} port={r.loadPort} date={r.loadDate ? displayDate(r.loadDate) : undefined} /></td>
-                      <td className={rgTd}><RgPlace country={r.receiveCountry && r.receiveCountry !== "—" ? localizeCountryName(r.receiveCountry, lang) : undefined} port={r.receivePort} date={r.receiveDate ? displayDate(r.receiveDate) : undefined} /></td>
+                      {r.source === "local_purchase" ? <><td className={rgTd}><LocalPlaceCell row={po} part="loading" lang={lang} /></td><td className={rgTd}><LocalPlaceCell row={po} part="receiving" lang={lang} /></td></>
+                        : <><td className={rgTd}><JourneyLoadingCell journey={journey} lang={lang} /></td><td className={rgTd}><JourneyReceivingCell journey={journey} lang={lang} /></td></>}
                       <td className={cn(rgTd, "whitespace-nowrap")}><b dir="ltr">{r.dueDate || "—"}</b></td>
                       <td className={cn(rgTd, "min-w-[120px]")}>
                         <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-black", status === "y" ? "bg-[#d1fae5] text-[#047857]" : status === "p" ? "bg-[#fef3c7] text-[#92400e]" : "bg-[#dbeafe] text-[#1d4ed8]")}>{label(r.paymentStatus.toUpperCase())}</span>
@@ -1624,13 +1577,13 @@ export function SourceFilteredTable({
           /* ========================================================================= */
           <>
             {/* VIEW 1: ALL SOURCES (JOURNAL) */}
-            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
+            {sourceFilter === "all" && <BillPaymentTable rows={generalRows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} loadingRecords={loadingRecords} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
 
             {/* VIEW 2: PURCHASE BOOKING */}
             {sourceFilter === "purchase_booking" && activeMode === "remaining" && (
               <RemainingBookingTable rows={rows} loadingRecords={loadingRecords} dueBills={dueBills} lang={lang} onSelectOrder={onSelectOrder} onSelectLoading={onSelectLoading} />
             )}
-            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
+            {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} loadingRecords={loadingRecords} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
           </>
         )}
 
