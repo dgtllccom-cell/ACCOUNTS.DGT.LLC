@@ -7,6 +7,7 @@ import { readableAccountNo } from "@/lib/accounts/account-ref";
 import { billDetailMoney } from "@/lib/purchases/loading-bill-detail";
 import { purchaseLoadingRequest } from "@/lib/purchases/purchase-loading-document";
 
+vi.mock("@/lib/hooks/use-erp-scope", async (original) => ({ ...(await original<object>()), useErpScope: () => ({ loading: false, isSuperAdmin: true, roles: ["super_admin"], assignments: [], countryIds: [], countryBranchIds: [], cityBranchIds: [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 const PS = "dccd9d37-13d1-40d8-94c6-10a14eb0db16", SA = "fc39b994-432b-408c-bc7f-930dc99d96d4";
@@ -40,19 +41,32 @@ describe("Purchase Loading Booking: one bill", () => {
   it("lists one entry per loading with its own print, without the empty record", async () => {
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ok: true, data: {} }))) as never;
     const { PurchaseLoadingPaymentStatement } = await import("@/features/purchases/components/purchase-loading-payment-statement") as any;
-    const host = document.createElement("div"); document.body.append(host);
+    const host = document.createElement("div"); document.body.append(host); const edited = vi.fn();
     const group = { poRow: order, form: order.form_data.form, records, realRecords: records, totalContractQty: 23000, totalContractGrossWeight: 1150000, totalContractNetWeight: 1150000, totalContractAmount: 2760000, currency: "USD", totalLoadedQty: 1380 };
-    await act(async () => { createRoot(host).render(<PurchaseLoadingPaymentStatement poGroups={[["AE-001-0013", group]]} records={records} isSuperAdmin activeLang="en" lang="en" />); });
+    await act(async () => { createRoot(host).render(<PurchaseLoadingPaymentStatement poGroups={[["AE-001-0013", group]]} records={records} isSuperAdmin activeLang="en" lang="en" onEditRecord={edited} />); });
     const eye = [...host.querySelectorAll("button")].find((b) => /VIEW FULL DETAILS/i.test(b.title))!;
     await act(async () => { eye.click(); });
     const view = document.querySelector('[data-testid="loading-record-details-full"]')!;
     const text = view.textContent || "";
     expect(view.querySelectorAll('[data-testid="lrd-loading-entry"]').length).toBe(2);
-    expect(view.querySelectorAll('[data-testid="lrd-print-loading"]').length).toBe(2);
+    // ⋮ at the end of every entry; an entry of two containers has + and shows each container with its own ⋮
+    expect(view.querySelectorAll('[data-testid="lrd-loading-entry"] button[aria-label="Loading actions"]').length).toBe(2);
+    const plus = view.querySelectorAll<HTMLButtonElement>('[data-testid="lrd-expand"]'); expect(plus.length).toBe(1);
+    expect(view.querySelectorAll('[data-testid="lrd-container-row"]').length).toBe(0);
+    await act(async () => { plus[0].click(); });
+    const inner = view.querySelectorAll('[data-testid="lrd-container-row"]'); expect(inner.length).toBe(2);
+    expect(inner[0].textContent).toContain("TGHU2000184"); expect(inner[1].textContent).toContain("TGHU2000212");
+    expect(inner[0].querySelectorAll('button[aria-label="Loading actions"]').length).toBe(1);
+    await act(async () => { plus[0].closest("tr")!.querySelector<HTMLButtonElement>('button[aria-label="Loading actions"]')!.click(); });
+    const menu = document.querySelector('[data-testid="lrd-entry-menu"]')!;
+    expect(menu.querySelector('[data-testid="lrd-print-loading"]')!.textContent).toContain("2 containers");
+    expect(menu.querySelector('[data-testid="loading-doc-packing_list"]')).toBeTruthy(); expect(menu.querySelector('[data-testid="lrd-entry-delete"]')).toBeTruthy();
     expect(text).toContain("ACC-000003"); expect(text).toContain("ACC-000012");
     expect(text).not.toContain(PS); expect(text).not.toContain(SA);
     expect(text).toContain("2,760,000.00 USD"); expect(text).toContain("10,143,000.00 AED"); expect(text).toContain("552,000.00 USD");
     expect(text).not.toContain("37,275,525"); expect(text).not.toContain("10,143,000.00 USD"); expect(text).not.toContain("PENDING");
+    await act(async () => { menu.querySelector<HTMLButtonElement>('[data-testid="lrd-entry-edit"]')!.click(); });
+    expect(edited).toHaveBeenCalledWith(expect.objectContaining({ id: "PLR-00000013" }), true);
     if (process.env.SNAP) writeFileSync(process.env.SNAP, view.outerHTML);
   }, 60000);
 });

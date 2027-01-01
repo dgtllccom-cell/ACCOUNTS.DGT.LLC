@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lrd.delete_failed"
   | "cview.v_branch"
   | "cview.v_country"
   | "cview.v_global"
@@ -23341,6 +23342,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lrd.delete_failed": "The loading could not be deleted.",
   "cview.v_branch": "Branch",
   "cview.v_country": "Country",
   "cview.v_global": "Global",
@@ -61144,6 +61146,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lrd.delete_failed": "لوڈنگ حذف نہیں ہو سکی۔",
   "cview.v_branch": "برانچ",
   "cview.v_country": "ملک",
   "cview.v_global": "عالمی",
@@ -98914,6 +98917,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lrd.delete_failed": "تعذر حذف التحميل.",
   "cview.v_branch": "فرع",
   "cview.v_country": "دولة",
   "cview.v_global": "عالمي",
@@ -136685,6 +136689,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lrd.delete_failed": "بارگیری حذف نشد.",
   "cview.v_branch": "شعبه",
   "cview.v_country": "کشور",
   "cview.v_global": "جهانی",
@@ -174455,6 +174460,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lrd.delete_failed": "بارول حذف نه شول.",
   "cview.v_branch": "څانګه",
   "cview.v_country": "هېواد",
   "cview.v_global": "نړیوال",
