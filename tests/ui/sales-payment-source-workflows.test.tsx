@@ -441,3 +441,12 @@ it.each([["CR", () => CreditPage({ searchParams: Promise.resolve({ source: "loca
   if (tag === "CL") expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(true);
   expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
 });
+
+it.each([["CR", () => CreditPage({ searchParams: Promise.resolve({ source: "booking" }) })], ["CL", () => FinalPage({ searchParams: Promise.resolve({ source: "booking" }) })]] as const)("the bill number of a sales booking (%s) opens the bill page", async (tag, page) => {
+  render(await page());
+  fireEvent.click(await screen.findByRole("button", { name: `S#SB-${tag}` }));
+  const bill = await screen.findByTestId("bill-payment-screen");
+  expect(bill.textContent).toContain(`SB-${tag}`);
+  if (tag === "CL") expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(true);
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+});

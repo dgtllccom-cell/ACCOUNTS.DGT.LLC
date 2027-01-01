@@ -9,7 +9,7 @@
  * Five-language / RTL via useErpScreen("gtj") — page strings use "lptv"; all strings live in lib/i18n/ui.ts.
  */
 
-import { DEMO_CARD_COLORS, DemoCard, DemoListBar, DemoTopBar, demoGhostBtn, demoWhiteBtn } from "@/components/design/demo-kit";
+import { RecordCards, RecordSectionView, type RecordCard } from "@/components/design/record-view";
 import { CurrencyName } from "@/components/i18n/currency-name";
 import Link from "next/link";
 import { localPurchaseBillNo } from "@/lib/purchases/local-purchase-number";
@@ -30,7 +30,7 @@ import { Building2, Warehouse, Store, Ship, Globe2, PauseCircle, X, Loader2, Che
 import { stageForShippingMode } from "@/lib/purchases/local-purchase-destination";
 import { EXPORT_PLACE_PREFIX, buildTransferFlow, type FlowEvent } from "@/lib/purchases/local-purchase-transfer-flow";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
-import { KV, LocalPurchaseTransferPanel, dateFmt, qtyFmt, wtFmt } from "./local-purchase-transfer-panel";
+import { LocalPurchaseTransferPanel, dateFmt, qtyFmt, wtFmt } from "./local-purchase-transfer-panel";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 import {
   WarehouseHistoryDialog,
@@ -260,28 +260,13 @@ function Picker({
     </Field>
   );
 }
-const CARD = "min-w-0 overflow-hidden rounded-xl border border-[#dfe6f2] bg-white shadow-sm";
-const HEAD = {
-  blue: "bg-[#f1f6ff] text-[#1d4ed8]",
-  green: "bg-[#f0faf4] text-[#15803d]",
-  purple: "bg-[#f5f3ff] text-[#5b3fc4]",
-  amber: "bg-[#fffaf0] text-[#a16207]",
-  teal: "bg-[#effbfc] text-[#0e7490]",
-  plain: "bg-white text-[#13204a]",
-} as const;
 const TOP_BTN = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#cfd8e8] bg-white px-3 text-xs font-bold text-[#1b2540] hover:bg-slate-50";
 
-const TONE_COLOR: Record<keyof typeof HEAD, string> = {
-  blue: DEMO_CARD_COLORS[0], purple: DEMO_CARD_COLORS[1], teal: DEMO_CARD_COLORS[2], green: DEMO_CARD_COLORS[3], amber: DEMO_CARD_COLORS[4], plain: "#334155",
-};
-
-function Card({ title, tone, children }: { title: string; tone: keyof typeof HEAD; children: React.ReactNode }) {
-  return (
-    <DemoCard title={title} color={TONE_COLOR[tone] ?? "#334155"}>
-      <div className="text-[12.5px]">{children}</div>
-    </DemoCard>
-  );
-}
+const BAR_BTN = "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/50 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/25";
+/** A part of the white sheet: a small heading, then its content, without a box of its own. */
+const PART = "min-w-0";
+const GRID = "overflow-x-auto rounded-lg border border-[#b9c5d6]";
+const PART_HEAD = "mb-1.5 flex flex-wrap items-center gap-2 text-[13.5px] font-semibold text-[#12305c]";
 
 const money = (v: unknown) => (v == null ? "—" : fmt(v));
 const num = (v: unknown) => {
@@ -637,44 +622,75 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
     skip: { dot: "border-[#dfe6f2] bg-[#eef2f9] text-[#7a8aa8]", t: "text-[#3a4566]", tag: "bg-[#f3f6fb] text-[#5d6b88]", text: v.t("tag_skip", "Not needed"), top: "border-t-[#dfe6f2]" },
   } as const;
 
-  const th = "border border-[#e3e9f3] bg-[#f6f8fc] px-1 py-2 font-bold text-[#2a3455]";
-  const td = "border border-[#e9eef6] px-1 py-2 text-center font-semibold tabular-nums text-[#1b2540]";
+  // Everything the eight earlier cards said, in the four cards of the bill page
+  const modeText = ({ loading: v.t("t_loading", "Loading"), warehouse_transfer: v.t("t_warehouse", "Warehouse"), export: v.t("t_export", "Export") } as Record<string, string>)[stageForShippingMode(purchase.shippingMode) ?? ""] ?? purchase.shippingMode;
+  const payStatus = remaining <= 0.005 && finalCost > 0 ? v.t("pay_full", "Paid") : paid > 0 ? v.t("pay_part", "Partly paid") : v.t("pay_none", "Not paid");
+  const paidShare = finalCost > 0 ? Math.min(100, (paid / finalCost) * 100) : 0;
+  const paidPercent = remaining > 0.005 ? Math.min(99, Math.round(paidShare)) : Math.round(paidShare);
+  const unit = rows[0]?.unit && rows.every((r) => r.unit === rows[0].unit) ? ` ${rows[0].unit}` : "";
+  const cards: RecordCard[] = [
+    { title: s.tGlobal("bpe.bill_details", "Bill details"), main: voucherNo, under: `${v.t("h_date", "Voucher Date")} ${dateFmt(purchase.transferDate)}`, rows: [
+      [v.t("h_branch", "Branch"), purchase.branchName || purchase.countryName],
+      [v.t("l_type", "Transaction Type"), v.t("place_purchase", "Local Purchase")],
+      [v.t("l_contract", "Contract No."), purchase.contractNo],
+      [v.t("c_qty", "Qty"), `${qtyFmt(sum("qty"))}${unit}`],
+      [`${v.t("c_gross", "Gross Wt")} / ${v.t("c_net", "Net Wt")}`, `${qtyFmt(sum("gross"))} / ${qtyFmt(sum("net"))}`],
+      [v.t("l_from", "Loading From"), [purchase.cityName, purchase.countryName].filter(Boolean).join(", ")],
+      [v.t("l_at", "Receiving At"), lastPlace ? eventTo(lastPlace) : purchase.warehouseName],
+      [v.t("l_mode", "Transport Mode"), modeText],
+      [v.t("l_vehicle", "Vehicle / Truck No."), lastLoading?.truck || purchase.truckNo],
+    ] },
+    { title: v.t("card_cr", "Supplier Account (CR)"), c: "cr", main: purchase.salesAccountName || supplier, under: purchase.salesAccountNo, rows: [
+      [v.t("l_supplier", "Supplier Name"), supplier],
+      [v.t("l_bill", "Bill No."), purchase.manualBillNo],
+      [v.t("l_country", "Country"), purchase.originCountryName || purchase.countryName],
+      [v.t("l_currency", "Currency"), cur],
+    ] },
+    { title: v.t("card_dr", "Purchase Account (DR)"), c: "dr", main: purchase.purchaseAccountName, under: purchase.purchaseAccountNo, rows: [
+      [v.t("h_branch", "Branch"), purchase.branchName],
+      [v.t("l_country", "Country"), purchase.countryName],
+      [v.t("l_currency", "Currency"), cur],
+    ] },
+    { title: v.t("card_payment", "Payment Condition & Status"), c: "am", main: `${fmt(finalCost)} ${cur}`, under: v.t("h_amount", "Total Final Amount"), rows: [
+      [v.t("l_sub", "Sub Total"), money(subTotal)],
+      [v.t("l_vat", "VAT Total"), money(vatTotal)],
+      [v.t("l_freight", "Freight / Loading"), money(charges)],
+      [v.t("l_round", "Round Off"), Math.abs(roundOff) < 1 ? money(Math.abs(roundOff) < 0.005 ? 0 : roundOff) : "—"],
+      [v.t("l_term", "Payment Term"), purchase.paymentMode],
+      [v.t("l_paid", "Paid"), money(paid)],
+      [v.t("l_remaining", "Remaining Amount"), money(remaining)],
+      [v.t("l_pstatus", "Payment Status"), payStatus],
+    ], bar: [[v.t("l_paid", "Paid"), paidShare, "#15803d", `${paidPercent}%`]] },
+  ];
+
+  const th = "whitespace-nowrap border-e border-[#33507c] bg-[#12305c] px-2 py-1.5 text-start text-[12px] font-medium text-white last:border-e-0";
+  const td = "border-b border-e border-[#d5dde8] px-2 py-1.5 text-start text-[12px] font-semibold tabular-nums text-[#0f1b33] last:border-e-0";
 
   return (
-    <div dir={s.dir} data-testid="lptv-page" data-stage={flow.stage} className="min-h-screen bg-gradient-to-b from-[#f4f7fd] to-[#eaf0fa] pb-6 text-[#1b2540]">
-
-
-      <div className="space-y-3 p-3 sm:p-3.5">
-        <DemoTopBar
-          title={<>🚚 {v.t("title", "Local Purchase — Transfer & Verification")}</>}
-          chips={[
-            <nav key="bc" className="inline-flex flex-wrap items-center gap-x-1.5">
-              <Link href="/dashboard/purchase">{v.t("bc_purchase", "Purchase")}</Link>
-              <span className="opacity-50">|</span>
-              <Link href={listHref}>{v.t("place_purchase", "Local Purchase")}</Link>
-              <span className="opacity-50">|</span>
-              <span>{v.t("bc_transfer", "Transfer")}</span>
-            </nav>,
-          ]}
-          below={<p className="m-0 text-xs font-medium text-indigo-100">{v.t("subtitle", "Check the voucher, then move the goods to Loading, Warehouse, Export or Stock. Every transfer is saved and shown here when the bill is opened again.")}</p>}
-        >
-            <Link href={listHref} className={demoWhiteBtn}>⌕ {v.t("btn_search", "Search / Filter")}</Link>
-            <Link href={listHref} className={demoGhostBtn}><span className="rtl:rotate-180">←</span> {v.t("btn_back", "Back to List")}</Link>
-            <Link href={`/dashboard/purchase/local-purchase/${purchaseId}`} className={demoGhostBtn}>👁 {v.t("btn_voucher", "View Voucher")}</Link>
-            <button type="button" className={demoGhostBtn} onClick={() => print()}>🖨 {v.t("btn_print", "Print")}</button>
-            <JournalPrintButton
-              variant="menu"
-              title={v.t("report_title", "Transfer Report")}
-              subtitle={reportSub}
-              orientation="landscape"
-              columns={reportCols}
-              rows={history.map(toReport)}
-              countryId={purchase.countryId}
-              countryBranchId={purchase.countryBranchId}
-              cityBranchId={purchase.cityBranchId}
-            />
-            <Link href={listHref} aria-label={s.t("close", "Close")} className={demoGhostBtn}>✕</Link>
-        </DemoTopBar>
+    <div dir={s.dir} data-testid="lptv-page" data-stage={flow.stage} className="min-h-screen bg-[#e9edf4] pb-6 text-[#0f1b33]">
+      {/* owner 1-Jan-2027: the same page as the bill itself — four cards, goods, one white sheet in the middle of the screen, the transfer panel beside it */}
+      <div className="mx-auto max-w-[1500px] space-y-3 p-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-[10px] bg-[#12305c] px-2.5 py-[7px] text-white">
+          <Link href={listHref} className={`${BAR_BTN} !border-white !bg-white !text-[#12305c]`}><span className="rtl:rotate-180">←</span> {v.t("btn_back", "Back to List")}</Link>
+          <h1 className="m-0 text-sm font-bold" title={v.t("subtitle", "Check the voucher, then move the goods to Loading, Warehouse, Export or Stock. Every transfer is saved and shown here when the bill is opened again.")}>{v.t("title", "Local Purchase — Transfer & Verification")} · <bdi dir="ltr">{voucherNo}</bdi></h1>
+          <span data-testid="lptv-status" className={`me-auto rounded-md border px-2.5 py-0.5 text-xs font-semibold ${STATUS.tone}`}>{STATUS.text}</span>
+          <Link href={listHref} className={BAR_BTN}>{v.t("btn_search", "Search / Filter")}</Link>
+          <Link href={`/dashboard/purchase/local-purchase/${purchaseId}`} className={BAR_BTN}>{v.t("btn_voucher", "View Voucher")}</Link>
+          <button type="button" className={BAR_BTN} onClick={() => print()}>{v.t("btn_print", "Print")}</button>
+          <JournalPrintButton
+            className="text-[#12305c]"
+            variant="menu"
+            title={v.t("report_title", "Transfer Report")}
+            subtitle={reportSub}
+            orientation="landscape"
+            columns={reportCols}
+            rows={history.map(toReport)}
+            countryId={purchase.countryId}
+            countryBranchId={purchase.countryBranchId}
+            cityBranchId={purchase.cityBranchId}
+          />
+          <Link href={listHref} aria-label={s.t("close", "Close")} className={`${BAR_BTN} w-8 justify-center !px-0`}>✕</Link>
+        </div>
 
         {toast ? (
           <div role="status" data-testid="lptv-toast" data-kind={toast.kind}
@@ -682,49 +698,6 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
             {toast.text}
           </div>
         ) : null}
-
-        <section className={`${CARD} grid grid-cols-2 items-center gap-3 px-4 py-3 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_250px]`}>
-          {([
-            [v.t("h_voucher", "Voucher No."), voucherNo],
-            [v.t("h_date", "Voucher Date"), dateFmt(purchase.transferDate)],
-            [v.t("h_supplier", "Supplier"), supplier || "—"],
-            [v.t("h_branch", "Branch"), purchase.branchName || purchase.countryName || "—"],
-          ] as const).map(([l, val]) => (
-            <div key={l} className="min-w-0">
-              <small className="block text-[11px] font-semibold text-[#5d6b88]">{l}</small>
-              <b className="text-sm [overflow-wrap:anywhere]">{val}</b>
-            </div>
-          ))}
-          <div className="min-w-0">
-            <small className="block text-[11px] font-semibold text-[#5d6b88]">{v.t("h_status", "Transfer Status")}</small>
-            <span data-testid="lptv-status" className={`inline-block rounded-2xl border px-2.5 py-1 text-xs font-bold ${STATUS.tone}`}>{STATUS.text}</span>
-          </div>
-          <div className="min-w-0 rounded-xl border border-[#f3e2bd] bg-[#fffaf0] px-3 py-2">
-            <small className="block text-[11px] font-semibold text-[#5d6b88]">{v.t("h_amount", "Total Final Amount")}</small>
-            <b className="text-[17px] text-[#a16207]"><bdi>{cur} {fmt(finalCost)}</bdi></b>
-          </div>
-        </section>
-
-        <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="lptv-steps">
-          {steps.map((x, i) => {
-            const k = STEP[x.state];
-            return (
-              <li key={x.t} data-state={x.state} className={`min-w-0 rounded-xl border border-[#dfe6f2] border-t-4 bg-white px-3.5 py-3 shadow-sm ${k.top}`}>
-                <div className="flex items-center gap-2.5">
-                  <span className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border-2 text-[13px] font-extrabold ${k.dot}`}>{x.state === "done" ? "✓" : i + 1}</span>
-                </div>
-                <div className={`mt-2 text-[13.5px] font-extrabold ${k.t}`}>{x.t}</div>
-                <div className="mt-0.5 text-[11.5px] leading-relaxed text-[#5d6b88]">
-                  {x.m}
-                  <br />
-                  {v.t("on", "On")}: <b className="text-[#1b2540]">{dateFmt(x.e?.date)}</b> · {v.t("by", "By")}: <b className="text-[#1b2540]">{x.e?.by || "—"}</b>
-                  {i === 1 || i === 2 ? <> · {v.t("f_no", "Transfer No.")}: <b className="text-[#1b2540] [overflow-wrap:anywhere]">{x.e?.no || "—"}</b></> : null}
-                </div>
-                <span className={`mt-1 inline-block rounded-lg px-2 py-0.5 text-[10.5px] font-bold ${k.tag}`}>{k.text}</span>
-              </li>
-            );
-          })}
-        </ol>
 
         {last && !data.notPosted ? (
           <section className="flex flex-wrap items-center gap-3 rounded-xl border border-[#bfe5cf] bg-gradient-to-r from-[#effaf3] to-white px-4 py-3 rtl:bg-gradient-to-l">
@@ -767,99 +740,44 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
           </section>
         ) : null}
 
-        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_356px]">
-          <div className="order-2 min-w-0 space-y-3 xl:order-1">
-            <div className="grid gap-3 md:grid-cols-3">
-              <Card tone="blue" title={`📘 ${v.t("card_dr", "Purchase Account (DR)")}`}>
-                <KV label={v.t("l_code", "Account Code")}>{purchase.purchaseAccountNo}</KV>
-                <KV label={v.t("l_name", "Account Name")}>{purchase.purchaseAccountName}</KV>
-                <KV label={v.t("h_branch", "Branch")}>{purchase.branchName}</KV>
-                <KV label={v.t("l_currency", "Currency")}>{cur}</KV>
-              </Card>
-              <Card tone="purple" title={`📕 ${v.t("card_cr", "Supplier Account (CR)")}`}>
-                <KV label={v.t("l_code", "Account Code")}>{purchase.salesAccountNo}</KV>
-                <KV label={v.t("l_name", "Account Name")}>{purchase.salesAccountName}</KV>
-                <KV label={v.t("l_country", "Country")}>{purchase.countryName}</KV>
-                <KV label={v.t("l_currency", "Currency")}>{cur}</KV>
-              </Card>
-              <Card tone="teal" title={`🏢 ${v.t("card_supplier", "Supplier Details")}`}>
-                <KV label={v.t("l_supplier", "Supplier Name")}>{supplier}</KV>
-                <KV label={v.t("l_bill", "Bill No.")}>{purchase.manualBillNo}</KV>
-                <KV label={v.t("l_country", "Country")}>{purchase.originCountryName || purchase.countryName}</KV>
-                <KV label={v.t("l_contract", "Contract No.")}>{purchase.contractNo}</KV>
-              </Card>
+        <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="order-2 min-w-0 space-y-3.5 rounded-2xl border border-[#c9d2e0] bg-white p-3 shadow-sm sm:p-4 xl:order-1">
+            <ol className="m-0 grid list-none grid-cols-1 gap-x-4 gap-y-2 p-0 sm:grid-cols-2 xl:grid-cols-4" data-testid="lptv-steps">
+              {steps.map((x, i) => {
+                const k = STEP[x.state];
+                return (
+                  <li key={x.t} data-state={x.state} title={x.m} className={`flex min-w-0 items-start gap-2.5 border-t-[3px] pt-2 ${k.top}`}>
+                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-[11.5px] font-bold ${k.dot}`}>{x.state === "done" ? "✓" : i + 1}</span>
+                    <div className="min-w-0 text-[11.5px] leading-[17px] text-[#45536b]">
+                      <b className={`text-[13px] ${k.t}`}>{x.t}</b> <span className={`ms-1 inline-block rounded-md px-1.5 text-[10.5px] font-semibold ${k.tag}`}>{k.text}</span>
+                      {x.e ? <div>{dateFmt(x.e.date)}{x.e.by ? <> · {x.e.by}</> : null}{(i === 1 || i === 2) && x.e.no ? <> · <bdi dir="ltr" className="[overflow-wrap:anywhere]">{x.e.no}</bdi></> : null}</div> : <div>{x.m}</div>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+
+            <div className="rv cmp flat" data-testid="lptv-bill">
+              <RecordCards cards={cards} />
+              <RecordSectionView s={{ key: "goods", title: v.t("goods_title", "Goods Details"), table: {
+                cols: [[v.t("c_sr", "Sr.")], [v.t("c_goods", "Goods Name")], [v.t("c_brand", "Brand")], [v.t("c_size", "Size")], [v.t("c_hs", "HS Code")], [v.t("c_qty", "Qty"), 1], [v.t("c_per", "KG / Unit"), 1], [`${v.t("c_gross", "Gross Wt")} / ${v.t("c_net", "Net Wt")}`, 1], [v.t("c_waste", "Waste %"), 1], [v.t("c_price", "Price"), 1], [v.t("c_amount", "Amount"), 1], [v.t("c_vat", "VAT"), 1], [v.t("c_final", "Final Amount"), 1]],
+                rows: rows.map((r, i) => [i + 1, [r.name], r.brand, r.size, r.hs, [qtyFmt(r.qty), r.unit], fmt(r.per), [fmt(r.gross), fmt(r.net)], fmt(r.gross > r.net ? ((r.gross - r.net) / r.gross) * 100 : 0), fmt(r.price), fmt(r.amount), fmt(r.vat), [fmt(r.final)]]),
+              } }} />
             </div>
 
-            <section className="overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)]">
-              <DemoListBar title={<>📦 {v.t("goods_title", "Goods Details")}</>} />
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-[11px] 2xl:text-xs">
-                  <thead>
-                    <tr>
-                      {[v.t("c_sr", "Sr."), v.t("c_goods", "Goods Name"), v.t("c_hs", "HS Code"), v.t("c_brand", "Brand"), v.t("c_size", "Size"), v.t("c_qty", "Qty"), v.t("c_unit", "Unit"), v.t("c_per", "KG / Unit"), v.t("c_gross", "Gross Wt"), v.t("c_waste", "Waste %"), v.t("c_net", "Net Wt"), v.t("c_price", "Price"), v.t("c_amount", "Amount"), v.t("c_vat", "VAT"), v.t("c_final", "Final Amount")].map((h, i) => (
-                        <th key={h} className={`${th} ${i === 14 ? "!bg-[#e9f7ef] !text-[#14945a]" : ""}`}>{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r, i) => (
-                      <tr key={i}>
-                        <td className={td}>{i + 1}</td>
-                        <td className={`${td} min-w-20 !text-start`}>{r.name}</td>
-                        <td className={td}>{r.hs}</td><td className={td}>{r.brand}</td><td className={td}>{r.size}</td>
-                        <td className={td}>{qtyFmt(r.qty)}</td><td className={td}>{r.unit}</td><td className={td}>{fmt(r.per)}</td>
-                        <td className={td}>{fmt(r.gross)}</td><td className={td}>{fmt(r.gross > r.net ? ((r.gross - r.net) / r.gross) * 100 : 0)}</td><td className={td}>{fmt(r.net)}</td>
-                        <td className={td}>{fmt(r.price)}</td><td className={td}>{fmt(r.amount)}</td><td className={td}>{fmt(r.vat)}</td>
-                        <td className={`${td} !bg-[#f4fbf7] !text-[#14945a]`}>{fmt(r.final)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-[#f8faff] font-extrabold">
-                      <td className={`${td} !text-end`} colSpan={5}>{v.t("total", "Total")}</td>
-                      <td className={td}>{qtyFmt(sum("qty"))}</td><td className={td} colSpan={2} />
-                      <td className={td}>{fmt(sum("gross"))}</td><td className={td} /><td className={td}>{fmt(sum("net"))}</td><td className={td} />
-                      <td className={td}>{fmt(subTotal)}</td><td className={td}>{fmt(sum("vat"))}</td><td className={td}>{fmt(sum("final"))}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+            {ld.reports?.final?.text || purchase.remarks?.trim() ? (
+              <div className="grid gap-x-6 gap-y-3 text-[12.5px] leading-[19px] md:grid-cols-2">
+                <div className={PART}><h2 className={PART_HEAD}>{v.t("card_terms", "Terms & Conditions")}</h2><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{ld.reports?.final?.text || "—"}</p></div>
+                <div className={PART}><h2 className={PART_HEAD}>{v.t("card_remarks", "Remarks")}</h2><p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{purchase.remarks || "—"}</p></div>
               </div>
-            </section>
-
-            <div className="grid gap-3 md:grid-cols-3">
-              <Card tone="amber" title={`💰 ${v.t("card_amount", "Amount Summary")}`}>
-                <KV label={v.t("l_sub", "Sub Total")}>{money(subTotal)}</KV>
-                <KV label={v.t("l_vat", "VAT Total")}>{money(vatTotal)}</KV>
-                <KV label={v.t("l_freight", "Freight / Loading")}>{money(charges)}</KV>
-                <KV label={v.t("l_round", "Round Off")}>{Math.abs(roundOff) < 1 ? money(Math.abs(roundOff) < 0.005 ? 0 : roundOff) : "—"}</KV>
-                <KV label={v.t("l_grand", "Grand Total")}><bdi>{cur} {fmt(finalCost)}</bdi></KV>
-              </Card>
-              <Card tone="green" title={`💳 ${v.t("card_payment", "Payment Condition & Status")}`}>
-                <KV label={v.t("l_term", "Payment Term")}><bdi>{purchase.paymentMode}</bdi></KV>
-                <KV label={v.t("l_paid", "Paid")}>{money(paid)}</KV>
-                <KV label={v.t("l_remaining", "Remaining Amount")}>{money(remaining)}</KV>
-                <KV label={v.t("l_pstatus", "Payment Status")}>{remaining <= 0.005 && finalCost > 0 ? v.t("pay_full", "Paid") : paid > 0 ? v.t("pay_part", "Partly paid") : v.t("pay_none", "Not paid")}</KV>
-              </Card>
-              <Card tone="blue" title={`🚛 ${v.t("card_cond", "Loading / Transfer Conditions")}`}>
-                <KV label={v.t("l_type", "Transaction Type")}>{v.t("place_purchase", "Local Purchase")}</KV>
-                <KV label={v.t("l_from", "Loading From")}>{[purchase.cityName, purchase.countryName].filter(Boolean).join(", ")}</KV>
-                <KV label={v.t("l_mode", "Transport Mode")}>{({ loading: v.t("t_loading", "Loading"), warehouse_transfer: v.t("t_warehouse", "Warehouse"), export: v.t("t_export", "Export") } as Record<string, string>)[stageForShippingMode(purchase.shippingMode) ?? ""] ?? purchase.shippingMode}</KV>
-                <KV label={v.t("l_vehicle", "Vehicle / Truck No.")}>{lastLoading?.truck || purchase.truckNo}</KV>
-                <KV label={v.t("l_at", "Receiving At")}>{lastPlace ? eventTo(lastPlace) : purchase.warehouseName}</KV>
-              </Card>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <Card tone="plain" title={`📄 ${v.t("card_terms", "Terms & Conditions")}`}><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{ld.reports?.final?.text || "—"}</p></Card>
-              <Card tone="plain" title={`📝 ${v.t("card_remarks", "Remarks")}`}><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{purchase.remarks || "—"}</p></Card>
-            </div>
+            ) : null}
 
             {(loadingStats.entries.length > 0 || (stageForShippingMode(purchase.shippingMode) === "loading" && loadingStats.remaining > 0)) ? (
-        <section data-testid="gtj-loading-entries" className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-gradient-to-r from-[#e8f0fe] via-[#f1f5f9] to-white px-4 py-2.5">
+        <section data-testid="gtj-loading-entries" className={PART}>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <Clock className="h-4 w-4 text-[#1e4b8f]" />
-              <h2 className="text-sm font-black text-[#0f2942]">{s.tGlobal("lent.title", "New Loading Entry")}</h2>
+              <h2 className="text-[13.5px] font-semibold text-[#12305c]">{s.tGlobal("lent.title", "New Loading Entry")}</h2>
               <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">
                 {qtyFmt(loadingStats.loaded)} / {qtyFmt(loadingStats.booked)} {purchase?.quantityName || ""} · {s.tGlobal("lent.remaining", "remaining")}: {qtyFmt(loadingStats.remaining)}
               </span>
@@ -877,20 +795,20 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
             ) : null}
           </div>
 
-          <div className="overflow-x-auto">
+          <div className={loadingStats.entries.length ? GRID : "hidden"}>
             {loadingStats.entries.length > 0 ? (
               <table className="w-full border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-100/90 text-[11px] font-black text-slate-700">
-                    <th className="px-3 py-2.5 text-center">#</th>
-                    <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_loading_date", "Loading date")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.tGlobal("lent.f_truck_no", "Truck number")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("col_destination", "Destination")}</th>
-                    <th className="px-3 py-2.5 text-end">{s.t("th_qty", "Qty")}</th>
-                    <th className="px-3 py-2.5 text-end">{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
-                    <th className="px-3 py-2.5 text-center">{s.t("th_status", "Status")}</th>
-                    <th className="px-3 py-2.5 text-start">{s.t("th_note", "Note")}</th>
-                    <th className="px-3 py-2.5 text-center">{s.tGlobal("common.actions", "Actions")}</th>
+                  <tr>
+                    <th className={`${th} !text-center`}>#</th>
+                    <th className={`${th}`}>{s.tGlobal("lent.f_loading_date", "Loading date")}</th>
+                    <th className={`${th}`}>{s.tGlobal("lent.f_truck_no", "Truck number")}</th>
+                    <th className={`${th}`}>{s.t("col_destination", "Destination")}</th>
+                    <th className={`${th} !text-end`}>{s.t("th_qty", "Qty")}</th>
+                    <th className={`${th} !text-end`}>{s.t("th_net_wt_kg", "Net Wt (Kg)")}</th>
+                    <th className={`${th} !text-center`}>{s.t("th_status", "Status")}</th>
+                    <th className={`${th}`}>{s.t("th_note", "Note")}</th>
+                    <th className={`${th} !text-center`}>{s.tGlobal("common.actions", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -905,9 +823,9 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
                     const statusLabel = s.tGlobal(`lent.st_${statusKey}`, statusKey.replace("_", " "));
                     return (
                       <tr key={String(entry?.id || idx)} className="hover:bg-slate-50/80">
-                        <td className="px-3 py-2.5 text-center font-bold text-slate-700">{entry?.entryNo ?? idx + 1}</td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">{dateFmt(entry?.loadingDate || entry?.createdAt)}</td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">
+                        <td className={`${td} !text-center`}>{entry?.entryNo ?? idx + 1}</td>
+                        <td className={`${td}`}>{dateFmt(entry?.loadingDate || entry?.createdAt)}</td>
+                        <td className={`${td}`}>
                           <div>{entry?.truckNo || "—"}</div>
                           {(entry?.truckName || entry?.driverName) ? (
                             <div className="text-[11px] font-medium text-slate-500">
@@ -915,20 +833,20 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
                             </div>
                           ) : null}
                         </td>
-                        <td className="px-3 py-2.5 font-semibold text-slate-800">{describeEntryDestination(entry)}</td>
-                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                        <td className={`${td}`}>{describeEntryDestination(entry)}</td>
+                        <td className={`${td} !text-end`}>
                           {qtyFmt(entry?.loadedQuantity)} {entry?.quantityName || purchase?.quantityName || ""}
                         </td>
-                        <td className="px-3 py-2.5 text-end font-black tabular-nums text-slate-900">
+                        <td className={`${td} !text-end`}>
                           {fmt(entry?.netWeight ?? 0)}
                         </td>
-                        <td className="px-3 py-2.5 text-center">
+                        <td className={`${td} !text-center`}>
                           <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
                             {statusLabel}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 font-medium text-slate-700">{entry?.remarks || "—"}</td>
-                        <td className="px-3 py-2.5 text-center">
+                        <td className={`${td}`}>{entry?.remarks || "—"}</td>
+                        <td className={`${td} !text-center`}>
                           <button
                             type="button"
                             data-testid="gtj-edit-loading-btn"
@@ -960,9 +878,9 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
               <a href="/dashboard/purchase/purchase-transit-lane" className="rounded-lg border border-current px-2.5 py-1 text-[11px] font-bold" data-testid="lptv-expense-bills-link">{v.t("exp_bills_tx", "Expense Bills (TX)")}</a>
             </div>
 
-            <section className="scroll-mt-4 overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)]" ref={historyRef} data-testid="lptv-history">
-              <DemoListBar title={<>🕘 {v.t("hist_title", "Transfer History")}</>} suffix={v.t("hist_hint", "Every transfer of this bill is saved here — nothing is lost when the bill is reopened.")} count={history.length} />
-              <div className="overflow-x-auto">
+            <section className="min-w-0 scroll-mt-4" ref={historyRef} data-testid="lptv-history">
+              <h2 className={PART_HEAD} title={v.t("hist_hint", "Every transfer of this bill is saved here — nothing is lost when the bill is reopened.")}>{v.t("hist_title", "Transfer History")} <span className="rounded-full bg-[#e8eefc] px-2 text-xs text-[#1d4ed8]">{history.length}</span></h2>
+              <div className={GRID}>
                 <table className="w-full border-collapse text-[11px] 2xl:text-xs">
                   <thead><tr><th className={th}>#</th>{reportCols.map((c) => <th key={c.key} className={th}>{c.label}</th>)}</tr></thead>
                   <tbody>
@@ -1018,15 +936,17 @@ export function GoodsTransferJournalView({ purchaseId, lang, warehouseEntry }: {
 
             {/* PR #491: the server ties every dispatch / receipt / correction / reversal to the original lot, so available + in transit never changes. */}
             {transferClosed ? null : (
+              <div className="[&>aside>div:first-child]:border-0 [&>aside>div:first-child]:bg-transparent [&>aside>div:first-child]:p-0 [&>aside>div:first-child]:text-[13.5px] [&>aside>div:first-child]:text-[#12305c] [&>aside>div]:px-0 [&>aside]:rounded-none [&>aside]:border-0 [&>aside]:shadow-none">
               <WarehouseTransferPanel
                 key={`${purchaseId}:${warehouseEntry?.lotId ?? ""}:${warehouseEntry?.warehouseId ?? ""}`}
                 s={s} data={data} purchaseId={purchaseId} voucherNo={voucherNo} write={api}
                 onDone={finishWarehouseAction} onReload={load} refreshing={loading} warehouseEntry={warehouseEntry}
               />
+              </div>
             )}
             {listedTransfers.length ? (
-              <section className={CARD} data-testid="gtj-warehouse-transfers">
-                <div className="overflow-x-auto">
+              <section className={PART} data-testid="gtj-warehouse-transfers">
+                <div className={GRID}>
                   <table className="w-full border-collapse text-[11px] 2xl:text-xs">
                     <thead><tr>
                       <th className={th}>{s.t("col_no", "No.")}</th>

@@ -74,7 +74,9 @@ export const parseAmount = (value: string) => {
 
 export function statusOf(bill: Pick<BillPaymentBill, "total" | "paid" | "balance">) {
   const percent = bill.total > 0 ? Math.min(100, (bill.paid / bill.total) * 100) : 0;
-  return { percent: round(percent, 1), state: bill.paid <= 0 ? "unpaid" : bill.balance <= 0.01 ? "paid" : "partly" } as const;
+  const state = bill.paid <= 0 ? "unpaid" as const : bill.balance <= 0.01 ? "paid" as const : "partly" as const;
+  // a bill that still owes a few fils is never called 100% paid
+  return { percent: state === "partly" ? Math.min(99.9, round(percent, 1)) : round(percent, 1), state };
 }
 
 /** Balance after each entry, oldest first (payments of one day by their serial), in the bill's own currency. */

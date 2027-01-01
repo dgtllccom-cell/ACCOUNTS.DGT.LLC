@@ -37,7 +37,7 @@ export interface SourceFilteredTableProps {
   counts: { all: number; booking: number; local: number };
   lang: LanguageCode;
   onSelectOrder: (orderId: string) => void;
-  onOpenFullBill: (row: any) => void;
+  onOpenFullBill: (row: any, loadingId?: string) => void;
   onPrintStatement: (row: any) => void;
   onInvoice?: (row: any) => void;
   /** the whole bill with its payments and loadings, as one document */
@@ -1598,7 +1598,7 @@ export function SourceFilteredTable({
                           lang={lang}
                           canTransfer={r.paymentStatus === "Fully Paid" || r.remainingPC <= 0.05}
                           transferHref={transferHrefFor(r.rawRow, r.rawLoading)}
-                          onView={() => onOpenFullBill(r.rawRow || r)}
+                          onView={() => onOpenFullBill(r.rawRow || r, r.loadingId)}
                           onEditEntry={() => { if (r.source === "purchase_booking" && onSelectLoading) onSelectLoading(r.orderId, r.loadingId); else onSelectOrder(r.orderId); }}
                           onJournal={() => { if (r.source === "purchase_booking" && onSelectLoading) onSelectLoading(r.orderId, r.loadingId); else onSelectOrder(r.orderId); }}
                           onPrint={() => onPrintStatement(r.rawRow || r)}

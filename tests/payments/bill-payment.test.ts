@@ -46,6 +46,8 @@ describe("bill payment figures", () => {
     const rows = withBalances([{ date: "2026-12-17", amount: 7830000 }, { date: "2026-12-16", amount: 50000 }], 20250000);
     expect(rows.map((row) => row.balance)).toEqual([20200000, 12370000]);
     expect(statusOf({ total: 20250000, paid: 7880000, balance: 12370000 })).toEqual({ percent: 38.9, state: "partly" });
+    // half a dirham left is not 100% paid
+    expect(statusOf({ total: 367517.5, paid: 367517, balance: 0.5 })).toEqual({ percent: 99.9, state: "partly" });
   });
   it("says what stops a save", () => {
     expect(entryProblems({ amount: "", rate: "78.3", needsRate: true, accountId: "", balance: 10 })).toEqual(["account", "amount"]);
