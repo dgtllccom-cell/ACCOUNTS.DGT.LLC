@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingBillMoney } from "@/lib/purchases/booking-bill-money";
 import { PageStripActions } from "@/components/layout/page-strip-actions";
 import { DemoListBar } from "@/components/design/demo-kit";
 import { newIdempotencyKey } from "@/lib/api/idempotency-client";
@@ -472,19 +473,11 @@ function stockStage(row: PurchaseReport) {
 }
 
 function advancePayment(row: PurchaseReport) {
-  const real = Number(row.advancePaid ?? row.advance_paid ?? row.advanceAmount ?? 0)
-    + Number(row.remaining_paid ?? row.remainingPaid ?? 0);
-  if (real) return real;
-  if (row.paymentStatus?.toLowerCase().includes("full") || row.paymentStatus?.toLowerCase().includes("paid")) {
-    return row.totalPurchaseAmount;
-  }
-  return 0;
+  return bookingBillMoney(row).paid;
 }
 
 function remainingPayment(row: PurchaseReport) {
-  const real = Number(row.remaining_due ?? row.remainingDue ?? row.remainingBalance ?? NaN);
-  if (!Number.isNaN(real)) return Math.max(0, real);
-  return Math.max(0, Number(row.totalPurchaseAmount || 0) - advancePayment(row));
+  return bookingBillMoney(row).due;
 }
 
 // No per-container records reach this dashboard (Loading / Receiving keeps them); it used to invent container numbers, seals
@@ -801,9 +794,6 @@ function DashboardSummaryHeaderBody({
       const purchaseCurrency = String(row.currency || row.form_data?.form?.currencyType || row.form_data?.form?.purchaseCurrency || "USD").toUpperCase();
 
       const purchaseAmt = parseNumber(row.totalPurchaseAmount || row.purchaseAmount || 0);
-      const exRateRaw = parseNumber((row as any).exchange_rate || row.form_data?.form?.exchangeRate || row.form_data?.goodsEntries?.[0]?.exchangeRate || row.form_data?.goodsEntries?.[0]?.rate2 || 1);
-      const exRate = exRateRaw > 0 ? exRateRaw : 1;
-      const finalTotal = purchaseAmt * exRate;
 
       const isPosted = row.status === "Posted"
         || (row as any).ledgerPostingStatus === "Posted"
@@ -817,8 +807,9 @@ function DashboardSummaryHeaderBody({
         || (row as any).ledgerPostingStatus === "Transferred"
         || (row as any).ledger_posting_status === "Transferred";
 
-      const transferredLC = isPosted ? finalTotal : 0;
-      const remainingLC = isPosted ? 0 : finalTotal;
+      const bill = bookingBillMoney(row), finalTotal = bill.final;
+      const transferredLC = bill.paidFinal;
+      const remainingLC = bill.dueFinal;
 
       const rowDateRaw = row.bookingDate || row.purchaseDate || row.createdAt;
       const rowDate = rowDateRaw ? new Date(rowDateRaw).getTime() : 0;
@@ -2249,7 +2240,8 @@ export function PurchaseOrderManagementDashboard() {
                   const isExpanded = expandedTableCountries[countryName] ?? true;
 
                   // Calculate totals for master row
-                  const groupTotalPurch = group.rows.reduce((sum, r) => sum + Number(r.purchaseAmount || r.totalPurchaseAmount || 0), 0);
+                  // a PKR bill and a USD bill are never added together: one line for each currency
+                  const groupTotals = [...group.rows.reduce((map, r) => { const m = bookingBillMoney(r); return map.set(m.currency, (map.get(m.currency) ?? 0) + m.total); }, new Map<string, number>())];
                   const groupFinalAmt = group.rows.reduce((sum, r) => {
                     const exchangeRate = Number(r.form_data?.goodsEntries?.[0]?.exchangeRate || r.form_data?.goodsEntries?.[0]?.rate2 || r.exchange_rate || r.form_data?.form?.exchangeRate || 0);
                     let finalAmt = r.form_data?.goodsEntries?.length > 0 ? r.form_data.goodsEntries.reduce((s: number, g: any) => s + Number(g.finalAmount || 0), 0) : Number(r.finalAmount || 0);
@@ -2274,7 +2266,7 @@ export function PurchaseOrderManagementDashboard() {
                           </div>
                         </td>
                         <td className="px-2 py-3 font-black font-mono text-[11px] text-end" dir="ltr">
-                          <span className="block text-emerald-700 dark:text-emerald-400">{groupTotalPurch.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {defaultCurrency}</span>
+                          {groupTotals.map(([cur, sum]) => <span key={cur} className="block text-emerald-700 dark:text-emerald-400">{sum.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {cur}</span>)}
                           <span className="block text-blue-700 dark:text-blue-400">{groupFinalAmt.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} {localCurrencyLabel}</span>
                         </td>
                         <td colSpan={8} className="px-4 py-3 text-end">
@@ -2463,10 +2455,11 @@ export function PurchaseOrderManagementDashboard() {
                         </td>
                         <td className={cn(rgTd, rgNum)}>
                           {(() => {
-                            const base = purchaseAmt || totalAmt; const pct = Number(invoicePercent) > 0 ? Number(invoicePercent) / 100 : 0;
-                            if (!(base > 0)) return "—";
-                            return <RgMoney tone="red" value={(base * (1 - pct)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cur={purchaseCurrency}
-                              sub={finalAmt > 0 ? `${(finalAmt * (1 - pct)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${localCur}` : undefined} />;
+                            // what is really left after every payment, not the agreed percentage
+                            const bill = bookingBillMoney(row);
+                            if (!(bill.total > 0)) return "—";
+                            return <RgMoney tone={bill.due > 0 ? "red" : "green"} value={bill.due.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cur={purchaseCurrency}
+                              sub={bill.final > 0 ? `${bill.dueFinal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${localCur}` : undefined} />;
                           })()}
                         </td>
                         <td className={cn(rgTd, "whitespace-nowrap")}><b>{translateHeader(activeLang, payCondition)}</b></td>

@@ -1026,7 +1026,7 @@ export function SalesBookingGlobalRegisterView({
         )}
 
         <div className="overflow-x-auto">
-          <table className={cn("text-xs", isLocalSalesPage ? "w-full min-w-[1100px] table-fixed" : "w-full")} data-sales-global-table={isLocalSalesPage ? undefined : ""}>
+          <table className={cn("text-xs", isLocalSalesPage ? "w-full min-w-[1320px] table-fixed" : "w-full")} data-sales-global-table={isLocalSalesPage ? undefined : ""}>
             {isLocalSalesPage && (
               // Fixed lanes so every column lines up row after row (accounts, goods, amounts, status).
               <colgroup>
@@ -1202,7 +1202,7 @@ export function SalesBookingGlobalRegisterView({
                           <button
                             type="button"
                             onClick={() => openEditOrder(r.id)}
-                            className="font-mono text-xs font-black text-blue-700 hover:underline dark:text-blue-400 cursor-pointer inline-flex items-center gap-1.5"
+                            className="font-mono text-xs font-black text-blue-700 hover:underline dark:text-blue-400 cursor-pointer inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
                           >
                             <span>{billNo}</span>
                             {isLocal && (
@@ -1246,7 +1246,7 @@ export function SalesBookingGlobalRegisterView({
                       </td>}
 
                       {/* 3. Location: Country, Branch, City stacked */}
-                      {lcOn(2) && <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
+                      {lcOn(2) && <td className="px-3 py-2 border-r border-slate-100 dark:border-slate-800">
                         <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1 leading-tight">
                           <span>{getCountryFlag(r.countryName)}</span>
                           <span>{shortenCountry(r.countryName)}</span>
@@ -1367,7 +1367,7 @@ export function SalesBookingGlobalRegisterView({
                       {/* 9. Consolidated Payment & Transfer Status */}
                       {lcOn(8) && <td className="px-3 py-2 text-center border-r border-slate-100 dark:border-slate-800 whitespace-nowrap">
                         <div className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800 capitalize">
-                          {r.paymentStatus || "Pending"}
+                          {/^(completed|paid|fully_paid)$/i.test(String(r.paymentStatus)) ? t(lang as never, "paytrack.status_fully_paid", "Fully Paid") : /partial/i.test(String(r.paymentStatus)) ? t(lang as never, "paytrack.status_partially_paid", "Partially Paid") : t(lang as never, "lpr.st_unpaid", "Not paid yet")}
                         </div>
                         <div className="mt-1">
                           {transferred ? (

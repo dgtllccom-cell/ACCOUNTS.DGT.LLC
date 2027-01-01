@@ -63,11 +63,12 @@ import {
   resolvePurchaseBookingPaymentEntryDestination,
 } from "@/lib/services/purchase-booking-transfer-routing";
 import { normalizeCanonicalCountryName } from "@/lib/purchase-ui/country-name";
+import { bookingBillMoney, bookingPaid } from "@/lib/purchases/booking-bill-money";
 
 /** Same split the Booking Status card always used: completed (or fully paid) / partly paid / pending. */
 function bookingPayState(r: any): "completed" | "partial" | "pending" {
   const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
-  const paidAmt = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
+  const paidAmt = bookingPaid(r);
   const st = String(r.status || "").toLowerCase();
   if (st === "completed" || st === "posted" || st === "received" || st === "transferred" || (purchAmt > 0 && paidAmt >= purchAmt - 0.05)) return "completed";
   return paidAmt > 0.05 ? "partial" : "pending";
@@ -291,7 +292,7 @@ export function PurchaseBookingGlobalRegisterView({
     filteredRows.forEach((r) => {
       const cur = String(r.currency || "USD").toUpperCase();
       const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
-      const paidAmt = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
+      const paidAmt = bookingPaid(r);
 
       purchaseByCur[cur] = (purchaseByCur[cur] || 0) + purchAmt;
       paidByCur[cur] = (paidByCur[cur] || 0) + paidAmt;
@@ -329,7 +330,7 @@ export function PurchaseBookingGlobalRegisterView({
 
     filteredRows.forEach((r) => {
       const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
-      const paidAmt = Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
+      const paidAmt = bookingPaid(r);
       const st = String(r.status || "").toLowerCase();
 
       if (st === "completed" || st === "posted" || st === "received" || st === "transferred" || (purchAmt > 0 && paidAmt >= purchAmt - 0.05)) {
@@ -378,9 +379,9 @@ export function PurchaseBookingGlobalRegisterView({
       const fxOperator = billFxOperator(r.form_data);
       const purchAmt = Number(r.purchaseAmount || r.totalPurchaseAmount || 0);
       const finalAmt = r.finalAmount == null ? toBaseAmount(purchAmt, exRate, fxOperator) : Number(r.finalAmount);
-      const paidPC = Number(r.advance_paid || form.advancePaid || 0) + Number(r.remaining_paid || form.remainingPaid || 0);
+      const paidPC = bookingPaid(r);
       const balPC = Math.max(0, purchAmt - paidPC);
-      const balFC = balPC * exRate;
+      const balFC = toBaseAmount(balPC, exRate, fxOperator);
 
       totalQty += Number(r.quantity || form.totalQuantity || 0);
       totalGrossKg += Number(r.totalGrossWeight || form.grossWeight || 0);
@@ -549,18 +550,15 @@ export function PurchaseBookingGlobalRegisterView({
   const regLines = useMemo<RegLine[]>(() => filteredRows.map((r) => {
     const form = r.form_data?.form || {};
     const code = (v: unknown) => { const c = String(v ?? "").trim().toUpperCase().split(/\s+/)[0]; return /^[A-Z]{3}$/.test(c) ? c : null; };
-    const rate = Number(r.exchange_rate || form.exchangeRate || 1) || 1;
-    const purch = Number(r.purchaseAmount ?? r.totalPurchaseAmount ?? 0) || 0;
-    const paidPC = (Number(r.advance_paid) || 0) + (Number(r.remaining_paid) || 0);
-    const saved = r.finalAmount;
+    const bill = bookingBillMoney(r);
     return {
       country: bookingCountryKey(r.countryName),
       branch: r.branchName && r.branchName !== "-" ? String(r.branchName) : "—",
       group: formatPaymentAction(r).mode,
       currency: code(r.finalCurrency) ?? code(form.secondaryCurrency),
-      amount: saved != null && String(saved).trim() !== "" ? Number(saved) || 0 : purch * rate,
-      paid: paidPC * rate,
-      isPaid: purch > 0 && paidPC >= purch - 0.05,
+      amount: bill.final,
+      paid: bill.paidFinal,
+      isPaid: bill.state === "completed",
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [filteredRows]);
@@ -670,8 +668,8 @@ export function PurchaseBookingGlobalRegisterView({
         `"${(form.receivingCountry || "").replace(/"/g, '""')}"`,
         `"${(form.receivingPort || "").replace(/"/g, '""')}"`,
         `"${formatDashDate(form.receivingDate)}"`,
-        Number(r.advance_paid || 0).toFixed(2),
-        Number(r.remaining_due || 0).toFixed(2),
+        bookingBillMoney(r).paid.toFixed(2),
+        bookingBillMoney(r).due.toFixed(2),
         `"${r.status || ""}"`,
       ].join(",");
     });

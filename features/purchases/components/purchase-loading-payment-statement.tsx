@@ -261,7 +261,7 @@ export function PurchaseLoadingPaymentStatement({
       // goods lines' finalAmount are already converted: showing them as USD and multiplying again made 2,760,000 USD read 10,143,000.
       const bill = billDetailMoney(poRow, { purchaseCurrencyFallback: purchaseCurrency, finalCurrencyFallback: financeCurrency });
       const purchaseTotal = bill.total ?? 0;
-      const purchasePaid = Number(poRow.advance_paid || 0) + Number(poRow.remaining_paid || 0);
+      const purchasePaid = Number(poRow.advance_paid || 0) + Number(poRow.remaining_paid || 0) + Number(poRow.credit_amount || 0);
       const purchaseRemaining = Math.max(0, purchaseTotal - purchasePaid);
       const toFinal = purchaseTotal > 0 && bill.final != null ? bill.final / purchaseTotal : bill.rate;
       const financeTotal = purchaseTotal * toFinal;

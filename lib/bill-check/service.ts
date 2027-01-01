@@ -211,7 +211,10 @@ async function parties(sql: Sql, row: BoardRow, form: Any, posted: { dr?: Accoun
   const dr = party(drAccount, sales ? customer : { name: form.purchaseCompanyName }), cr = party(crAccount, sales ? seller : {});
   const [own] = await sql`select coalesce(nullif(b.branding_company_name, ''), c.legal_name, c.name) as name from public.city_branches b left join public.companies c on c.id = b.company_id and c.deleted_at is null
     where b.id::text = ${row.branchId} limit 1` as Any[];
-  return { dr, cr, company: first(own?.name, sales ? cr.company : dr.company) };
+  // our own side carries the branch's company when its account names none (the payment page already shows it)
+  const ours = sales ? cr : dr, company = first(own?.name, ours.company);
+  ours.company = ours.company || company;
+  return { dr, cr, company };
 }
 
 /* ---------------------------------------------------------------- the bill */
