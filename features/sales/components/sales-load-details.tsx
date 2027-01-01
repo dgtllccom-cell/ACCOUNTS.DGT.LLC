@@ -119,10 +119,13 @@ export function SalesLoadDetails({ order, records, canLoad, canManage, financial
   };
 
   const openLine = order.goods.find((g) => (remainingByLine(order.goods, records).get(g.line) ?? 0) > 1e-8)?.line ?? order.goods[0]?.line ?? 0;
-  const focusPanel = () => setTimeout(() => {
+  // the waiting timers end with the screen, so nothing is set on a screen that is already closed
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const focusPanel = () => timers.current.push(setTimeout(() => {
     panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    setHighlight(true); setTimeout(() => setHighlight(false), 1600);
-  }, 30);
+    setHighlight(true); timers.current.push(setTimeout(() => setHighlight(false), 1600));
+  }, 30));
   const startNewLoading = (from?: LoadingRecord) => {
     if (!canLoad || totals.remaining <= 1e-8) return;
     const base: LoadStep1 = from ? copyShipping(from.details, today(), from.received_date) : {
