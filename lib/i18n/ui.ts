@@ -2,6 +2,12 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "lrd.gross_net_tare"
+  | "lrd.w_gross"
+  | "lrd.w_net"
+  | "lrd.w_tare"
+  | "lrd.c_amount"
+  | "lrd.c_paid"
   | "lrd.c_loading_no"
   | "lrd.delete_failed"
   | "cview.v_branch"
@@ -23387,6 +23393,12 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "lrd.gross_net_tare": "Gross · Net · Tare (kg)",
+  "lrd.w_gross": "Gross",
+  "lrd.w_net": "Net",
+  "lrd.w_tare": "Tare",
+  "lrd.c_amount": "Amount of this loading",
+  "lrd.c_paid": "Paid",
   "lrd.c_loading_no": "Loading no.",
   "lrd.delete_failed": "The loading could not be deleted.",
   "cview.v_branch": "Branch",
@@ -61249,6 +61261,12 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "lrd.gross_net_tare": "کل · خالص · ٹیئر (کلو)",
+  "lrd.w_gross": "کل وزن",
+  "lrd.w_net": "خالص وزن",
+  "lrd.w_tare": "ٹیئر",
+  "lrd.c_amount": "اس لوڈنگ کی رقم",
+  "lrd.c_paid": "ادا شدہ",
   "lrd.c_loading_no": "لوڈنگ نمبر",
   "lrd.delete_failed": "لوڈنگ حذف نہیں ہو سکی۔",
   "cview.v_branch": "برانچ",
@@ -99078,6 +99096,12 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "lrd.gross_net_tare": "الإجمالي · الصافي · الفارغ (كغ)",
+  "lrd.w_gross": "الإجمالي",
+  "lrd.w_net": "الصافي",
+  "lrd.w_tare": "الفارغ",
+  "lrd.c_amount": "مبلغ هذا التحميل",
+  "lrd.c_paid": "المدفوع",
   "lrd.c_loading_no": "رقم التحميل",
   "lrd.delete_failed": "تعذر حذف التحميل.",
   "cview.v_branch": "فرع",
@@ -136908,6 +136932,12 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "lrd.gross_net_tare": "ناخالص · خالص · تاره (کیلو)",
+  "lrd.w_gross": "ناخالص",
+  "lrd.w_net": "خالص",
+  "lrd.w_tare": "تاره",
+  "lrd.c_amount": "مبلغ این بارگیری",
+  "lrd.c_paid": "پرداخت‌شده",
   "lrd.c_loading_no": "شماره بارگیری",
   "lrd.delete_failed": "بارگیری حذف نشد.",
   "cview.v_branch": "شعبه",
@@ -174737,6 +174767,12 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "lrd.gross_net_tare": "ټول · خالص · تاره (کیلو)",
+  "lrd.w_gross": "ټول وزن",
+  "lrd.w_net": "خالص وزن",
+  "lrd.w_tare": "تاره",
+  "lrd.c_amount": "د دې بارولو پیسې",
+  "lrd.c_paid": "ورکړل شوي",
   "lrd.c_loading_no": "د بارولو شمېره",
   "lrd.delete_failed": "بارول حذف نه شول.",
   "cview.v_branch": "څانګه",

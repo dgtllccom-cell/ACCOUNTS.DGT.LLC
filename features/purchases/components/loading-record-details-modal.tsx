@@ -20,7 +20,8 @@ import { printStore } from "@/lib/store/print-store";
 import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { readableAccountNo } from "@/lib/accounts/account-ref";
-import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { billDetailMoney, groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
+import { loadingPaidAmounts, useLoadingPay } from "@/lib/purchases/loading-pay";
 import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { purchaseLoadingRequest } from "@/lib/purchases/purchase-loading-document";
 import { LsHead, LsMoney3, LsMoney3Head, LsQty, LsSub, LsWeight, fmt2, fmtN, lsBtn, lsG1, lsGroupTh, lsTable, lsTd, lsTdN } from "./loading-statement-chrome";
@@ -35,6 +36,7 @@ export type LoadingRecordDetailsData = {
   financeTotal: number; financePaid: number; financeRemaining: number; financeCurrency: string;
   supplierName: string; buyerName: string; goodsName: string; brand: string; size: string;
   form: any; goods: any[]; realRecords: any[]; primaryRecord: any;
+  /** the bill itself, for the money of each loading */ poRow?: any;
 };
 export type LoadingRecordDetailsMoney = { purchaseCurrency: string; finalCurrency: string; whole: Three; loaded: Three; balance: Three };
 
@@ -47,12 +49,14 @@ const loadingDay = (rec: any) => String(rec?.report_payload?.loadingDate || rec?
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 
 // two values that belong together share a column (owner, 1 Jan 2027), so the whole table stands on the screen
-const COLS = ["no", "entry", "bl", "goods", "qty", "weight", "tare", "cur", "date", "port", "status"] as const;
+const COLS = ["no", "entry", "bl", "goods", "qty", "amount", "paid", "left", "date", "port", "status"] as const;
 type ColKey = (typeof COLS)[number];
+/** sub = one or more lines under the main value */
 type Cell = [main: string, sub: string];
 type Cells = Record<ColKey, Cell>;
 type Entry = { key: string; no: number; whole: Cells; rows: { key: string; v: Cells }[] };
-const NUMERIC: ColKey[] = ["qty", "weight", "tare"];
+const MONEY: ColKey[] = ["amount", "paid", "left"];
+const NUMERIC: ColKey[] = ["qty", "amount", "paid", "left"];
 
 export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, onOpenEntry }: {
   lang: string; row: LoadingRecordDetailsData; money: LoadingRecordDetailsMoney; onClose: () => void; onEdit?: () => void;
@@ -73,12 +77,12 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
 
   const head: Record<ColKey, Cell> = {
     no: ["#", ""], entry: [tt("lrd.c_loading_no", "Loading no."), `${tt("lrd.c_container", "Container no.")} · ${tt("lrd.c_seal", "Seal no.")}`], bl: [tt("lrd.c_bl", "B/L no."), tt("lrd.c_vessel", "Vessel")],
-    goods: [tt("lrd.c_goods", "Goods name"), tt("lrd.size_brand", "Size · Brand")], qty: [tt("lrd.c_loaded_qty", "Loaded qty"), tt("lrd.c_unit", "Unit")],
-    weight: [tt("lrd.c_gross", "Gross wt (kg)"), tt("lrd.c_net", "Net wt (kg)")], tare: [tt("lrd.c_tare", "Tare wt (kg)"), ""], cur: [tt("lrd.c_pcur", "Purch. currency"), tt("lrd.c_fcur", "Final currency")],
+    goods: [tt("lrd.c_goods", "Goods name"), tt("lrd.size_brand", "Size · Brand")], qty: [tt("lrd.c_loaded_qty", "Loaded qty"), tt("lrd.gross_net_tare", "Gross · Net · Tare (kg)")],
+    amount: [tt("lrd.c_amount", "Amount of this loading"), tt("lsx.col_amt3_sub", "Purchase · Final")], paid: [tt("lrd.c_paid", "Paid"), tt("lsx.col_amt3_sub", "Purchase · Final")], left: [tt("lsx.col_remaining", "Remaining"), tt("lsx.col_amt3_sub", "Purchase · Final")],
     date: [tt("lrd.c_loading_date", "Loading date"), tt("jbc.receiving_date", "Receiving date")], port: [tt("lrd.c_loading_port", "Loading port"), tt("lrd.c_warehouse", "Warehouse")], status: [tt("common.status", "Status"), ""],
   };
   const defs: ColumnDef[] = COLS.map((k) => ({ key: k, label: head[k].filter(Boolean).join(" / "), locked: k === "no" || k === "entry" }));
-  const cols = useColumnPrefs("loading-record-details-entries", defs);
+  const cols = useColumnPrefs("loading-record-details-money", defs);
   const shown = COLS.filter((k) => cols.isOn(k));
 
   const form = row.form || {};
@@ -88,6 +92,11 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
   /** one entry per loading (its containers share a loading no. / B/L and date), oldest first */
   const loadings = useMemo(() => groupLoadingEntries(records)
     .sort((a, b) => loadingDay(a.rows[0]).localeCompare(loadingDay(b.rows[0]))), [records]);
+  // the money of each loading and of each container, with the figures of the loading history (quantity share; paid and left as really paid)
+  const pay = useLoadingPay(row.poNo), po = row.poRow ?? (Array.isArray(pr.purchase_orders) ? pr.purchase_orders[0] : pr.purchase_orders);
+  const billMoney = billDetailMoney(po, { purchaseCurrencyFallback: row.purchaseCurrency, finalCurrencyFallback: row.financeCurrency, totalQty: row.contractQty });
+  const both = (a: number | null, b: number | null): Cell => (a == null ? ["", ""] : [`${fmt2(a)} ${billMoney.purchaseCurrency}`, b == null || !billMoney.finalCurrency || billMoney.finalCurrency === billMoney.purchaseCurrency ? "" : `${fmt2(b)} ${billMoney.finalCurrency}`]);
+  const moneyOf = (ids: string[], qty: number) => { const a = loadingPaidAmounts(billMoney, pay, ids, qty); return { amount: both(a.purchase, a.final), paid: both(a.paid, a.paidFinal), left: both(a.remaining, a.remainingFinal) }; };
   const entries = loadings.map((g, gi): Entry => {
     const list = g.rows.map((rec: any) => {
       const p = rec.report_payload || {}, gross = Number(rec.gross_weight || p.grossWeight || 0), tare = Number(rec.tare_weight || p.tareWeight || 0);
@@ -100,7 +109,8 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
     const cells = (xs: One[], no: string, entry: Cell): Cells => ({
       no: [no, ""], entry, bl: [all(xs, (x) => x.rec.bl_number || x.p.blNumber), all(xs, (x) => x.rec.vessel_name || x.p.vesselName)],
       goods: [all(xs, (x) => x.p.goodsName || x.rec.goods_name || row.goodsName), all(xs, (x) => [nr(x.p.size || row.size), nr(x.p.brand || row.brand)].filter(Boolean).join(" · "))],
-      qty: [sum(xs, "qty"), nr(row.unit)], weight: [sum(xs, "gross"), sum(xs, "net")], tare: [sum(xs, "tare"), ""], cur: [row.purchaseCurrency, row.financeCurrency],
+      qty: [`${sum(xs, "qty")} ${nr(row.unit)}`.trim(), `${tt("lrd.w_gross", "Gross")} ${sum(xs, "gross")} · ${tt("lrd.w_net", "Net")} ${sum(xs, "net")}${xs.some((x) => x.tare > 0) ? `\n${tt("lrd.w_tare", "Tare")} ${sum(xs, "tare")}` : ""}`],
+      ...moneyOf(xs.map((x) => String(x.rec.id)), xs.reduce((n, x) => n + x.qty, 0)),
       date: [all(xs, (x) => dmy(loadingDay(x.rec))), all(xs, (x) => dmy(String(x.p.receivingDate || x.rec.expected_arrival_date || row.form?.receivedDate || "").slice(0, 10)))],
       port: [all(xs, (x) => x.rec.loading_location || x.p.loadingPort), all(xs, (x) => x.rec.receiving_location || x.p.warehouse)],
       status: [all(xs, (x) => String(x.rec.loading_status || "").replace(/_/g, " ").toUpperCase()), ""],
@@ -272,12 +282,12 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, o
                   ) : entries.map((e, gi) => {
                     const recs = loadings[gi].rows, isOpen = Boolean(open[e.key]), act = "sticky end-0 z-[1] text-center align-middle";
                     const cell = (k: ColKey, [main, sub]: Cell, whole: boolean) => (
-                      <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, k === "entry" || k === "date" ? "whitespace-nowrap" : "")}>
+                      <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, k === "entry" || k === "date" || k === "qty" ? "whitespace-nowrap" : "")}>
                         {k === "no" ? <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", !whole && "ps-8 text-slate-500")}>{whole ? <button type="button" data-testid="lrd-expand" aria-expanded={isOpen} title={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")} aria-label={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")}
                             onClick={() => setOpen((o) => ({ ...o, [e.key]: !o[e.key] }))} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-slate-300 bg-white font-black text-[#1d4ed8] hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900">{isOpen ? "−" : "+"}</button> : null}<b dir="ltr">{main}</b></span>
                           : k === "entry" ? <>{(main || "—").split(", ").map((x) => <b key={x} className="block font-mono text-[#1d4ed8]" dir="ltr">{x}</b>)}<LsSub>{whole ? sub : <>{tt("lrd.c_seal", "Seal no.")} <bdi dir="ltr">{sub || "—"}</bdi></>}</LsSub></>
                           : k === "status" ? <span className="whitespace-nowrap rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{main || "—"}</span>
-                          : <><b className="block"><bdi>{main || "—"}</bdi></b>{head[k][1] ? <LsSub><bdi>{sub || "—"}</bdi></LsSub> : null}</>}
+                          : <><b className={cn("block", k === "paid" ? "text-[#047857]" : k === "left" ? "text-[#b91c1c]" : "")}><bdi dir={MONEY.includes(k) ? "ltr" : undefined}>{main || "—"}</bdi></b>{sub ? sub.split("\n").map((x) => <LsSub key={x}><bdi dir={MONEY.includes(k) ? "ltr" : undefined}>{x}</bdi></LsSub>) : head[k][1] && !MONEY.includes(k) ? <LsSub>—</LsSub> : null}</>}
                       </td>);
                     return (
                       <React.Fragment key={e.key}>
@@ -336,8 +346,8 @@ function LoadingRecordPrint({ lang, dir, tt, row, money, cards, shown, head, ent
       + `<td class="n">${esc(fmtN(row.remainingQty))} ${esc(row.unit)}</td><td class="n">${esc(fmtN(row.remainingGrossWeight))} / ${esc(fmtN(row.remainingNetWeight))}</td>${three(money.balance)}`
       + `</tr></tbody></table>`;
     // the loading entry first, then each of its containers with its number, as on the screen after +
-    const line = (v: Cells, whole: boolean) => `<tr${whole ? ' class="w"' : ""}>${shown.map((k) => `<td${NUMERIC.includes(k) ? ' class="n"' : ""}>${whole || k === "entry" ? `<b>${esc(v[k][0] || "—")}</b>` : esc(v[k][0] || "—")}${head[k][1] ? `<small>${esc(v[k][1] || "—")}</small>` : ""}</td>`).join("")}</tr>`;
-    const wide: Partial<Record<ColKey, number>> = { no: 4, entry: 14, goods: 14, tare: 7, qty: 8, weight: 9, cur: 8, status: 8 }, total = shown.reduce((n, k) => n + (wide[k] ?? 10), 0);
+    const line = (v: Cells, whole: boolean) => `<tr${whole ? ' class="w"' : ""}>${shown.map((k) => `<td${NUMERIC.includes(k) ? ' class="n"' : ""}>${whole || k === "entry" ? `<b>${esc(v[k][0] || "—")}</b>` : esc(v[k][0] || "—")}${v[k][1] ? v[k][1].split("\n").map((x) => `<small>${esc(x)}</small>`).join("") : ""}</td>`).join("")}</tr>`;
+    const wide: Partial<Record<ColKey, number>> = { no: 4, entry: 13, goods: 12, qty: 11, amount: 12, paid: 12, left: 12, date: 9, port: 11, bl: 9, status: 8 }, total = shown.reduce((n, k) => n + (wide[k] ?? 10), 0);
     const cont = `<table class="t"><colgroup>${shown.map((k) => `<col style="width:${(((wide[k] ?? 10) / total) * 100).toFixed(2)}%">`).join("")}</colgroup><thead><tr>${shown.map((k) => `<th${NUMERIC.includes(k) ? ' class="n"' : ""}>${esc(head[k][0])}${head[k][1] ? `<small>${esc(head[k][1])}</small>` : ""}</th>`).join("")}</tr></thead><tbody>`
       + (entries.length ? entries.map((e) => line(e.whole, true) + e.rows.map((x) => line(x.v, false)).join("")).join("")
         : `<tr><td colspan="${shown.length}">${esc(tt("lrd.no_containers", "No container loading entries recorded yet."))}</td></tr>`) + `</tbody></table>`;
