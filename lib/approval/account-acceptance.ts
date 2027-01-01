@@ -24,8 +24,14 @@ export async function readWaitingAccount(sql: any, id: string, lock = false): Pr
 
 export const inTwoStageChain = (a: WaitingAccount) => Boolean(chainOf(a.after_data));
 
+/** Owner rule 1-Jan-2027: a Branch Admin may accept the accounts of their own branch (Country and Super Admin as before). */
+function branchAdminOfAccount(session: ErpSession, a: WaitingAccount): boolean {
+  return (session.roles ?? []).includes("city_branch_admin") && Boolean(a.city_branch_id) && (session.cityBranchIds ?? []).includes(String(a.city_branch_id));
+}
+
 export function mayAcceptAccount(session: ErpSession, a: WaitingAccount): boolean {
-  return a.status === "pending_approval" && !inTwoStageChain(a) && rowInSessionDomain(session, a.operational_domain) && canApprove(session, a.country_id, a.city_branch_id);
+  return a.status === "pending_approval" && !inTwoStageChain(a) && rowInSessionDomain(session, a.operational_domain)
+    && (canApprove(session, a.country_id, a.city_branch_id) || branchAdminOfAccount(session, a));
 }
 
 /** Accept: the account and its ledger become active. Reject: the account is archived and its ledger stays closed. One transaction. */
