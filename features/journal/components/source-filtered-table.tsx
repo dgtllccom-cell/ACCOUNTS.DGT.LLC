@@ -15,7 +15,7 @@ import { localizeUom } from "@/lib/i18n/uom";
 import { localizeCountryName } from "@/lib/i18n/country-names";
 import { MONTHS_SHORT } from "@/lib/datetime/erp-date";
 import { cn } from "@/lib/utils";
-import { LoadingReceivingCell } from "./loading-receiving-cell";
+import { LocalPaymentRegister } from "./local-payment-register";
 import { purchaseInvoiceSummary } from "@/lib/journal/purchase-invoice-summary";
 import { PurchaseInvoiceSection } from "./purchase-invoice-summary";
 import { usePurchaseInvoiceHistory } from "./use-purchase-invoice-history";
@@ -1094,7 +1094,9 @@ export function SourceFilteredTable({
     return Array.from(set);
   }, [allRemainingRows]);
 
-  const isEmpty = activeMode === "advance"
+  // Local Purchase has one list for every kind of payment; only Remaining keeps its list of loadings
+  const localList = sourceFilter === "local_purchase" && activeMode !== "remaining";
+  const isEmpty = localList ? false : activeMode === "advance"
     ? advanceFinalRows.length === 0
     : activeMode === "remaining"
       ? remainingFinalRows.length === 0
@@ -1277,7 +1279,16 @@ export function SourceFilteredTable({
         {/* ========================================================================= */}
         {/* ADVANCE PAYMENT JOURNAL — EXACT 15-COLUMN STACKED FINANCIAL REPORT         */}
         {/* ========================================================================= */}
-        {activeMode === "advance" ? (
+        {localList ? (
+          <LocalPaymentRegister side="purchase" rows={shownRows} lang={lang} level={rgLevel} mode={activeMode} postedByKey={postedByKey} markedBill={markedBill} empty={activeMode === "advance" ? label("NO ADVANCE BILLS FOUND") : undefined}
+            onOpen={onOpenFullBill} onPay={(r) => (activeMode === "final" ? null : () => onSelectOrder(r.id))}
+            branchOf={(r) => ({ code: String(r.city_branch_code || r.branch_code || r.branch_name || ""), name: String(r.branch_name || r.branch_code || ""), path: [r.country_name, r.branch_name].filter(Boolean).join(" › "), userCode: String(r.created_by_code || ""), userName: String(r.created_by_name || r.createdByName || "") })}
+            actions={(r) => activeMode === "advance" ? (() => {
+              const form = r.form_data?.form || {}, required = Number(form.advanceAmount || 0) || (Number(r.order_total || 0) * Number(form.advancePercent || 0)) / 100;
+              const advancePaid = required > 0 && Number(r.advance_paid || 0) >= required - 0.05;
+              return <AdvanceRowMenu lang={lang} canCreateEntry={!advancePaid} transferHref={advancePaid ? transferHrefFor(r, undefined) : null} onNewEntry={() => onSelectOrder(r.id)} onFullView={() => onOpenFullBill(r)} onPaymentHistory={() => onSelectOrder(r.id)} onPrint={() => onPrintStatement(r)} />;
+            })() : <JournalRowMenu lang={lang} onJournal={activeMode === "final" ? undefined : () => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} onPrint={onPrintStatement ? () => onPrintStatement(r) : undefined} />} />
+        ) : activeMode === "advance" ? (
           <table className="w-full min-w-[1680px] border-collapse text-start text-xs">
             <thead>
               <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
@@ -1612,73 +1623,6 @@ export function SourceFilteredTable({
               <RemainingBookingTable rows={rows} loadingRecords={loadingRecords} dueBills={dueBills} lang={lang} onSelectOrder={onSelectOrder} onSelectLoading={onSelectLoading} />
             )}
             {sourceFilter === "purchase_booking" && activeMode !== "remaining" && <BillPaymentTable rows={rows} lang={lang} markedBill={markedBill} finalCurrencyOf={invoiceFinalCurrency} postedByKey={verifiedRows} showUsd={Boolean(showUsd)} onPay={(r) => onSelectOrder(r.id)} onView={onOpenFullBill} onFullBill={onFullBill} onInvoice={onInvoice} onEdit={onEditBill} />}
-
-            {/* VIEW 3: LOCAL PURCHASE */}
-            {sourceFilter === "local_purchase" && (
-              <table className="w-full min-w-[1300px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="bg-[#ffd257] text-slate-900 font-black uppercase text-[11px] border-b border-amber-300">
-                    <th className="py-3 px-3 border-r border-amber-300">{label("Bill No")}</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Date")}</th>
-                    <th className="py-3 px-2.5 border-r border-amber-300">{label("Country / Branch")}</th>
-                    <th className="py-3 px-3 border-r border-amber-300">{label("Supplier")}</th>
-                    <th className="py-3 px-3 border-r border-amber-300">{label("Goods Name")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Qty")}</th>
-                    <th className="py-3 px-2 text-center border-r border-amber-300">{label("Unit")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Gross kg")}</th>
-                    <th className="py-3 px-2 text-right border-r border-amber-300">{label("Net kg")}</th>
-                    <th className="py-3 px-4 border-r border-amber-300 bg-amber-200/90 text-center min-w-[340px]">{label("Loading & Receiving")}</th>
-                    <th className="py-3 px-3 text-right border-r border-amber-300">{label("Bill Total")}</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("Paid")}</th>
-                    <th className="py-3 px-2.5 text-right border-r border-amber-300">{label("Balance")}</th>
-                    <th className="py-3 px-3 text-center">{label("Journal")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {rows.map((r, i) => {
-                    const form = r.form_data?.form || {};
-                    const billNo = r.purchase_order_no || r.bill_no || r.order_no || "—";
-                    const date = r.order_date || form.orderDate || r.created_at?.slice(0, 10) || "—";
-                    const countryBranch = [form.countryCode || r.country_code || r.country_name, form.branchCode || r.branch_code || r.branch_name].filter(Boolean).join(" / ") || "—";
-                    const supplier = r.supplier_name || form.supplierName || "—";
-                    const goods = r.goods_name || form.goodsName || "—";
-                    const qty = r.total_quantity || form.totalQuantity || 0;
-                    const unit = form.quantityUnit || "Cartons";
-                    const grossKg = r.gross_weight || form.grossWeight || 0;
-                    const netKg = r.net_weight || form.netWeight || 0;
-                    const verified = verifiedRows ? postedBillFigures(verifiedRows.get(postedBillKey(r.id, isLocalPurchase(r) ? "local" : "booking"))) : null;
-                    const total = verified ? verified.total : Number(r.order_total || form.totalAmount || 0);
-                    const paid = verified ? verified.paid : Number(r.advance_paid || 0) + Number(r.remaining_paid || 0);
-                    const bal = verified ? verified.due : Math.max(0, Number(r.remaining_due ?? ((total ?? 0) - (paid ?? 0))));
-                    const ccy = verified?.currency || r.currency_code || form.currency || "—";
-                    const amount = (v: number | null) => v === null ? "—" : <>{fmt(v)} <CurrencyName code={ccy} /></>;
-
-                    return (
-                      <tr key={r.id || i} data-marked-bill={isMarkedBill(r, markedBill) || undefined} className={isMarkedBill(r, markedBill) ? MARKED_ROW : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}>
-                        <td className="py-3 px-3 font-mono font-bold text-blue-600 dark:text-blue-400">{billNo}</td>
-                        <td className="py-3 px-2.5 font-mono">{date}</td>
-                        <td className="py-3 px-2.5 font-mono text-slate-600 dark:text-slate-400">{countryBranch}</td>
-                        <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{supplier}</td>
-                        <td className="py-3 px-3 font-semibold">{goods}</td>
-                        <td className="py-3 px-2 text-right font-mono font-bold">{fmtQty(qty)}</td>
-                        <td className="py-3 px-2 text-center text-slate-500">{localizeUom(lang, unit)}</td>
-                        <td className="py-3 px-2 text-right font-mono">{fmtQty(grossKg)}</td>
-                        <td className="py-3 px-2 text-right font-mono">{fmtQty(netKg)}</td>
-                        <td className="py-2.5 px-3 bg-slate-50/70 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800 align-top">
-                          <LoadingReceivingCell row={r} loadingRecords={loadingRecords} lang={lang} />
-                        </td>
-                        <td className="py-3 px-3 text-right font-mono font-black">{amount(total)}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-emerald-600">{amount(paid)}</td>
-                        <td className="py-3 px-2.5 text-right font-mono font-bold text-rose-600">{amount(bal)}{verified?.status === "review" && <span className="block text-xs">{label("Requires review")}</span>}</td>
-                        <td className="py-3 px-3 text-center">
-                          <JournalRowMenu lang={lang} onJournal={() => onSelectOrder(r.id)} onView={() => onOpenFullBill(r)} onInvoice={onInvoice ? () => onInvoice(r) : undefined} onEdit={onEditBill ? () => onEditBill(r) : undefined} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
           </>
         )}
 

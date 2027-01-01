@@ -108,6 +108,8 @@ export function resolveAgreedDueDate(record: any, preferredKind?: "advance" | "r
     form.dueDate ||
     record.due_date ||
     record.agreed_due_date ||
+    // Local Sales keeps the last day of the agreed credit here; on other bills the box holds no agreement
+    (/credit/i.test(String(form.paymentCondition || form.paymentType || "")) ? form.creditToDate : "") ||
     form.advDueDate ||
     form.advancePaymentDueDate ||
     record.adv_payment_due_date ||
