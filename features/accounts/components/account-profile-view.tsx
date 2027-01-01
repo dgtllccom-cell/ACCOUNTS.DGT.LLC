@@ -18,6 +18,7 @@ import { KycLinkButton } from "./kyc-link-button";
 import { accountFacts, mayOpenAccountLedger, type AccountFacts } from "@/lib/accounts/account-facts";
 import { customerWord } from "@/lib/customers/customer-words";
 import { dateText } from "@/lib/bill-check/sections";
+import { useAccountLedger, withLedger } from "@/lib/accounts/use-account-ledger";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
@@ -25,7 +26,7 @@ import { usageWord } from "@/lib/reports/account-paper";
 import { openMasterProfile } from "@/lib/reports/master-profiles/open";
 import { profileCertificateShareMessage } from "@/lib/whatsapp/share-messages";
 
-const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (v: number | null) => v === null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 type Part = "all" | "companies" | "banks" | "warehouses" | "documents" | "usage";
 
 /** The account as the rows of the accounts table carry it, for the print window. */
@@ -42,7 +43,7 @@ export function AccountProfileView({ lang: langProp, accountId }: { lang: Suppor
   const s = useErpScreen("aview", langProp), lang = s.lang as SupportedLanguage, router = useRouter(), nav = useErpPageNav(), scope = useErpScope();
   const admin = !scope.loading && mayOpenAccountLedger(scope);
   const P = (k: string, en: string) => s.tGlobal(`apr.${k}`, en), w = (x: string) => customerWord(lang, x), day = (x: string) => (x ? dateText(x.slice(0, 10), lang) : ""), ltr = (x: string) => <bdi dir="ltr">{x || "—"}</bdi>;
-  const [f, setF] = useState<AccountFacts | null | undefined>(undefined), [part, setPart] = useState<Part>("all"), [open, setOpen] = useState(false), [paper, setPaper] = useState(false), [handover, setHandover] = useState(false);
+  const [saved, setF] = useState<AccountFacts | null | undefined>(undefined), [part, setPart] = useState<Part>("all"), [open, setOpen] = useState(false), [paper, setPaper] = useState(false), [handover, setHandover] = useState(false);
   const lists = useRef<HTMLDivElement>(null), go = (href: string) => router.push(href as never);
   useEffect(() => {
     let live = true; setF(undefined);
@@ -52,6 +53,7 @@ export function AccountProfileView({ lang: langProp, accountId }: { lang: Suppor
     return () => { live = false; };
   }, [accountId, lang]);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [open]);
+  const moves = useAccountLedger(saved, lang), f = useMemo(() => (saved ? withLedger(saved, moves) : saved), [saved, moves]);
   const row = useMemo(() => (f ? rowOf(f) : null), [f]);
 
   if (f === undefined) return <p role="status" dir={s.dir} className="flex items-center justify-center gap-2 p-16 text-sm text-slate-600"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />{s.t("loading", "Opening the account…")}</p>;
@@ -103,7 +105,8 @@ export function AccountProfileView({ lang: langProp, accountId }: { lang: Suppor
       <div className="g">
         <main className="sh">
           <div className="hd"><div><h2><bdi>{f.name}</bdi></h2><small>{[f.code, f.manualNo, w(f.type), f.currency].filter(Boolean).map((x, i) => <span key={i}>{i ? " · " : ""}<bdi>{x}</bdi></span>)}</small></div><div className="e"><b><bdi>{branch || "—"}</bdi></b><small><bdi>{w(f.country) || "—"}</bdi></small></div></div>
-          <div className="m4" data-testid="account-money">{([[P("opening", "Opening balance"), f.opening], [P("debit", "Total debit"), f.debit], [P("credit", "Total credit"), f.credit], [P("balance", "Current balance"), f.current]] as [string, number][]).map(([k, x]) => <div key={k}><span>{k}</span><b dir="ltr">{money(x)} <small>{f.currency}</small></b></div>)}</div>
+          <div className="m4" data-testid="account-money">{([[P("opening", "Opening balance"), f.opening], [P("debit", "Total debit"), f.debit], [P("credit", "Total credit"), f.credit], [P("balance", "Current balance"), f.current]] as [string, number | null][]).map(([k, x]) => <div key={k}><span>{k}</span><b dir="ltr">{money(x)} {x === null ? null : <small>{f.currency}</small>}</b></div>)}</div>
+          {moves === null ? <p className="nl mb-3 mt-2" data-testid="account-money-note">{s.t("money_own", "The totals need the whole ledger of this account, which your login does not open.")}</p> : null}
           <div className="k3">
             <Card color="#1b2f7a" icon={BookOpen} title={P("account", "Account details")} rows={[[P("account_no", "Account No."), ltr(f.code)], [P("global_no", "Global No."), ltr(f.globalNo)], [P("manual_no", "Manual Account No."), ltr(f.manualNo)], [P("type", "Account Type"), w(f.type)], [P("category", "Category"), w(f.category)], [P("kind", "Kind"), w(f.kind)], [P("domain", "Business side"), w(f.domain)], [P("currency", "Currency"), f.currency], [P("created", "Created date"), day(f.created)], [P("created_by", "Created by"), f.createdBy]]} />
             <Card color="#0f5a5c" icon={MapPin} title={P("place", "Branch and serial numbers")} rows={[[P("country", "Country"), w(f.country)], [P("main_branch", "Main Branch"), [f.mainBranch, f.mainBranchCode].filter(Boolean).join(" · ")], [P("branch", "Branch"), [f.cityBranch, f.cityBranchCode].filter(Boolean).join(" · ")], [P("country_serial", "Country serial"), ltr(f.countrySerial)], [P("branch_serial", "Branch serial"), ltr(f.branchSerial)], [P("customer_no", "Customer No."), ltr(f.customerNo)], [P("ledger", "Ledger"), f.ledger?.name ?? ""], [P("linked_countries", "Linked countries"), f.linkedCountries.map(w).join(", ")], [P("shipping_line", "Shipping line"), f.shippingLine], [P("last_entry", "Last entry"), day(f.lastEntry)]]} />

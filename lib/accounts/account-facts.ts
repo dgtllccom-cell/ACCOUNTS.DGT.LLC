@@ -6,7 +6,7 @@ type Loose = Record<string, any>;
 export type AccountFacts = {
   id: string; code: string; globalNo: string; manualNo: string; customerNo: string; name: string; category: string; type: string; kind: string; domain: string; currency: string; status: string; created: string; createdBy: string;
   country: string; countryId: string; cityBranchId: string; mainBranch: string; mainBranchCode: string; cityBranch: string; cityBranchCode: string; countrySerial: string; branchSerial: string; linkedCountries: string[]; shippingLine: string;
-  opening: number; debit: number; credit: number; current: number; ledger: { id: string; name: string; code: string; currency: string; active: boolean } | null; entries: number; lastEntry: string;
+  /** null = the entries are not (or not fully) readable for this user */ opening: number; debit: number | null; credit: number | null; current: number | null; ledger: { id: string; name: string; code: string; currency: string; active: boolean } | null; entries: number; lastEntry: string;
   address: string; addressCity: string; addressState: string; addressCountry: string; postalCode: string; contacts: { type: string; value: string }[]; mobile: string; whatsapp: string; email: string;
   customer: { id: string; name: string; father: string; code: string; company: string; mobile: string; whatsapp: string; email: string; address: string; photo: string } | null; customerType: string;
   companies: { id: string; name: string; code: string; country: string; license: string; taxNo: string; type: string; activity: string; status: string; main: boolean }[];
@@ -25,7 +25,7 @@ export function accountFacts(account: Loose | null | undefined, ledger: Loose | 
     type: cu ? "Customer" : a.company_id ? "Company" : a.bank_id || a.is_control_account ? "Bank" : "", domain: real(a.operational_domain), currency: real(a.currency), status: real(a.status), created: real(a.creation_date) || real(a.created_at), createdBy: real(a.created_by_name),
     country: real(p.country), countryId: real(a.country_id), cityBranchId: real(a.city_branch_id), mainBranch: real(p.mainBranch), mainBranchCode: real(p.mainBranchCode) || real(a.main_branch_code), cityBranch: real(p.cityBranch), cityBranchCode: real(p.cityBranchCode) || real(a.branch_code),
     countrySerial: real(a.country_serial_number), branchSerial: real(a.branch_serial_number), linkedCountries: list(p.linkedCountries).map(real).filter(Boolean), shippingLine: real(a.shippingLine?.name),
-    opening: Number(ledger?.opening_balance ?? a.opening_balance) || 0, debit: Number(ledger?.debit_total) || 0, credit: Number(ledger?.credit_total) || 0, current: Number(ledger?.current_balance ?? a.current_balance) || 0,
+    opening: Number(a.opening_balance) || 0, debit: null, credit: null, current: null,
     ledger: ledger?.id ? { id: real(ledger.id), name: real(ledger.name), code: real(ledger.code), currency: real(ledger.currency), active: ledger.is_active !== false } : null, entries: Number(all?.records) || 0, lastEntry: real(all?.last),
     address: real(a.full_address) || real(saved.fullAddress), addressCity: real(p.addressCity), addressState: real(p.addressState), addressCountry: real(p.addressCountry), postalCode: real(a.address_postal_code) || real(saved.postalCode),
     contacts, mobile: real(cu?.mobile) || by(/mobile|phone|landline/i), whatsapp: real(cu?.whatsapp) || by(/whats/i), email: real(cu?.email) || by(/mail/i),

@@ -8,6 +8,7 @@ import { dateText, DASH } from "@/lib/bill-check/sections";
 import { t } from "@/lib/i18n/ui";
 import { translateValue } from "@/lib/i18n/table-values";
 import { customerWord } from "@/lib/customers/customer-words";
+import type { AccountEntry } from "@/lib/accounts/use-account-ledger";
 import type { AccountFacts } from "@/lib/accounts/account-facts";
 
 export type AccountPaperData = {
@@ -17,8 +18,6 @@ export type AccountPaperData = {
   companies: { name: string; code: string; country: string }[]; banks: { name: string; number: string; iban: string; swift: string; branch: string; currency: string }[]; warehouses: { name: string; code: string; address: string }[];
   /** SVG of the QR and barcode, ready made */ codes?: string;
 };
-/** the journal of the account: its posted entries, oldest first */
-export type AccountEntry = { date: string; no: string; details: string; debit: number; credit: number; balance: number };
 /** profile, master and journal are different documents; the other four are looks of the account profile */
 export const ACCOUNT_LOOKS = ["profile", "master", "journal", "blue", "green", "lines", "opening"] as const;
 export type AccountLook = (typeof ACCOUNT_LOOKS)[number];
@@ -68,7 +67,7 @@ export function renderAccountFile(f: AccountFacts, brand: { name: string; logo: 
   const s = say(lang), b = (v: string | number) => `<bdi>${esc(v === "" ? DASH : v)}</bdi>`, v = (x: string) => customerWord(lang as never, x).replace(/^[a-z]/, (y) => y.toUpperCase()), part = (k: string) => accountPaperParts(lang, o.look).find((x) => x.key === k)!.label, day = (x: string) => (x ? dateText(x.slice(0, 10), lang) : "");
   const kv = (rows: [string, string][]) => `<div class="kv">${rows.map(([k, x]) => `<div><span>${esc(k)}</span><b>${b(x)}</b></div>`).join("")}</div>`, se = (k: string, inner: string, cls = "") => (o.shows(k) ? `<section class="se ${cls}"><h3>${esc(part(k))}</h3>${inner}</section>` : "");
   const table = (cols: [string, number, string?][], rows: string[][]) => `<table><thead><tr>${cols.map(([k, w, c]) => `<th class="${c ?? ""}" style="width:${w}%">${esc(k)}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((x, i) => `<tr><td>${i + 1}</td>${x.map((y, j) => `<td class="${cols[j + 1][2] ?? ""}">${b(y)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${cols.length}">${esc(s("no_record", "No record saved."))}</td></tr>`}</tbody></table>`;
-  const no: [string, number] = [s("no", "No."), 5], title = lookName(lang, o.look), money = o.shows("money") ? `<div class="mny">${([[s("opening", "Opening balance"), f.opening], [s("debit", "Total debit"), f.debit], [s("credit", "Total credit"), f.credit], [s("balance", "Current balance"), f.current]] as [string, number][]).map(([k, x]) => `<div><span>${esc(k)}</span><b dir="ltr">${esc(num(x))} ${esc(f.currency)}</b></div>`).join("")}</div>` : "";
+  const no: [string, number] = [s("no", "No."), 5], title = lookName(lang, o.look), money = o.shows("money") ? `<div class="mny">${([[s("opening", "Opening balance"), f.opening], [s("debit", "Total debit"), f.debit], [s("credit", "Total credit"), f.credit], [s("balance", "Current balance"), f.current]] as [string, number | null][]).map(([k, x]) => `<div><span>${esc(k)}</span><b dir="ltr">${x === null ? DASH : `${esc(num(x))} ${esc(f.currency)}`}</b></div>`).join("")}</div>` : "";
   const c = f.customer, place = [f.address, f.addressCity, f.addressState, v(f.addressCountry), f.postalCode].filter((x, i, l) => x && !l.slice(0, i).join(" ").toLowerCase().includes(x.toLowerCase())).join(", ");
   const body = o.look === "journal"
     ? `<table class="jr"><thead><tr><th style="width:5%">${esc(s("no", "No."))}</th><th style="width:11%">${esc(s("date", "Date"))}</th><th style="width:17%">${esc(s("voucher", "Voucher no."))}</th><th>${esc(s("details", "Details"))}</th><th class="r" style="width:14%">${esc(s("dr", "Debit (DR)"))}</th><th class="r" style="width:14%">${esc(s("cr", "Credit (CR)"))}</th><th class="r" style="width:15%">${esc(s("running", "Balance"))}</th></tr></thead><tbody>${o.entries?.length ? o.entries.map((e, i) => `<tr><td>${i + 1}</td><td>${b(day(e.date))}</td><td>${b(e.no)}</td><td>${b(e.details)}</td><td class="r" dir="ltr">${e.debit ? num(e.debit) : ""}</td><td class="r" dir="ltr">${e.credit ? num(e.credit) : ""}</td><td class="r" dir="ltr">${num(e.balance)}</td></tr>`).join("") : `<tr><td colspan="7">${esc(o.entries ? s("no_entry", "No entry is posted to this account yet.") : s("reading", "Reading the entries…"))}</td></tr>`}</tbody></table>`

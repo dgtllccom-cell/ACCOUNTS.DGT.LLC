@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ledgerFrom, withLedger } from "@/lib/accounts/use-account-ledger";
 import { accountFacts } from "@/lib/accounts/account-facts";
 import { accountPaperParts, renderAccountFile } from "@/lib/reports/account-paper";
 
@@ -20,8 +21,13 @@ describe("account view and papers show only what is saved", () => {
     expect(accountFacts({}, null)).toBeNull();
   });
   it("reads the address object, the contacts and the balances; missing values stay empty", () => {
-    const f = accountFacts(account, { id: "l1", name: "Najeebullah Ledger", opening_balance: 100, debit_total: 50, credit_total: 20, current_balance: 130 })!;
-    expect([f.address, f.postalCode, f.mobile, f.whatsapp, f.current, f.entries]).toEqual(["Al Ras, Deira", "112233", "+971500000001", "", 130, 2]);
+    const f = accountFacts({ ...account, opening_balance: 100 }, { id: "l1", name: "Najeebullah Ledger", debit_total: 0, current_balance: 0 })!;
+    expect([f.address, f.postalCode, f.mobile, f.whatsapp, f.entries]).toEqual(["Al Ras, Deira", "112233", "+971500000001", "", 2]);
+    // money comes from the statement's entries, never from the stored totals; a partly readable ledger shows no total
+    const all = ledgerFrom({ ok: true, data: { lines: [{ entryDate: "2026-12-30", referenceNo: "RZ-1", debit: 50 }, { entryDate: "2026-12-31", referenceNo: "RZ-2", credit: 20 }] } }, 100);
+    const full = withLedger(f, all);
+    expect([full.debit, full.credit, full.current, all?.entries.map((e) => e.balance)]).toEqual([50, 20, 130, [150, 130]]);
+    expect(withLedger(f, ledgerFrom({ ok: true, data: { onlyOwnEntries: true, lines: [] } }, 100)).current).toBeNull();
     expect(f.customer?.father).toBe("");
   });
   it("prints the master profile without [object Object], with every part, and the journal with its entries", () => {

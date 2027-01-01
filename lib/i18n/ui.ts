@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "aview.money_own"
   | "plane.next_col"
   | "aview.title"
   | "aview.back"
@@ -23496,6 +23497,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "aview.money_own": "The totals need the whole ledger of this account, which your login does not open.",
   "plane.next_col": "Next",
   "aview.title": "Account View",
   "aview.back": "Back",
@@ -61495,6 +61497,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "aview.money_own": "ٹوٹل کے لیے اس اکاؤنٹ کا پورا لیجر چاہیے، جو آپ کے لاگ اِن سے نہیں کھلتا۔",
   "plane.next_col": "اگلا",
   "aview.title": "اکاؤنٹ ویو",
   "aview.back": "واپس",
@@ -99461,6 +99464,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "aview.money_own": "تحتاج الإجماليات إلى دفتر هذا الحساب كاملًا، ولا يفتحه تسجيل دخولك.",
   "plane.next_col": "التالي",
   "aview.title": "عرض الحساب",
   "aview.back": "رجوع",
@@ -137428,6 +137432,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "aview.money_own": "جمع‌ها به دفتر کل کامل این حساب نیاز دارد که با ورود شما باز نمی‌شود.",
   "plane.next_col": "بعدی",
   "aview.title": "نمای حساب",
   "aview.back": "بازگشت",
@@ -175394,6 +175399,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "aview.money_own": "ټولټال د دې حساب بشپړ لېجر ته اړتیا لري، چې ستاسو په ننوتلو نه پرانیستل کېږي.",
   "plane.next_col": "بل",
   "aview.title": "د حساب لید",
   "aview.back": "شاته",

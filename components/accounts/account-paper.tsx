@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Group, paperBtn, paperPick, PaperWindow, SwitchRow, useKept } from "@/components/design/paper-window";
 import { useErpScreen } from "@/lib/i18n/use-erp-screen";
-import { ACCOUNT_LOOKS, accountPaperParts, lookName, renderAccountFile, renderAccountPaper, usageWord, type AccountEntry, type AccountLook, type AccountPaperData } from "@/lib/reports/account-paper";
+import { ACCOUNT_LOOKS, accountPaperParts, lookName, renderAccountFile, renderAccountPaper, usageWord, type AccountLook, type AccountPaperData } from "@/lib/reports/account-paper";
 import { qrAndBarcode } from "@/lib/reports/paper-codes";
 import { fillDocumentQr } from "@/lib/reports/document-link";
 import { accountCardExtras } from "@/lib/reports/master-profiles/account-card-record";
@@ -15,6 +15,7 @@ import { resolveDocumentBranding, type DocumentBranding } from "@/lib/reports/re
 import { printStore } from "@/lib/store/print-store";
 import { FileSpreadsheet } from "lucide-react";
 import { accountFacts, mayOpenAccountLedger } from "@/lib/accounts/account-facts";
+import { useAccountLedger, withLedger } from "@/lib/accounts/use-account-ledger";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { contactOf, type AccountsTableRow } from "./accounts-table";
 
@@ -27,7 +28,7 @@ export function AccountPaper({ row, onClose }: { row: AccountsTableRow & { count
   const s = useErpScreen("apr"), [lang, setLang] = useState<string>(s.lang), [kept, setCfg] = useKept<Kept>("erp_account_paper", FRESH);
   // the journal shows the ledger entries: Super Admin and Country Admin only, like the Ledger itself (owner, 1 Jan 2027)
   const scope = useErpScope(), admin = !scope.loading && mayOpenAccountLedger(scope), cfg = useMemo<Kept>(() => (kept.look === "journal" && !admin ? { ...kept, look: "profile" } : kept), [kept, admin]);
-  const [ledger, setLedger] = useState<Record<string, any> | null>(null), [entries, setEntries] = useState<AccountEntry[] | null>(null);
+  const [ledger, setLedger] = useState<Record<string, any> | null>(null);
   const [notes, setNotes] = useKept<{ text: string }>(`erp_account_paper:${row.accountId}`, { text: "" });
   const [account, setAccount] = useState<Record<string, any>>({}), [brand, setBrand] = useState<{ name: string; logo: string; lines: string[] }>({ name: "", logo: "/images/damaan-logo.png", lines: [] }), [branding, setBranding] = useState<DocumentBranding | null>(null), [me, setMe] = useState(""), [codes, setCodes] = useState("");
   useEffect(() => {
@@ -56,15 +57,7 @@ export function AccountPaper({ row, onClose }: { row: AccountsTableRow & { count
       warehouses: (account.warehouses ?? []).map((x: any) => ({ name: real(x.name), code: real(x.code), address: real(x.address) })),
     };
   }, [account, brand, codes, row]);
-  const facts = useMemo(() => accountFacts(account, ledger), [account, ledger]), ledgerId = facts?.ledger?.id ?? "", journal = cfg.look === "journal";
-  useEffect(() => {
-    if (!journal || !facts) return;
-    if (!ledgerId) { setEntries([]); return; }
-    let live = true; setEntries(null);
-    fetch(`/api/erp/accounting/ledgers/${ledgerId}/statement?fromDate=2000-01-01&toDate=${new Date().toISOString().slice(0, 10)}`, { credentials: "same-origin", cache: "no-store" }).then((r) => r.json())
-      .then((j) => { if (live) setEntries((j?.data?.statement ?? []).map((x: any): AccountEntry => ({ date: real(x.entry_date), no: real(x.reference_no), details: real(x.description), debit: Number(x.debit) || 0, credit: Number(x.credit) || 0, balance: Number(x.running_balance) || 0 }))); }).catch(() => { if (live) setEntries([]); });
-    return () => { live = false; };
-  }, [journal, ledgerId, facts]);
+  const saved = useMemo(() => accountFacts(account, ledger), [account, ledger]), moves = useAccountLedger(saved, lang), facts = useMemo(() => (saved ? withLedger(saved, moves) : null), [saved, moves]), entries = moves === undefined ? null : moves?.entries ?? [], journal = cfg.look === "journal";
   const isOff = useCallback((k: string) => cfg.off[k] ?? Boolean(accountPaperParts("en", cfg.look).find((x) => x.key === k)?.off), [cfg]);
   const draw = useCallback((l: string, landscape: boolean) => {
     if (cfg.look === "master" || cfg.look === "journal") return facts ? renderAccountFile(facts, data.company, l, { look: cfg.look, landscape, z: cfg.z, notes: notes.text, codes, entries, shows: (k) => !isOff(k) }) : "";
@@ -77,7 +70,7 @@ export function AccountPaper({ row, onClose }: { row: AccountsTableRow & { count
     }, branding ?? NO_BRAND, l as never);
     const html = buildMasterProfileReportHtml({ ...config, profileCard: { ...config.profileCard!, brandEntityName: config.profileCard!.brandEntityName || data.company.name } });
     return landscape ? html.replace("size: A4 portrait", "size: A4 landscape").replace("width: 210mm; min-height: 297mm", "width: 297mm; min-height: 210mm") : html;
-  }, [data, cfg, notes, account, branding, me, isOff, row.accountId, facts, entries, codes]);
+  }, [data, cfg, notes, account, branding, me, isOff, row.accountId, facts, moves, codes]);
   const html = useMemo(() => draw(lang, cfg.landscape), [draw, lang, cfg.landscape]);
   const shown = useMemo(() => fillDocumentQr(html, row.accountCode), [html, row.accountCode]);
   const send = (start?: "pdf" | "whatsapp") => printStore.openPrint(html, `account-${row.accountCode.replace(/[^\w.-]+/g, "_")}`, { lang, start, formKey: "account|profile", rebuild: ({ lang: l, orientation }) => draw(l, orientation === "landscape") });
@@ -88,7 +81,7 @@ export function AccountPaper({ row, onClose }: { row: AccountsTableRow & { count
       : [[s.t("account_no", "Account No."), a.code], [s.t("manual_no", "Manual Account No."), a.manualNo], [s.t("title", "Account Profile"), a.name], [s.t("type", "Account Type"), a.type], [s.t("category", "Category"), a.category], [s.t("country", "Country"), a.country], [s.t("main_branch", "Main Branch"), f?.mainBranch || a.mainBranch], [s.t("branch", "Branch"), a.branch], [s.t("branch_code", "Branch Code"), a.branchCode], [s.t("currency", "Currency"), a.currency], [s.t("status", "Status"), a.status], [s.t("created", "Created date"), a.created],
         [s.t("full_name", "Full Name"), c.name], [s.t("father", "Father's Name"), c.father], [s.t("mobile", "Mobile"), c.mobile], [s.t("whatsapp", "WhatsApp"), c.whatsapp], [s.t("email", "Email"), c.email], [s.t("address", "Address"), c.address],
         ...data.companies.map((x) => [s.t("companies", "Company information"), x.name, x.code, x.country]), ...data.banks.map((x) => [s.t("banks", "Bank accounts"), x.name, x.number, x.iban, x.swift, x.currency]), ...data.warehouses.map((x) => [s.t("warehouses", "Warehouses"), x.name, x.code, x.address]),
-        ...(f ? [[s.t("opening", "Opening balance"), f.opening], [s.t("debit", "Total debit"), f.debit], [s.t("credit", "Total credit"), f.credit], [s.t("balance", "Current balance"), f.current], ...f.usage.map((x) => [usageWord(s.lang, x.key), x.records, x.last])] : [])];
+        ...(f ? [[s.t("opening", "Opening balance"), f.opening], [s.t("debit", "Total debit"), f.debit ?? ""], [s.t("credit", "Total credit"), f.credit ?? ""], [s.t("balance", "Current balance"), f.current ?? ""], ...f.usage.map((x) => [usageWord(s.lang, x.key), x.records, x.last])] : [])];
     const url = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((x) => x.map(q).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" })), el = document.createElement("a");
     el.href = url; el.download = `account-${row.accountCode.replace(/[^\w.-]+/g, "_")}${journal ? "-journal" : ""}.csv`; el.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
