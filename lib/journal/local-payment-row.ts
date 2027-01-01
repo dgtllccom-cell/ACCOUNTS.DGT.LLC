@@ -38,6 +38,12 @@ export function localPurchaseGoods(lp: Row, total: number): Row[] {
   }));
 }
 
+/** Loading and receiving of a local bill in one line each, for its bill page. */
+export function localBillPlaces(row: Row, side: "purchase" | "sales", purchaseLocation: string): { loading: string; receiving: string } {
+  const r = localPaymentRow(row, side), line = (p: LocalPlace) => join(p.place === "Purchase location" ? purchaseLocation : p.place, p.detail, p.date.split("-").reverse().join("/"));
+  return { loading: line(r.loading), receiving: line(r.receiving) };
+}
+
 /** One local bill as its payment lists show it. Display only: nothing is calculated into the ledger from here. */
 export function localPaymentRow(row: Row, side: "purchase" | "sales", loadings: readonly LoadingRecord[] = []): LocalPaymentRow {
   const data: Row = parseJsonish(row.form_data) || {}, form: Row = data.form || {}, transport: Row = data.transportDetails || data.transport || {};

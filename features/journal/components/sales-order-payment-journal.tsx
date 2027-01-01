@@ -90,6 +90,7 @@ import { OpenFullBillModal } from "@/components/invoices/open-full-bill-modal";
 import { GoodsPopoverCell } from "@/components/ui/goods-popover-cell";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { localBillPlaces } from "@/lib/journal/local-payment-row";
 import { LocalPaymentRegister } from "./local-payment-register";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
@@ -3290,7 +3291,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
   // A bill that was opened stays open after its last payment is saved, although it leaves this list: its entries can still be seen, printed, corrected.
   const selected = selectedId
     ? filtered.find((row) => row.id === selectedId && mayOpenPayment(row))
-      ?? (openedBillId === selectedId ? orders.find((row) => row.id === selectedId && Boolean(reviewedSalesSettlement(row.form_data?.transferTrace?.settlement))) : null) ?? null
+      ?? (openedBillId === selectedId ? orders.find((row) => row.id === selectedId && ((row as any).order_type === "local_sales" || Boolean(reviewedSalesSettlement(row.form_data?.transferTrace?.settlement)))) : null) ?? null
     : null;
 
   // Container Selection local state (moved here to allow access to 'selected' initialization)
@@ -3882,7 +3883,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     );
   }
   const reviewedSettlement = selected?.form_data?.transferTrace?.settlement;
-  const useSharedReceiptFor = (_row: PurchaseOrderRow) => sharedReceiptPage ||
+  const useSharedReceiptFor = (_row: PurchaseOrderRow) => sharedReceiptPage || (_row as any).order_type === "local_sales" ||
     // every advance opens in the one payment window; a bill without a verified settlement says so there and keeps its earlier form one press away
     activeMode === "advance";
   const hasClassicReceipt = Boolean(selected && !selected.form_data?.transferTrace?.settlement && !receiptQueue &&
@@ -4073,7 +4074,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       ?? savedPartyLedger([row.form_data?.transferTrace?.debitLedgerId, row.customer_ledger_id, form.customerAccountLedgerId], form.customerAccountNo, reviewedParty);
     const customer: BillAccount = party ? ledgerAccount(party) : { no: String(form.customerAccountNo || ""), name: reviewedParty };
     const bill: BillPaymentBill = {
-      side: "sales", module: isLocalSalesFormData(order.form_data) || row.order_type === "local_sales" ? "local_sales" : "sales_booking", stage: activeMode === "final" ? "final" : undefined, kind: selectedLinkedStage?.kind === "credit" || activeMode === "credit" ? "credit" : (selectedLinkedStage?.kind ?? activeMode) === "advance" ? "advance" : "remaining",
+      side: "sales", module: isLocalSalesFormData(order.form_data) || row.order_type === "local_sales" ? "local_sales" : "sales_booking", stage: activeMode === "final" ? "final" : undefined, kind: selectedLinkedStage?.kind === "credit" || activeMode === "credit" || (row.order_type === "local_sales" && !selectedLinkedStage && /credit/i.test(String(form.paymentCondition || form.paymentType || ""))) ? "credit" : (selectedLinkedStage?.kind ?? activeMode) === "advance" ? "advance" : "remaining",
       billNo: order.sales_order_no || "", country: rowCountryName(order) || "", branch: rowBranchName(order) || "", user: order.audit?.userName || "", role: String((order.audit as any)?.userRole || "").replace(/_/g, " "),
       date: String(form.saleDate || form.bookingDate || order.created_at || "").slice(0, 10),
       quantity: goods.reduce((sum, g) => sum + Number(g.qtyNo || g.quantity || 0), 0), unit: String(goods[0]?.qtyName || goods[0]?.unit || ""),
@@ -4084,7 +4085,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
       paymentType: /credit/i.test(String(form.paymentType || form.paymentCondition || "")) ? tGlobal(currentLanguage, "bpe.kind_credit_s", "Credit receipt") : translateHeader(currentLanguage, String(form.paymentType || form.paymentCondition || "")),
       billCurrency, finalCurrency, factor, operator, total, totalFinal, paid, paidFinal: Math.max(0, totalFinal - balanceFinal), balance, balanceFinal,
       goods: goods.map((g) => ({ ...billGoodsLine(g, factor * scale), ...(scale === 1 ? {} : { amount: Number(g.totalAmount || 0) * scale }) })),
-      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null, ...billPlaces(form),
+      advancePercent: Number(form.advancePercent || 0), countryId: order.country_id ?? null, ...(row.order_type === "local_sales" ? localBillPlaces(row, "sales", tGlobal(currentLanguage, "gtj.purchase_location", "Purchase location")) : billPlaces(form)),
     };
     const payments = selectedOrderPayments.filter((p: any) => p.kind !== "booking" && String(p.status || "posted") === "posted");
     const toBill = acceptedSettlement && foreign ? acceptedSettlement.original / acceptedSettlement.final : 1;
@@ -4109,7 +4110,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
     const note = "rounded-lg border p-3 text-sm font-semibold";
     return (
       <>
-        <BillPaymentScreen lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={Boolean(party && acceptedSettlement && selectedLinkedStage) || (classicDirect && Boolean(party) && balance > 0.005)} canEdit={Boolean(acceptedSettlement)}
+        <BillPaymentScreen lang={currentLanguage} bill={bill} rows={rows} loading={loadingPayments} canAdd={mayOpenPayment(order) && (Boolean(party && acceptedSettlement && selectedLinkedStage) || (classicDirect && Boolean(party) && balance > 0.005))} canEdit={Boolean(acceptedSettlement)}
           onBack={close} onPrintBill={() => void handleOpenA4PDF(order, true)} onNew={() => { setPaymentError(""); setPaymentSuccess(""); if (classicDirect) setDirectOpen(true); else open("new"); }} onEdit={(item) => open(item.id)}
           onPrintEntry={(item) => {
             const receipt = payments.find((p: any) => String(p.id) === item.id)?.receipt;
@@ -4772,8 +4773,8 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
           <LocalPaymentRegister side="sales" rows={pageRows} lang={currentLanguage} level={remLevel} mode={activeMode} postedByKey={postedByKey} firstNumber={pageIndex * pageSize + 1} loading={loading}
             onRow={(row) => setExpandedIds((prev) => ({ ...prev, [row.__rowKey || row.id]: !prev[row.__rowKey || row.id] }))}
             extra={(row) => expandedIds[row.__rowKey || row.id] ? <NestedPaymentHistory row={row} ledgers={ledgers} baseCurrency={baseCurrency} activeMode={activeMode} selectOrder={mayOpenPayment(row) ? selectOrder : undefined}
-              expandedIds={expandedIds} setExpandedIds={setExpandedIds} logClientError={logClientError} onOpenFullBill={() => setViewingRow(row)} /> : null}
-            onOpen={setViewingRow} onPay={(row) => (mayOpenPayment(row) ? () => selectOrder(row.id) : null)}
+              expandedIds={expandedIds} setExpandedIds={setExpandedIds} logClientError={logClientError} onOpenFullBill={() => selectOrder(row.id)} /> : null}
+            onOpen={(row) => selectOrder(row.id)} onPay={(row) => (mayOpenPayment(row) ? () => selectOrder(row.id) : null)}
             branchOf={(row) => { const name = rowBranchName(row) || "—"; return { code: String(row.audit?.branchCode || row.form_data?.form?.branchCode || name), name, path: [rowCountryName(row), name].filter((v) => v && v !== "—").join(" › "), userCode: String(row.audit?.userCode || ""), userName: String(row.audit?.userName || "") }; }}
             actions={(row) => (
               <ViewportActionMenu
@@ -4785,7 +4786,7 @@ export function SalesOrderPaymentJournal({ mode = "advance", receiptQueue, invoi
                 {(close) => (
                   <div className="py-1 text-xs">
                     {mayOpenPayment(row) && <button className="flex w-full items-center rounded px-3 py-2 font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40" onClick={() => { selectOrder(row.id); close(); }}><WalletCards className="me-2 h-4 w-4" /><span>{translateHeader(currentLanguage, "Payment Entry")}</span></button>}
-                    <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { setViewingRow(row); close(); }}><Eye className="me-2 h-4 w-4 text-blue-500" /><span>{translateHeader(currentLanguage, "Open Full Bill")}</span></button>
+                    <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { selectOrder(row.id); close(); }}><Eye className="me-2 h-4 w-4 text-blue-500" /><span>{translateHeader(currentLanguage, "Open Full Bill")}</span></button>
                     <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { handleOpenA4PDF(row, true); close(); }}><Printer className="me-2 h-4 w-4 text-slate-500" /><span>{translateHeader(currentLanguage, "Print Statement")}</span></button>
                     <button className="flex w-full items-center rounded px-3 py-2 text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" onClick={() => { setExpandedIds((prev) => ({ ...prev, [row.__rowKey || row.id]: !prev[row.__rowKey || row.id] })); close(); }}><FileSpreadsheet className="me-2 h-4 w-4 text-slate-500" /><span>{translateHeader(currentLanguage, "View History")}</span></button>
                   </div>
