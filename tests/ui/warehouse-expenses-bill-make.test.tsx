@@ -39,7 +39,10 @@ const registerRow = {
 };
 
 describe("Warehouse Expenses Bill — register, + New modal, Back", () => {
-  beforeEach(() => {
+  afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  // a new bill opens on the current month and the goods of this test are of December 2026
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T08:00:00Z") });
     vi.stubGlobal("React", React);
     params.value = new URLSearchParams();
     apiGet.mockReset(); apiPost.mockReset(); apiFetch.mockReset(); router.back.mockReset(); router.push.mockReset(); openSaved.mockReset();
