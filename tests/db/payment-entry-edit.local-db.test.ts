@@ -13,7 +13,7 @@ const url = process.env.PAYMENT_E2E_DATABASE_URL || "";
 const usable = /@(localhost|127\.0\.0\.1):/.test(url);
 const user = vi.hoisted(() => ({ id: "55555555-5555-4555-8555-555555555555" }));
 vi.mock("@/lib/auth/session", () => ({ ErpAuthError: class extends Error {}, requireErpSession: async () => ({ userId: user.id, isSuperAdmin: true, canViewFinancials: true }) }));
-vi.mock("@/lib/api/scope-middleware", () => ({ authorizeApiScope: () => {} }));
+vi.mock("@/lib/api/scope-middleware", () => ({ authorizeApiScope: () => {}, authorizeLogistics: () => {} }));
 vi.mock("@/lib/api/supabase", async (real) => ({ ...(await real<object>()), writeAuditLog: async () => {} }));
 vi.mock("@/lib/supabase/config", () => ({ isSupabaseConfigured: () => true }));
 vi.mock("@/lib/api/idempotency", async (real) => ({ ...(await real<object>()),
@@ -117,6 +117,36 @@ suite("payment entries on a real database", () => {
       expect(await pay(100, 78.3, { entry: entryOf({ files: [{ slot: "slip", key, name: "x.pdf", type: "application/pdf", size: 1 }] }) })).toMatchObject({ status: 403 });
       expect(await bill()).toMatchObject({ due: 20250000 });
     });
+  });
+
+  it("Remaining payment of a loading from a bank account", async () => {
+    const order = id();
+    await sql`insert into purchase_orders (id, purchase_order_no, country_id, country_branch_id, currency_code, exchange_rate, order_total, total_goods_original, remaining_due, ledger_posting_status, form_data)
+      values (${order}, ${"QA-" + order.slice(0, 8)}, ${country}, ${branch}, 'USD', 3.675, 427218.75, 116250, 116250, 'posted',
+      ${sql.json({ form: { paymentType: "Advance + Balance", advancePercent: 20, currencyType: "USD", exchangeRate: 3.675, operator: "*" }, goodsEntries: [{ goodsName: "QA goods", qtyNo: 2500, qtyKgs: 10.25, emptyKgs: 0.25, netWeight: 25000, grossWeight: 25625, divideWeight: 1000, coursePrice: 4650, totalAmount: 116250, exchangeRate: 3.675, op: "*" }] })})`;
+    const pay = (kind: string, usd: number, creditLedgerId: string, entry: object, typeDetails: object = {}) => call(purchase.POST as never, order, { kind, entryDate: "2027-01-01", amount: Math.round(usd * 36750) / 10000, purchaseAppliedAmount: usd,
+      currencyCode: "AED", exchangeRate: 3.675, debitLedgerId: supplier, creditLedgerId, entry, typeDetails });
+    const receiver = { category: "cash", receiverName: "QA", files: [] };
+    expect(await pay("advance", 23250, cash, receiver)).toMatchObject({ status: 201 });
+    expect(await pay("advance", 75000, cash, receiver)).toMatchObject({ status: 201 });
+    // the advance opened an empty loading; the loading screen fills that same record (PATCH), as for the first loading of every bill
+    const [{ id: load }] = await sql`select id::text as id from purchase_loading_records where purchase_order_id = ${order} and deleted_at is null`;
+    const { PATCH } = await import("@/app/api/erp/purchases/loading-records/[id]/route");
+    const fill = async (quantity: number) => (await PATCH(new NextRequest("http://localhost/x", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      containerNumber: "QA-1", loadingStatus: "loaded", loadedQuantity: quantity, netWeight: quantity * 10, grossWeight: quantity * 10.25,
+      reportPayload: { loadedQuantity: quantity, goodsEntries: [{ goodsName: "QA goods", quantity }] } }) }), { params: Promise.resolve({ id: load }) })).status;
+    expect(await fill(2501)).toBe(409); // more than was booked
+    expect(await fill(2500)).toBe(200);
+    expect((await sql`select loaded_quantity::float8 as q, total_quantity::float8 as t from purchase_loading_records where id = ${load}`)[0]).toMatchObject({ q: 2500, t: 2500 });
+    // loadings saved before the fix still hold 0 in the column: they must be payable too
+    await sql`update purchase_loading_records set loaded_quantity = 0, total_quantity = 0 where id = ${load}`;
+    const start = [await net(supplier), await net(bank)];
+    const paid = await pay("remaining", 15000, bank, entryOf({ transferType: "bank", paymentDate: "2027-01-01" }), { loadingRecordId: load });
+    expect(paid).toMatchObject({ status: 201 });
+    expect(await net(supplier) - start[0]).toBeCloseTo(55125, 3);
+    expect(await net(bank) - start[1]).toBeCloseTo(-55125, 3);
+    const [now] = await sql`select remaining_paid::float8 as paid, remaining_due::float8 as due, payment_status::text as status from purchase_orders where id = ${order}`;
+    expect(now).toMatchObject({ paid: 15000, due: 3000, status: "partial" });
   });
 
   it("Local Purchase: new, edit and the balance", async () => {
