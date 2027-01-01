@@ -55,6 +55,22 @@ describe("payments of a bill", () => {
     const s = settleBill(inOrder(actualPayments(rows)), { currency: "AED", finalCurrency: "AED", total: 1000, final: 1000 });
     expect(s.paidFC).toBe(1000); expect(s.rows.map((r) => r.balance)).toEqual([700, 0]);
   });
+  it("shows the newest receipt: saving it overwrites the bill's last journal, which must not turn it into the transfer", () => {
+    // SO-00000001, 1 Jan 2027: 48,175 received by cheque was posted but its row and the invoice said "no payment"
+    const workflow = { lastPaymentId: "r1", lastRoznamchaEntryId: "j1", sourceTransactionType: "sales_payment" };
+    const bill = { form_data: { workflow, lastPaymentTrace: { paymentId: "r1", roznamchaEntryId: "j1" }, transferTrace: { paymentId: "t0", roznamchaEntryId: "j0", debitLedgerId: "cust" } }, whole: { customer_ledger_id: null } };
+    const receipt = { ...pay("r1", 48175, 2), payment_kind: "credit", roznamcha_entry_id: "j1", voucher_lines: [{ ledger_id: "bank", debit: 48175 }, { ledger_id: "cust", credit: 48175 }] };
+    const transfer = { ...pay("t0", 367517.5, 1), payment_kind: "booking", roznamcha_entry_id: "j0", roznamcha_entries: { super_admin_serial_number: "SA-19" } };
+    expect(isSalesTransferEntry(bill, receipt)).toBe(false);
+    // the same for a user who may not see the accounts of the voucher
+    expect(isSalesTransferEntry(bill, { ...receipt, voucher_lines: null })).toBe(false);
+    expect(isSalesTransferEntry(bill, transfer)).toBe(true);
+    expect(salesBillFacts(bill, [receipt, transfer], []).posting?.superAdminSerial).toBe("SA-19");
+    // an old bill without a transfer mark: its last journal is the transfer until a receipt is saved
+    const old = { ...pay("t9", 1000, 1), roznamcha_entry_id: "j9" };
+    expect(isSalesTransferEntry({ form_data: { workflow: { lastRoznamchaEntryId: "j9" } } }, old)).toBe(true);
+    expect(isSalesTransferEntry({ form_data: { workflow: { ...workflow, lastRoznamchaEntryId: "j9" } } }, old)).toBe(false);
+  });
   it("finds both accounts whichever way the list names them", () => {
     expect(paymentAccounts({ debit_account: { name: "Bank", code: "1" }, credit_ledger_name: "Buyer", credit_ledger_code: "2" })).toEqual({ debit: { name: "Bank", code: "1" }, credit: { name: "Buyer", code: "2" } });
     expect(paymentAccounts({}).debit).toBeNull();

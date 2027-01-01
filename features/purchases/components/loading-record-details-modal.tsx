@@ -9,7 +9,11 @@
 import { withPaperFonts } from "@/lib/print-templates/paper-fonts";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pencil, Printer, Truck, X } from "lucide-react";
+import { FileText, MoreVertical, Pencil, Printer, Trash2, Truck, X } from "lucide-react";
+import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
+import { LoadingPapers } from "@/components/bill-check/loading-papers";
+import { useErpScope } from "@/lib/hooks/use-erp-scope";
+import { scopeLevel } from "@/components/layout/top-bar-tools";
 import { ColumnsButton, useColumnPrefs, type ColumnDef } from "@/components/design/table-tools";
 import { fetchBranding, brandingName, type Branding } from "@/lib/branding/client";
 import { printStore } from "@/lib/store/print-store";
@@ -17,7 +21,7 @@ import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { readableAccountNo } from "@/lib/accounts/account-ref";
 import { groupLoadingEntries } from "@/lib/purchases/loading-bill-detail";
-import { LoadingDocumentsButton, LoadingDocumentsDialog, type LoadingDocRequest } from "@/components/invoices/loading-documents";
+import { LoadingDocumentsDialog, LoadingDocumentsMenuItems, type LoadingDocRequest } from "@/components/invoices/loading-documents";
 import { purchaseLoadingRequest } from "@/lib/purchases/purchase-loading-document";
 import { LsHead, LsMoney3, LsMoney3Head, LsQty, LsSub, LsWeight, fmt2, fmtN, lsBtn, lsG1, lsGroupTh, lsTable, lsTd, lsTdN } from "./loading-statement-chrome";
 
@@ -46,18 +50,22 @@ const COLS = ["no", "container", "seal", "bl", "vessel", "goods", "unit", "qty",
 type ColKey = (typeof COLS)[number];
 const NUMERIC: ColKey[] = ["qty", "gross", "tare", "net"];
 
-export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }: {
+export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit, onOpenEntry }: {
   lang: string; row: LoadingRecordDetailsData; money: LoadingRecordDetailsMoney; onClose: () => void; onEdit?: () => void;
+  /** opens the bill's loading page; with a loading record its Edit Entry form is open there */ onOpenEntry?: (rec: any, edit: boolean) => void;
 }) {
   const tt = (k: string, fb: string) => t((lang || "en") as never, k as never, fb);
   const dir = ["ur", "ar", "fa", "ps"].includes(lang) ? "rtl" : "ltr";
   const [printing, setPrinting] = useState(false);
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
+  // ⋮ of each loading entry and container, and + for an entry of several containers (the menu this page had before the cards of 31 Dec)
+  const [papers, setPapers] = useState<any[] | null>(null), [open, setOpen] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState("");
+  const erpScope = useErpScope(), mayChange = !erpScope.loading && scopeLevel(erpScope) !== "branch"; // showing only; the API decides
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !printing && !docReq) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !printing && !docReq && !papers && !document.querySelector('[role="menu"]')) onClose(); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose, printing, docReq]);
+  }, [onClose, printing, docReq, papers]);
 
   const label: Record<ColKey, string> = {
     no: "#", container: tt("lrd.c_container", "Container no."), seal: tt("lrd.c_seal", "Seal no."), bl: tt("lrd.c_bl", "B/L no."), vessel: tt("lrd.c_vessel", "Vessel"),
@@ -94,6 +102,37 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
 
   const rowsOf = new Map<string, typeof containerRows>();
   { let at = 0; for (const g of loadings) { rowsOf.set(g.key, containerRows.slice(at, at + g.rows.length)); at += g.rows.length; } }
+
+  async function removeEntry(list: any[]) {
+    const first = list[0], no = Array.from(new Set(list.map((x) => String(x.loading_record_no || "—")))).join(", ");
+    const ask = list.length > 1 ? tt("pd.confirm_delete_entry", "Delete loading {serial} with all {n} containers? This cannot be undone.").replace("{n}", String(list.length))
+      : tt("pd.confirm_delete_named", "Delete loading {serial} · container {container}? This cannot be undone.").replace("{container}", nr(first.container_number || first.report_payload?.containerNumber) || "—");
+    if (!window.confirm(ask.replace("{serial}", no))) return;
+    setBusy(true); setFailed("");
+    try {
+      for (const x of list) {
+        const res = await fetch(`/api/erp/purchases/loading-records/${x.id}`, { method: "DELETE" }), body = await res.json().catch(() => ({}));
+        if (!res.ok || !body.ok) throw new Error(body.error?.message || tt("lrd.delete_failed", "The loading could not be deleted."));
+      }
+      onClose(); // the figures of this window belong to the loadings as they were
+    } catch (e) { setFailed(e instanceof Error ? e.message : tt("lrd.delete_failed", "The loading could not be deleted.")); }
+    finally { setBusy(false); window.dispatchEvent(new CustomEvent("erp:purchase-loading-saved")); }
+  }
+  const item = "flex w-full items-center gap-2 px-4 py-2 text-start text-[13px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800";
+  const menu = (list: any[], testId: string) => (
+    <ViewportActionMenu ariaLabel={tt("plr.row_actions", "Loading actions")} buttonClassName="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200" trigger={<MoreVertical className="h-4 w-4" />}>
+      {(close) => (
+        <div className="w-64 py-1" data-testid={testId}>
+          <button type="button" data-testid="lrd-print-loading" className={item} onClick={() => { close(); setPapers(list); }}><Printer className="h-4 w-4 text-blue-700" />{list.length > 1 ? `${tt("lrd.print_loading", "Print this loading")} (${list.length} ${tt("lrd.containers", "containers")})` : tt("lrd.print_loading", "Print this loading")}</button>
+          {onOpenEntry && mayChange ? <button type="button" data-testid="lrd-entry-edit" className={item} onClick={() => { close(); onOpenEntry(list[0], true); }}><Pencil className="h-4 w-4 text-blue-600" />{tt("plr.a_edit_entry", "Edit Entry")}</button> : null}
+          {onOpenEntry ? <button type="button" data-testid="lrd-entry-history" className={item} onClick={() => { close(); onOpenEntry(list[0], false); }}><FileText className="h-4 w-4 text-slate-600" />{tt("plr.history_title", "Loading History")}</button> : null}
+          {mayChange ? <button type="button" data-testid="lrd-entry-delete" disabled={busy} className={cn(item, "text-rose-600")} onClick={() => { close(); void removeEntry(list); }}><Trash2 className="h-4 w-4" />{tt("plr.a_delete_entry", "Delete Entry")}</button> : null}
+          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+          <LoadingDocumentsMenuItems onPick={(docType) => { close(); setDocReq(purchaseLoadingRequest(row.poNo, list, docType)); }} />
+        </div>
+      )}
+    </ViewportActionMenu>
+  );
 
   const payStatus = row.purchaseRemaining <= 0.05 ? tt("lrd.fully_paid", "Fully paid") : row.purchasePaid > 0 ? tt("lrd.partially_paid", "Partially paid") : tt("lrd.unpaid", "Unpaid");
   const statusText = row.loadingStatus === "Fully Loaded" ? tt("plrf.st_loaded", "Fully loaded") : row.loadingStatus === "Partially Loaded" ? tt("plrf.st_partial", "Partly loaded") : tt("lsx.st_pending_loading", "Pending loading");
@@ -215,49 +254,42 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
               <span className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs dark:bg-slate-900">{tt("lrd.gross_net", "Gross / Net")} <b dir="ltr">{fmtN(row.loadedGrossWeight)} / {fmtN(row.loadedNetWeight)} kg</b></span>
             </div>
             <div className="overflow-x-auto">
+              {failed ? <p role="alert" className="m-0 bg-rose-50 px-4 py-2 text-[13px] font-semibold text-rose-700">{failed}</p> : null}
               <table className={lsTable}>
-                <thead><tr>{shown.map((k) => <LsHead key={k} numeric={NUMERIC.includes(k)} label={label[k]} />)}</tr></thead>
+                <thead><tr>{shown.map((k) => <LsHead key={k} numeric={NUMERIC.includes(k)} label={label[k]} />)}<LsHead className="sticky end-0 z-[1] bg-[#eef4ff] text-center dark:bg-slate-800" label={tt("common.actions", "Actions")} /></tr></thead>
                 <tbody>
                   {containerRows.length === 0 ? (
-                    <tr><td colSpan={shown.length} className="py-6 text-center text-slate-400">{tt("lrd.no_containers", "No container loading entries recorded yet.")}</td></tr>
+                    <tr><td colSpan={shown.length + 1} className="py-6 text-center text-slate-400">{tt("lrd.no_containers", "No container loading entries recorded yet.")}</td></tr>
                   ) : loadings.map((g, gi) => {
-                    const own = rowsOf.get(g.key) || [];
-                    const first = g.rows[0];
-                    const sum = g.rows.reduce((a: number, x: any) => a + Number(x.report_payload?.loadedQuantity || x.loaded_quantity || 0), 0);
+                    const own = rowsOf.get(g.key) || [], many = own.length > 1, isOpen = many && Boolean(open[g.key]);
+                    const ref = Array.from(new Set(g.rows.map((x: any) => x.loading_record_no).filter(Boolean))).join(", ");
+                    const add = (k: "qty" | "gross" | "tare" | "net") => fmtN(own.reduce((n, x) => n + (Number(x.v[k].replace(/,/g, "")) || 0), 0));
+                    const one = (k: ColKey) => { const all = Array.from(new Set(own.map((x) => x.v[k]).filter(Boolean))); return all.join(", "); };
+                    const act = "sticky end-0 z-[1] text-center align-middle";
+                    /** one cell; an entry of several containers shows their sums and every different value once */
+                    const cell = (k: ColKey, v: string, sub: string, whole: boolean) => (
+                      <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, !(whole && many) && "whitespace-nowrap")}>
+                        {k === "no" ? (whole ? <span className="inline-flex items-center gap-1.5">{many ? <button type="button" data-testid="lrd-expand" aria-expanded={isOpen} title={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")} aria-label={isOpen ? tt("pd.hide_containers", "Hide containers") : tt("pd.show_containers", "Show containers")}
+                            onClick={() => setOpen((o) => ({ ...o, [g.key]: !o[g.key] }))} className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[7px] border border-slate-300 bg-white font-black text-[#1d4ed8] hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900">{isOpen ? "−" : "+"}</button> : null}<b dir="ltr">{gi + 1}</b></span> : <span className="ps-8 text-slate-500" dir="ltr">{v}</span>)
+                          : k === "container" ? <><b className="font-mono text-[#1d4ed8]" dir="ltr">{whole && many ? `${own.length} ` : v || "—"}</b>{whole && many ? <b className="text-[#1d4ed8]">{tt("lrd.containers", "containers")}</b> : null}{whole ? (ref ? ref.split(", ") : ["—"]).map((x) => <LsSub key={x}><bdi className="whitespace-nowrap font-mono">{x}</bdi></LsSub>) : null}</>
+                          : k === "bl" ? <b dir="ltr">{v || "—"}</b>
+                          : k === "goods" ? <><b>{v || "—"}</b>{sub ? <LsSub>{sub}</LsSub> : null}</>
+                          : k === "status" ? <span className="whitespace-nowrap rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{v || "—"}</span>
+                          : k === "qty" || k === "net" ? <b dir="ltr">{v}</b>
+                          : <span dir={["seal", "date", "gross", "tare", "pcur", "fcur"].includes(k) ? "ltr" : undefined}>{v || "—"}</span>}
+                      </td>);
                     return (
                       <React.Fragment key={g.key}>
-                        <tr data-testid="lrd-loading-entry" className="bg-[#eef2ff] dark:bg-slate-800">
-                          <td colSpan={shown.length} className="px-3 py-2">
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                              <b className="text-[#1e40af] dark:text-blue-300">{tt("lsx.entry", "Entry")} <span dir="ltr">{gi + 1}</span></b>
-                              <b className="font-mono" dir="ltr">{g.rows.map((x: any) => x.loading_record_no).filter(Boolean).join(", ") || "—"}</b>
-                              <span dir="ltr">{dmy(loadingDay(first))}</span>
-                              <span>{tt("lrd.c_bl", "B/L no.")} <b dir="ltr">{nr(first.bl_number || first.report_payload?.blNumber) || "—"}</b></span>
-                              <span><b dir="ltr">{own.length}</b> {tt("lrd.containers", "containers")}</span>
-                              <b dir="ltr">{q(sum)}</b>
-                              <span className="flex-1" />
-                              <button type="button" data-testid="lrd-print-loading" onClick={() => setDocReq(purchaseLoadingRequest(row.poNo, g.rows, "commercial_invoice"))}
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-[#1d4ed8] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#1e40af]">
-                                <Printer className="h-3.5 w-3.5" />{tt("lrd.print_loading", "Print this loading")}
-                              </button>
-                              <LoadingDocumentsButton onPick={(docType) => setDocReq(purchaseLoadingRequest(row.poNo, g.rows, docType))} />
-                            </div>
-                          </td>
+                        <tr data-testid="lrd-loading-entry" className={many ? "bg-[#f5f8ff] dark:bg-slate-800/60" : "bg-white dark:bg-slate-900"}>
+                          {shown.map((k) => cell(k, k === "qty" || k === "gross" || k === "tare" || k === "net" ? add(k) : one(k), own[0]?.goodsSub ?? "", true))}
+                          <td className={cn(lsTd, act, many ? "bg-[#f5f8ff] dark:bg-slate-800" : "bg-white dark:bg-slate-900")}>{menu(g.rows, "lrd-entry-menu")}</td>
                         </tr>
-                        {own.map((r) => (
-                          <tr key={r.key}>
-                            {shown.map((k) => (
-                              <td key={k} className={cn(NUMERIC.includes(k) ? lsTdN : lsTd, "whitespace-nowrap")}>
-                                {k === "container" ? <b className="font-mono text-[#1d4ed8]" dir="ltr">{r.v[k] || "—"}</b>
-                                  : k === "bl" ? <b dir="ltr">{r.v[k] || "—"}</b>
-                                  : k === "goods" ? <><b>{r.v[k] || "—"}</b>{r.goodsSub ? <LsSub>{r.goodsSub}</LsSub> : null}</>
-                                  : k === "status" ? <span className="rounded-full bg-[#d1fae5] px-2 py-0.5 text-[11px] font-extrabold text-[#047857]">{r.v[k] || "—"}</span>
-                                  : k === "qty" || k === "net" ? <b dir="ltr">{r.v[k]}</b>
-                                  : <span dir={["no", "seal", "date", "gross", "tare", "pcur", "fcur"].includes(k) ? "ltr" : undefined}>{r.v[k] || "—"}</span>}
-                              </td>
-                            ))}
+                        {isOpen ? own.map((r, ci) => (
+                          <tr key={r.key} data-testid="lrd-container-row" className="bg-white dark:bg-slate-900">
+                            {shown.map((k) => cell(k, k === "no" ? `${gi + 1}.${ci + 1}` : r.v[k], r.goodsSub, false))}
+                            <td className={cn(lsTd, act, "bg-white dark:bg-slate-900")}>{menu([g.rows[ci]], "lrd-container-menu")}</td>
                           </tr>
-                        ))}
+                        )) : null}
                       </React.Fragment>
                     );
                   })}
@@ -269,6 +301,10 @@ export function LoadingRecordDetailsModal({ lang, row, money, onClose, onEdit }:
       </div>
       {printing && <LoadingRecordPrint lang={lang} dir={dir} tt={tt} row={row} money={money} cards={cards} shown={shown} label={label} rows={containerRows}
         hs={hs} origin={origin} goodsSub={goodsSub} countryId={pr.country_id ?? null} onClose={() => setPrinting(false)} />}
+      {papers && (papers[0]?.purchase_order_id ? <LoadingPapers request={{ kind: "purchase_booking", billId: String(papers[0].purchase_order_id), ids: papers.map((x) => String(x.id)) }} onClose={() => setPapers(null)}
+        fallback={<LoadingDocumentsDialog request={purchaseLoadingRequest(row.poNo, papers, "commercial_invoice")} onClose={() => setPapers(null)} />}
+        more={<LoadingDocumentsMenuItems onPick={(docType) => { const list = papers; setPapers(null); setDocReq(purchaseLoadingRequest(row.poNo, list, docType)); }} />} />
+        : <LoadingDocumentsDialog request={purchaseLoadingRequest(row.poNo, papers, "commercial_invoice")} onClose={() => setPapers(null)} />)}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
     </div>, document.body);
 }

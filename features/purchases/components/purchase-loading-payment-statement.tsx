@@ -65,7 +65,8 @@ export interface PurchaseLoadingPaymentStatementProps {
   apiScope: any;
   activeLang: string;
   loading: boolean;
-  onEditRecord?: (record: any) => void;
+  /** editEntry: open the bill's loading page with this loading's own Edit Entry form */
+  onEditRecord?: (record: any, editEntry?: boolean) => void;
   onReceiveRecord?: (record: any) => void;
   onRefresh?: () => void;
   /** The page's role + country/branch dropdown, shown as the role chip in the top bar. */
@@ -926,6 +927,7 @@ export function PurchaseLoadingPaymentStatement({
           money={view(viewModalRecord).money}
           onClose={() => setViewModalRecord(null)}
           onEdit={onEditRecord && viewModalRecord.primaryRecord ? () => { const rec = viewModalRecord.primaryRecord; setViewModalRecord(null); onEditRecord(rec); } : undefined}
+          onOpenEntry={onEditRecord ? (rec, edit) => { setViewModalRecord(null); onEditRecord(rec, edit); } : undefined}
         />
       )}
       <LoadingDocumentsDialog request={docReq} onClose={() => setDocReq(null)} />
