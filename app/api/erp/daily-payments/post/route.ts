@@ -4,6 +4,7 @@ import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { acquireIdempotencyLock, commitIdempotencySuccess, releaseIdempotencyLock, buildReplayedResponse } from "@/lib/api/idempotency";
+import { paymentEntrySchema } from "@/lib/payments/entry-details";
 import { postCanonicalDailyPayment, CanonicalDailyPaymentInput } from "@/lib/services/canonical-daily-payment-posting-service";
 
 const dailyPaymentPostSchema = z.object({
@@ -22,6 +23,8 @@ const dailyPaymentPostSchema = z.object({
   narration: z.string().optional().nullable(),
   methodDetails: z.record(z.string(), z.unknown()).optional().nullable(),
   receiptAttachmentUrl: z.string().optional().nullable(),
+  /** what was typed in the New payment entry window; kept with the payment and shown in the bill's payments table */
+  entry: paymentEntrySchema.optional(),
 });
 
 export async function POST(request: NextRequest) {

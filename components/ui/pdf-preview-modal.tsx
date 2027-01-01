@@ -43,7 +43,7 @@ const DOC_LANGS: Array<{ code: string; label: string }> = [
 ];
 
 export function PdfPreviewModal() {
-  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, message, start, closePrint, updateHtml } = usePrintStore();
+  const { isOpen, htmlContent: sourceHtml, title, rebuild, lang: docLang, documentKind, templateKey, defaultTemplate, formKey: givenKey, drawsDesign, message, start, sheet: ownSheet, closePrint, updateHtml } = usePrintStore();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lang = useActiveLanguage();
   const isRtl = ["ur", "ar", "fa", "ps"].includes(lang);
@@ -140,10 +140,12 @@ export function PdfPreviewModal() {
   const paginate = wantsPagination(htmlContent || "");
   const [paginatedCount, setPaginatedCount] = useState(0);
   const [paginatedHtml, setPaginatedHtml] = useState("");
+  /** a document that is not cut into pages (a ready A4 voucher) is drawn once its frame has loaded */
+  const [plainDrawn, setPlainDrawn] = useState(false);
   const [zoomMode, setZoomMode] = useState<"page" | "width" | "manual">("page");
   const [manualScale, setManualScale] = useState(1);
-  const sheetMm = redesigned && design.paper !== "a4" ? formSheetMm(design, orientation) : null;
-  const layout = { orientation, sheet: sheetMm, marginMm: redesigned ? designMargin(design) : undefined, textScale: redesigned ? design.textSize / 100 : undefined };
+  const sheetMm = ownSheet ? { w: ownSheet.w, h: ownSheet.h } : redesigned && design.paper !== "a4" ? formSheetMm(design, orientation) : null;
+  const layout = { orientation, sheet: sheetMm, marginMm: ownSheet ? (ownSheet.w < 120 ? 4 : 6) : redesigned ? designMargin(design) : undefined, textScale: ownSheet ? ownSheet.scale : redesigned ? design.textSize / 100 : undefined };
   const layoutKey = `${orientation}-${sheetMm ? `${sheetMm.w}x${sheetMm.h}` : "a4"}-${layout.marginMm ?? ""}-${layout.textScale ?? ""}-${redesigned ? [...(design.hideColumns ?? []), "+", ...(design.addColumns ?? [])].join("|") : ""}`;
   const designRef = useRef(design);
   designRef.current = design;
@@ -174,6 +176,7 @@ export function PdfPreviewModal() {
   const zoomBy = (factor: number) => { setManualScale(clampScale(viewScale * factor)); setZoomMode("manual"); };
 
   useEffect(() => { setPaginatedCount(0); setPaginatedHtml(""); }, [htmlContent, layoutKey]);
+  useEffect(() => { setPlainDrawn(false); }, [sourceHtml, isOpen]);
 
   const runPagination = async () => {
     const iframe = iframeRef.current;
@@ -301,15 +304,15 @@ export function PdfPreviewModal() {
     };
   }, [isOpen]);
 
-  // "Download PDF" and "Send PDF on WhatsApp" of a ⋮ menu: the same two buttons as below, pressed once when the pages are drawn
-  const startNow = useRef<(what: "pdf" | "whatsapp") => Promise<void>>(async () => {});
+  // "Print", "Download PDF" and "Send PDF on WhatsApp" of a ⋮ menu: the same buttons as below, pressed once when the pages are drawn
+  const startNow = useRef<(what: "print" | "pdf" | "whatsapp") => Promise<void>>(async () => {});
   const startedFor = useRef("");
   useEffect(() => {
     if (!isOpen) { startedFor.current = ""; return; }
-    if (!start || paginatedCount < 1 || startedFor.current === sourceHtml) return;
+    if (!start || !(paginate ? paginatedCount > 0 : plainDrawn) || startedFor.current === sourceHtml) return;
     startedFor.current = sourceHtml;
     void startNow.current(start);
-  }, [isOpen, start, paginatedCount, sourceHtml]);
+  }, [isOpen, start, paginate, paginatedCount, plainDrawn, sourceHtml]);
 
   if (!isOpen) return null;
 
@@ -413,6 +416,13 @@ export function PdfPreviewModal() {
       // Paginated preview: rasterise exactly the sheets on screen.
       if (paginate && iframeRef.current?.contentDocument?.documentElement.hasAttribute(PAGINATED_ATTR)) {
         await downloadPaginatedSheetsPdf(iframeRef.current.contentDocument, orientation, filename, { sheet: sheetMm, sink });
+        return;
+      }
+      // A ready A4 voucher (Cash Roznamcha, one payment): exactly the sheet on the screen. The capture below loses its styles.
+      const ready = fixedVoucherPortrait && !paginate ? Array.from(iframeRef.current?.contentDocument?.querySelectorAll<HTMLElement>("body > .sheet") ?? []) : [];
+      if (ready.length === 1 && ready[0].getBoundingClientRect().height <= paperSizePx("portrait").h + 2) {
+        await waitForDocumentAssets(iframeRef.current!.contentDocument!);
+        await downloadPaginatedSheetsPdf(iframeRef.current!.contentDocument!, "portrait", filename, { pages: ready, sink });
         return;
       }
       // Preferred path: paginate the report's data table into real A4 pages (all rows, repeated
@@ -566,6 +576,12 @@ export function PdfPreviewModal() {
     return Boolean(window.open(`https://wa.me/?text=${msg}`, '_blank'));
   };
   startNow.current = async (what) => {
+    if (what === "print") {
+      // closed when the printer window is; a browser that does not say so leaves the paper open with its own buttons
+      iframeRef.current?.contentWindow?.addEventListener("afterprint", () => closePrint(), { once: true });
+      handlePrint();
+      return;
+    }
     setMaking("pdf");
     try {
       if (what === "pdf") { await handleDownloadPdf(); setEmailDoc(null); closePrint(); }
@@ -995,7 +1011,7 @@ export function PdfPreviewModal() {
                <iframe
                   ref={iframeRef}
                   srcDoc={injectedHtml}
-                  onLoad={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) setHeadings(columnHeadings(doc)); }}
+                  onLoad={() => { const doc = iframeRef.current?.contentDocument; if (doc?.body) { setHeadings(columnHeadings(doc)); setPlainDrawn(true); } }}
                   scrolling={scrollPreview ? "auto" : "no"}
                   className="w-full h-full border-none block"
                   style={{

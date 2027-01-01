@@ -98,15 +98,15 @@ it("shows multiple payable loadings and opens the entry form after a delayed bat
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
 
-it("opens the New Roznamcha entry window for a payable loading: bill currency locked, party account locked, details change with the category", async () => {
+it("opens the New payment entry window for a payable loading: bill currency locked, party account locked, details change with the category", async () => {
   permitFixturePayment = true;
   render(<PurchaseOrderPaymentJournal mode="remaining" paymentPage />);
   openNewEntry(within((await screen.findByText(order.purchase_order_no)).closest("tr")!));
   await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByTestId("bpe-new"));
-  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
+  const dialog = await screen.findByRole("dialog", { name: "New payment entry" });
   expect(dialog.textContent).toContain(order.purchase_order_no);
-  expect(dialog.textContent).toContain("Remaining payment");
+  expect(dialog.textContent).toContain("Purchase Booking Remaining");
   expect(within(dialog).getByTestId("bpe-currency").textContent).toBe("USD");
   expect(within(dialog).getByTestId("bpe-currency").tagName).not.toBe("SELECT");
   expect(dialog.textContent).toContain("Payable Supplier");
@@ -119,7 +119,7 @@ it("opens the New Roznamcha entry window for a payable loading: bill currency lo
   fireEvent.change(within(dialog).getByTestId("bpe-category"), { target: { value: "business" } });
   for (const field of ["customerName", "number"]) expect(within(dialog).getByTestId(`bpe-${field}`)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("dialog", { name: "New Roznamcha entry" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "New payment entry" })).toBeNull();
   expect(screen.getByTestId("ppe-selected-loading-summary")).toBeTruthy();
   expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
 });
@@ -189,26 +189,31 @@ it("marks the missing boxes, then submits the typed bill amount, rate and detail
   openNewEntry(within((await screen.findByText("AE-001-0007")).closest("tr")!));
   await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(screen.getByTestId("bpe-new"));
-  const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
+  const dialog = await screen.findByRole("dialog", { name: "New payment entry" });
   fireEvent.click(within(dialog).getByTestId("bpe-review"));
   expect(postedPayload).toBeNull();
-  expect(within(dialog).queryByTestId("bpe-save")).toBeNull(); // nothing can be saved before it was looked at
-  expect(within(dialog).getByRole("alert").textContent).toContain("red boxes");
+  // View names what is still empty and Save stays shut
+  expect((within(dialog).getByTestId("bpe-save") as HTMLButtonElement).disabled).toBe(true);
+  expect(within(dialog).getByRole("alert").textContent).toBe("Please fill: CR account, Bank name, Transfer type, Transfer number, Amount");
+  fireEvent.click(within(dialog).getByTestId("bpe-edit"));
   fillBank(dialog);
   fireEvent.change(within(dialog).getByTestId("bpe-rate"), { target: { value: "4" } });
   fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "104288" } });
   fireEvent.click(within(dialog).getByTestId("bpe-review"));
   expect(postedPayload).toBeNull(); // more than this loading still owes
   expect(within(dialog).getByRole("alert").textContent).toContain("104,287.50 USD");
+  expect((within(dialog).getByTestId("bpe-save") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(within(dialog).getByTestId("bpe-edit"));
+  fireEvent.change(within(dialog).getByTestId("bpe-date"), { target: { value: "2026-11-21" } });
   fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "123.4567" } });
   expect(within(dialog).getByTestId("bpe-final").textContent).toBe("493.83");
   fireEvent.click(within(dialog).getByTestId("bpe-review"));
   const check = within(dialog).getByTestId("bpe-check").textContent;
-  for (const shown of ["Fixture Bank", "CHQ-77", "493.83 AED", "× 4"]) expect(check).toContain(shown);
+  for (const shown of ["Fixture Bank", "CHQ-77", "493.83 AED", "× 4", "21/11/2026"]) expect(check).toContain(shown);
   expect(postedPayload).toBeNull(); // looking posts nothing
   fireEvent.click(within(dialog).getByTestId("bpe-save"));
   await waitFor(() => expect(postedPayload).toMatchObject({
-    purchaseAppliedAmount: 123.4567, amount: 493.8268, amountLocal: 493.8268, currencyCode: "AED", exchangeRate: 4, kind: "remaining",
+    purchaseAppliedAmount: 123.4567, amount: 493.8268, amountLocal: 493.8268, currencyCode: "AED", exchangeRate: 4, kind: "remaining", entryDate: "2026-11-21",
     debitLedgerId: ledgers[0].id, creditLedgerId: ledgers[1].id, referenceNo: "CHQ-77", typeDetails: { loadingRecordId: loading.id },
     entry: { category: "bank", bankName: "Fixture Bank", transferType: "cheque", number: "CHQ-77" },
   }));
@@ -226,8 +231,17 @@ it("edits a saved entry: the window opens filled and sends which payment it repl
   expect(row.textContent).toContain("Old Receiver");
   fireEvent.click(within(row).getByTestId("bpe-row-menu"));
   for (const item of ["view", "edit", "print"]) expect(screen.getByTestId(`bpe-menu-${item}`)).toBeTruthy();
+  // a click on the payment opens its own print, for the supplier's DR account, with the papers and sizes at the side
+  fireEvent.click(within(row).getByTestId("bpe-open-receipt"));
+  const print = await screen.findByTestId("bpe-print-viewer");
+  expect(within(print).getByTestId("bpe-print-tab-entry").getAttribute("aria-pressed")).toBe("true");
+  expect(within(print).getByTestId("bpe-print-side-dr").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(within(print).getByTestId("bpe-print-size-roll"));
+  expect(within(print).getByTestId("bpe-print-template-slip").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(within(print).getByTestId("bpe-print-close"));
+  fireEvent.click(within(row).getByTestId("bpe-row-menu"));
   fireEvent.click(screen.getByTestId("bpe-menu-edit"));
-  const dialog = await screen.findByRole("dialog", { name: "Edit Roznamcha entry" });
+  const dialog = await screen.findByRole("dialog", { name: "Edit payment entry" });
   expect((within(dialog).getByTestId("bpe-amount") as HTMLInputElement).value).toBe("1000");
   expect((within(dialog).getByTestId("bpe-receiverName") as HTMLInputElement).value).toBe("Old Receiver");
   fireEvent.change(within(dialog).getByTestId("bpe-amount"), { target: { value: "900" } });
@@ -236,7 +250,7 @@ it("edits a saved entry: the window opens filled and sends which payment it repl
   await waitFor(() => expect(postedPayload).toMatchObject({ replacePaymentId: savedPayments[0].id, purchaseAppliedAmount: 900, entryDate: "2026-11-20", entry: { category: "cash", receiverName: "Old Receiver" } }));
 });
 
-it.each([["credit", "Credit", "Credit payment"], ["endorsement", "Endorsement", "Advance payment"], ["advance", "Cash", "Advance payment"]] as const)(
+it.each([["credit", "Credit", "Purchase Booking Credit"], ["endorsement", "Endorsement", "Purchase Booking Endorsement"], ["advance", "Cash", "Purchase Booking Advance"]] as const)(
   "opens the bill payment screen and the New window for %s without posting",
   async (mode, sourceType, label) => {
     permitFixturePayment = true;
@@ -245,7 +259,7 @@ it.each([["credit", "Credit", "Credit payment"], ["endorsement", "Endorsement", 
     render(<PurchaseOrderPaymentJournal mode={mode} paymentPage />);
     await waitFor(() => expect((screen.getByTestId("bpe-new") as HTMLButtonElement).disabled).toBe(false), { timeout: 10000 });
     fireEvent.click(screen.getByTestId("bpe-new"));
-    const dialog = await screen.findByRole("dialog", { name: "New Roznamcha entry" });
+    const dialog = await screen.findByRole("dialog", { name: "New payment entry" });
     expect(dialog.textContent).toContain(label);
     expect(dialog.textContent).toContain(order.purchase_order_no);
     expect(vi.mocked(fetch).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
