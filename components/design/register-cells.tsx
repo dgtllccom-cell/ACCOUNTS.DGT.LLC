@@ -5,7 +5,7 @@
  * one number with its date below (hover = the four serials), role-wise branch / user, account lines, stacked value + sub value.
  * Display only; every value comes from the page's own row.
  */
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export const rgTh = "border border-slate-300 bg-[#eff6ff] px-2 py-1.5 text-start align-bottom text-[11px] font-extrabold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";

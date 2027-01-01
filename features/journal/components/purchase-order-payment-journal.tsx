@@ -95,6 +95,7 @@ import { Input } from "@/components/ui/input";
 import { ViewportActionMenu } from "@/components/ui/viewport-action-menu";
 import { UnifiedActionMenu } from "@/components/ui/unified-action-menu";
 import { openPurchaseA4ReportWindow, type PurchaseReportData } from "@/lib/reports/open-purchase-a4-report-window";
+import { localPurchaseDueDate, localPurchaseGoods } from "@/lib/journal/local-payment-row";
 import { FinalPaymentReconciliation } from "./final-payment-reconciliation";
 import { finalPaymentReconciliation } from "@/lib/journal/final-payment-reconciliation";
 import { openScopedGenericReport } from "@/lib/reports/open-scoped-report";
@@ -3336,6 +3337,8 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
           const isAdvance = pModeLower.includes("advance") || Number(lp.advance_percentage || 0) > 0;
           const pType = isAdvance ? "Advance" : (isCredit ? "Credit" : pMode);
           const billNo = localPurchaseBillNo(lp);
+          // the names of both accounts, as the server read them from the chart of accounts
+          const supplierAccount = lp.resolved_cr_account_name || "", purchaseAccount = lp.resolved_dr_account_name || "";
 
           // Ledger-verified payments only (same rule as the transfer gate); the payment-mode label and remaining_balance are not used.
           const lpPaidAmount = Number(lp.posted_other_amount || 0);
@@ -3359,9 +3362,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
             exchange_rate: Number(lp.exchange_rate || 1),
             country_name: lp.country_name || lp.origin_country_name || "United Arab Emirates",
             branch_name: lp.branch_name || "Main Branch",
-            supplier_name: lp.supplier_name || lp.party_name || lp.sales_account_no || "Local Supplier",
-            purchase_account_name: lp.purchase_account_no ? `Purchase (${lp.purchase_account_no})` : "Purchase Account",
-            sales_account_name: lp.supplier_name || lp.sales_account_no || "Supplier Payable",
+            supplier_name: lp.supplier_name || lp.party_name || supplierAccount || lp.sales_account_no || "Local Supplier",
+            purchase_account_name: purchaseAccount || (lp.purchase_account_no ? `Purchase (${lp.purchase_account_no})` : "Purchase Account"),
+            sales_account_name: lp.supplier_name || supplierAccount || lp.sales_account_no || "Supplier Payable",
             sales_account_no: lp.sales_account_no || lp.broker_account_no || "",
             supplier_account_no: lp.sales_account_no || lp.broker_account_no || "",
             supplier_ledger_id: lp.resolved_cr_ledger_id || null,
@@ -3373,14 +3376,15 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 sourceType: "Local Purchase",
                 paymentType: pType,
                 paymentCondition: pType,
+                dueDate: localPurchaseDueDate(lp.payment_mode),
                 advancePercent: Number(lp.advance_percentage || 0),
                 advanceAmount: rawAdvance,
                 remainingBalance: rawRemaining,
                 supplierName: lp.supplier_name || "Local Supplier",
-                purchaseAccountName: lp.purchase_account_no,
+                purchaseAccountName: purchaseAccount || lp.purchase_account_no,
                 purchaseAccountNo: lp.purchase_account_no,
                 supplierAccountNo: lp.sales_account_no || lp.broker_account_no,
-                salesAccountName: lp.supplier_name || lp.sales_account_no,
+                salesAccountName: lp.supplier_name || supplierAccount || lp.sales_account_no,
                 salesAccountNo: lp.sales_account_no || lp.broker_account_no,
                 goodsName: lp.goods_name,
                 totalAmount: rawTotal,
@@ -3397,15 +3401,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
                 transferredToRemaining: true,
                 loadedQuantity: lp.quantity_kgs || 1,
               },
-              goodsEntries: [{
-                goodsName: lp.goods_name,
-                qtyNo: lp.quantity_kgs,
-                qtyName: lp.quantity_name,
-                netWeight: lp.net_weight || lp.total_gross_weight,
-                grossWeight: lp.total_gross_weight,
-                coursePrice: lp.purchase_rate,
-                totalAmount: rawTotal
-              }],
+              goodsEntries: localPurchaseGoods(lp, rawTotal),
               totals: {
                 totalAmount: rawTotal,
                 subTotal: Number(lp.purchase_cost || 0),
@@ -3614,7 +3610,9 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       } else if (activeMode === "history") {
         // Show in history if fully cleared
         const isFullyCleared = isCreditBill ? isCreditPaid : ((advancePercent > 0 ? isAdvanceCleared : true) && isRemainingCleared);
-        if (!isFullyCleared && !isCreditPaid) return false;
+        // A local purchase is in the history from its first payment on, as the History card counts it (owner, 1-Jan-2027).
+        const hasPayment = (row as any).order_type === "local_purchase" && Number(row.advance_paid || 0) + Number((row as any).remaining_paid || 0) > 0.005;
+        if (!isFullyCleared && !isCreditPaid && !hasPayment) return false;
       } else if (activeMode === "final") {
         // Final / Remaining Balance report: a read-only reconciliation across every
         // order regardless of bill type or payment status — intentionally no
@@ -5387,7 +5385,7 @@ export function PurchaseOrderPaymentJournal({ mode = "advance", approvedLayout =
       )}
 
       {/* ── 3-State Source Table Component (All Sources, Purchase Booking with Same-Row Loading/Receiving, Local Purchase) ── */}
-      {activeMode === "final" ? (
+      {activeMode === "final" && sourceFilter !== "local_purchase" ? (
         <FinalPaymentReconciliation
           rows={displayRows} dueBills={registryDueBills} ready={registryDueReady} error={error}
           sourceFilter={sourceFilter} sourceLocked={Boolean(lockedSource)} onSourceChange={setSourceFilter} lang={currentLanguage}

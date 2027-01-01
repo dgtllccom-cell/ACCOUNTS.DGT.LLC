@@ -51,13 +51,15 @@ describe("Purchase Loading Booking: one bill", () => {
     expect(view.querySelectorAll('[data-testid="lrd-loading-entry"]').length).toBe(2);
     // ⋮ at the end of every entry; an entry of two containers has + and shows each container with its own ⋮
     expect(view.querySelectorAll('[data-testid="lrd-loading-entry"] button[aria-label="Loading actions"]').length).toBe(2);
-    const plus = view.querySelectorAll<HTMLButtonElement>('[data-testid="lrd-expand"]'); expect(plus.length).toBe(1);
+    const plus = view.querySelectorAll<HTMLButtonElement>('[data-testid="lrd-expand"]'); expect(plus.length).toBe(2);
     expect(view.querySelectorAll('[data-testid="lrd-container-row"]').length).toBe(0);
-    await act(async () => { plus[0].click(); });
+    // the entry line has no container number; + shows the containers with their numbers
+    expect(plus[1].closest("tr")!.textContent).not.toContain("TGHU"); expect(plus[1].closest("tr")!.textContent).toContain("2 containers");
+    await act(async () => { plus[1].click(); });
     const inner = view.querySelectorAll('[data-testid="lrd-container-row"]'); expect(inner.length).toBe(2);
     expect(inner[0].textContent).toContain("TGHU2000184"); expect(inner[1].textContent).toContain("TGHU2000212");
     expect(inner[0].querySelectorAll('button[aria-label="Loading actions"]').length).toBe(1);
-    await act(async () => { plus[0].closest("tr")!.querySelector<HTMLButtonElement>('button[aria-label="Loading actions"]')!.click(); });
+    await act(async () => { plus[1].closest("tr")!.querySelector<HTMLButtonElement>('button[aria-label="Loading actions"]')!.click(); });
     const menu = document.querySelector('[data-testid="lrd-entry-menu"]')!;
     expect(menu.querySelector('[data-testid="lrd-print-loading"]')!.textContent).toContain("2 containers");
     expect(menu.querySelector('[data-testid="loading-doc-packing_list"]')).toBeTruthy(); expect(menu.querySelector('[data-testid="lrd-entry-delete"]')).toBeTruthy();
