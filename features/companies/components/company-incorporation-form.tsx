@@ -1244,6 +1244,9 @@ export function CompanyIncorporationForm({
         <span>{s.t("accounting_rule", "Company Master stores legal data only. Bank Master registers banks, New Account opens accounts, and Roznamcha / Journal posts debit and credit.")}</span>
       </div>
 
+      </div>
+      {/* the message and Back / Next / Save belong to every step, so they stand outside the panel of step 3 */}
+      <div className="contents">
       {error && (
         <div role="alert" data-testid="form-error" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
           {error}
@@ -1278,7 +1281,7 @@ export function CompanyIncorporationForm({
           type="button"
           data-testid="save-company"
           disabled={saving}
-          hidden={step !== 3}
+          hidden={step !== 3 && !savedId}
           onClick={() => void save(false)}
           className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60"
         >

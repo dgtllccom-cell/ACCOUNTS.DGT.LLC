@@ -288,7 +288,7 @@ export function RegisterSummaryCard({ lang, view, title, amountLabel, lines, mis
           <p className="py-4 text-center text-xs text-slate-400" data-testid={`${testId}-empty`}>—</p>
         ) : lines.map((l) => (
           <div key={l.currency} className="pb-1">
-            <div className="mb-2.5 flex items-baseline gap-2">
+            <div className="mb-2.5 flex flex-wrap items-baseline gap-2">
               <b className="min-w-0 whitespace-nowrap font-mono text-[clamp(18px,1.9vw,26px)] font-extrabold leading-none tracking-[-0.02em] text-slate-900 tabular-nums dark:text-slate-100" data-testid={`${testId}-amount-${l.currency}`}><small className="me-1.5 font-sans text-xs font-extrabold text-slate-500">{l.currency}</small> {fmt(l.amount)}</b>
               <span className="ms-auto shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-2 py-[3px] text-[10.5px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-200">{amountLabel}</span>
             </div>
@@ -417,7 +417,7 @@ export function RegisterBreakdownCard({ lang, view, title, rows, labelOf, onPick
 
 /** The 3 cards in one row. */
 export function RegisterCards({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 print:hidden"><div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">{children}</div></div>;
+  return <div className="rounded-[18px] border border-slate-200 bg-white p-3 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.3)] dark:border-slate-800 dark:bg-slate-900 print:hidden"><div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-3.5">{children}</div></div>;
 }
 
 /* ------------------------------------------------------------------ list bar */

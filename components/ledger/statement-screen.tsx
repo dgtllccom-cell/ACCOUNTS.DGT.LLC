@@ -93,7 +93,7 @@ export function useAccountFacts(enabled: boolean, lang: string) {
     if (!enabled) return;
     let live = true;
     fetch(`/api/erp/accounting/reports/accounts/general?limit=2000&language=${lang}`, { credentials: "same-origin", cache: "no-store" }).then((r) => r.json())
-      .then((j) => { if (!live) return; const out: Record<string, any> = {}; for (const r of j?.data?.accounts ?? j?.data?.rows ?? []) { if (r.id) out[r.id] = r; if (r.accountId) out[r.accountId] = r; if (r.accountCode) out[r.accountCode] = r; } setFacts(out); })
+      .then((j) => { if (!live) return; const out: Record<string, any> = {}; for (const r of j?.data?.accounts ?? j?.data?.rows ?? []) { for (const k of [r.id, r.accountId, r.accountCode, r.rawAccountCode, r.journalCode, r.ledgerId]) if (k) out[String(k)] = r; } setFacts(out); })
       .catch(() => { if (live) setFacts({}); });
     return () => { live = false; };
   }, [enabled, lang]);

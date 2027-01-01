@@ -848,7 +848,7 @@ export function LocationQuickCreateModal({
               required={needsCode}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder={type === "area" ? t(lang, "lqm.road_code_ph") : t(lang, "lqm.code_ph")}
+              placeholder={type === "area" ? t(lang, "lqm.road_code_ph") : needsCode ? t(lang, type === "city" ? "loc.city_code_ph" : "loc.state_code_ph") : t(lang, "lqm.code_ph")}
             />
           </div>
         )}

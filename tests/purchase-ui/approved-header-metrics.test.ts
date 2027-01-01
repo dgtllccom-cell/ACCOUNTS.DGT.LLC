@@ -42,9 +42,9 @@ describe("approved Purchase headers — row adapters read only fields the API al
     const [done] = ordersToPayRows([{ order_total: "10", remaining_due: "0", payment_status: "completed", currency_code: "USD" }]);
     expect(done.settled).toBe(true);
   });
-  it("reports: falls back to total − paid only when no due field exists", () => {
+  it("reports: what is left is total − paid; the saved remaining_due can still hold another currency (owner, 1-Jan-2027)", () => {
     const [a] = reportsToPayRows([{ totalPurchaseAmount: 500, advance_paid: 100, remaining_due: 300, currency: "USD", countryName: "PK" }]);
-    expect(a.due).toBe(300);
+    expect(a.due).toBe(400);
     const [b] = reportsToPayRows([{ totalPurchaseAmount: 500, advance_paid: 100, currency: "USD" }]);
     expect(b.due).toBe(400);
   });
