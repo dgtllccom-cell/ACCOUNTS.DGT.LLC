@@ -41,6 +41,8 @@ import { translateHeader } from "@/lib/i18n/table-headers";
 import { translateOptionLabel } from "@/lib/i18n/option-labels";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { CompanyPicker } from "@/features/companies/components/company-picker";
+import { OptionMasterSelect } from "@/components/ui/option-master-select";
+import { CARRIER_LABEL, carrierKeyOf, carrierNameOf } from "@/lib/loading/carrier-name";
 import { ShippingLinePicker } from "@/features/shipping/components/shipping-line-picker";
 import { LANE_STATUS_LABEL, allowedNextStatuses, bulkTransferActions, canCreateNewLoading, isGenuineLoadingRow, loadingRowAction, remainingToLoad, type LaneStatus } from "@/lib/purchases/lane-rules";
 import { LoadingEntryPanel } from "@/components/erp/loading-entry-panel";
@@ -376,6 +378,10 @@ export function LoadDetailsModal({
   const [routeIds, setRouteIds] = useState(bookingRouteIds);
   const [receivingDateState, setReceivingDateState] = useState(form.receivedDate || form.arrivalDate || "");
   const [vesselName, setVesselName] = useState("");
+  // the name of what carries it, one per way of going (owner 1-Jan-2027)
+  const [aircraftName, setAircraftName] = useState("");
+  const [trainName, setTrainName] = useState("");
+  const [truckName, setTruckName] = useState("");
   // Country-to-Country Purchase — Transportation.
   const [transportMode, setTransportMode] = useState<TransportModeUi>("By Sea");
   const [transportCompany, setTransportCompany] = useState("");
@@ -388,7 +394,7 @@ export function LoadDetailsModal({
   const [shippingLineId, setShippingLineId] = useState("");
   const [transportReference, setTransportReference] = useState("");
   const [departureDate, setDepartureDate] = useState("");
-  const [truckOptions, setTruckOptions] = useState<Array<{ id: string; truck_number: string; driver_name?: string | null }>>([]);
+  const [truckOptions, setTruckOptions] = useState<Array<{ id: string; truck_number: string; truck_name?: string | null; driver_name?: string | null }>>([]);
 
   useEffect(() => {
     fetch("/api/erp/master-data/trucks?selectable=true")
@@ -644,6 +650,9 @@ export function LoadDetailsModal({
     setReceivingPortState(h.report_payload?.receivingPort || h.receiving_location || "");
     setReceivingDateState(h.report_payload?.receivingDate || "");
     setVesselName(h.report_payload?.vesselName || h.carrier_name || "");
+    setAircraftName(String(h.report_payload?.aircraftName || ""));
+    setTrainName(String(h.report_payload?.trainName || ""));
+    setTruckName(String(h.report_payload?.truckName || ""));
     setNewLoadingQuantity(String(h.report_payload?.loadedQuantity ?? h.loaded_quantity ?? h.loadedQuantity ?? ""));
     setNewLoadingNote(h.remarks || "");
     {
@@ -1002,7 +1011,7 @@ export function LoadDetailsModal({
           loadingLocation: loadingPortState || record.loading_location || loadingPort,
           receivingLocation: receivingPortState || record.receiving_location || receivingPort,
           shipmentStatus: previewBalanceQuantity > 0 ? "partial_loaded" : "fully_loaded",
-          carrierName: vesselName || record.carrier_name || null,
+          carrierName: carrierNameOf(transportMode, { vesselName, aircraftName, trainName, truckName }, transportMode === "By Sea" || transportMode === "By Air" ? vesselName : "") || record.carrier_name || null,
           remarks: newLoadingNote || record.remarks || null,
           loadedContainers: 1,
           loadedQuantity: newQuantity,
@@ -1065,6 +1074,7 @@ export function LoadDetailsModal({
             receivingPort: receivingPortState,
             receivingDate: receivingDateState,
             vesselName,
+            ...(transportMode === "By Air" ? { aircraftName } : transportMode === "By Rail" ? { trainName } : transportMode === "By Road" ? { truckName } : {}),
             action: "new_loading_entry",
             goodsEntries: goodsEntriesPayload(allGoodsLines, goods),
             // the flat keys older readers use: the first goods line, with the quantity of the whole loading
@@ -1109,7 +1119,7 @@ export function LoadDetailsModal({
         setReceivingDateState(form.receivedDate || form.arrivalDate || "");
         const defaultGood = goods?.[0] || {};
         const defaultWeightProfile = loadingWeightProfile(goods, form, defaultGood.itemName || defaultGood.goodsName || defaultGood.item || form.goodsName || "");
-        setVesselName(form.vesselName || poRow.carrier_name || "");
+        setVesselName(form.vesselName || poRow.carrier_name || ""); setAircraftName(""); setTrainName(""); setTruckName("");
         setOriginCountry(defaultGood.originCountry || defaultGood.origin || form.originCountry || form.origin || "");
         setGoodsName(defaultGood.itemName || defaultGood.goodsName || defaultGood.item || form.goodsName || "");
         setHsCode(defaultGood.hsCode || form.hsCode || "0000");
@@ -1332,7 +1342,7 @@ export function LoadDetailsModal({
                setBlNumber("");
                setTransportReference("");
                setContainerCount("1");
-               setVesselName(form.vesselName || poRow.carrier_name || "");
+               setVesselName(form.vesselName || poRow.carrier_name || ""); setAircraftName(""); setTrainName(""); setTruckName("");
                setOriginCountry(dOrigin);
                setGoodsName(dGoodsName);
                setHsCode(dHsCode);
@@ -1527,7 +1537,7 @@ export function LoadDetailsModal({
                           testId="purchase-loading-route"
                           className="col-span-2 grid grid-cols-2 gap-3"
                           shippingMode={routeIds.loadingMode || transportMode || form.shippingMode || "By Sea"}
-                                onModeChange={(mode) => setRouteIds((prev) => ({ ...prev, loadingMode: mode }))}
+                                onModeChange={(mode) => { setRouteIds((prev) => ({ ...prev, loadingMode: mode })); setTransportMode(mode === "By Train" ? "By Rail" : mode); }}
                           countryLabel={tt("plr.loading_country", "Loading Country")}
                           value={{ countryId: routeIds.loadingCountryId, countryName: loadingCountryState, locationId: routeIds.loadingLocationId, locationName: loadingPortState }}
                           onChange={(leg) => {
@@ -1631,6 +1641,7 @@ export function LoadDetailsModal({
                               onChange={(e) => {
                                 const mode = e.target.value as TransportModeUi;
                                 setTransportMode(mode);
+                                setRouteIds((prev) => ({ ...prev, loadingMode: mode === "By Rail" ? "By Train" : mode }));
                               }}
                               className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                             >
@@ -1658,7 +1669,7 @@ export function LoadDetailsModal({
                               </label>
 
                               <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
-                                {tt("plr.vessel_name", "Vessel Name")}
+                                {tt(CARRIER_LABEL.vessel[0], CARRIER_LABEL.vessel[1])}
                                 <input
                                   value={vesselName}
                                   onChange={(e) => setVesselName(e.target.value)}
@@ -1699,6 +1710,9 @@ export function LoadDetailsModal({
                           {/* Road Mode Layout */}
                           {transportMode === "By Road" && (
                             <>
+                              <div className="space-y-1 normal-case">
+                                <OptionMasterSelect kind="truck_name" testId="ld-truck-name" lang={activeLang} label={tt(CARRIER_LABEL.truck[0], CARRIER_LABEL.truck[1])} value={truckName} onChange={setTruckName} />
+                              </div>
                               <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
                                 {tt("plr.bilty_ref", "Bilty / Waybill No.")}
                                 <input
@@ -1734,6 +1748,7 @@ export function LoadDetailsModal({
                                       if (tr) {
                                         setVehicleNo(tr.truck_number || vehicleNo);
                                         if (tr.driver_name) setDriverName(tr.driver_name);
+                                        if (tr.truck_name) setTruckName(tr.truck_name);
                                       }
                                     }}
                                     className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
@@ -1790,6 +1805,10 @@ export function LoadDetailsModal({
                           {transportMode === "By Air" && (
                             <>
                               <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
+                                {tt(CARRIER_LABEL.aircraft[0], CARRIER_LABEL.aircraft[1])}
+                                <input value={aircraftName} onChange={(e) => setAircraftName(e.target.value)} data-testid="ld-aircraft" placeholder="e.g. Boeing 777F" className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950" />
+                              </label>
+                              <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
                                 {tt("plr.awb_no", "AWB Number / Ref")}
                                 <input
                                   value={transportReference || blNumber}
@@ -1832,7 +1851,12 @@ export function LoadDetailsModal({
 
                           {/* Rail Mode Layout */}
                           {transportMode === "By Rail" && (
-                            <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300 sm:col-span-2">
+                            <>
+                              <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
+                                {tt(CARRIER_LABEL.train[0], CARRIER_LABEL.train[1])}
+                                <input value={trainName} onChange={(e) => setTrainName(e.target.value)} data-testid="ld-train" placeholder="e.g. Khaf-Herat Cargo 12" className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950" />
+                              </label>
+                            <label className="space-y-1 text-[11px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
                               {tt("plr.rail_ref", "Rail / Wagon Reference")}
                               <input
                                 value={railReference}
@@ -1842,6 +1866,7 @@ export function LoadDetailsModal({
                                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold normal-case tracking-normal outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-950"
                               />
                             </label>
+                            </>
                           )}
 
                           {/* Common Dates */}
@@ -2303,7 +2328,7 @@ export function LoadDetailsModal({
                   loadingDate: h.report_payload?.loadingDate || h.loaded_at?.slice(0, 10) || null,
                   quantity: list.reduce((sum, r) => sum + r.loadedQty, 0) || null, netWeight: list.reduce((sum, r) => sum + r.net, 0) || null, grossWeight: list.reduce((sum, r) => sum + r.gross, 0) || null,
                   blNumber: h.bl_number || h.report_payload?.blNumber || null,
-                  vessel: h.vessel_name || h.report_payload?.vesselName || null,
+                  vessel: carrierNameOf(h.transport_mode, h.report_payload, h.vessel_name || h.report_payload?.vesselName || "") || null,
                   vehicleNo: h.vehicle_no || null,
                   containers: list.map((r) => r.h.container_number || r.h.report_payload?.containerNumber).filter(Boolean),
                   containerSize: h.container_type || null,
@@ -2389,7 +2414,7 @@ export function LoadDetailsModal({
                   dischargeCountry: String(p.receivingCountry || (receivingCountry !== "-" ? receivingCountry : "")),
                   delivery: String(p.placeOfDelivery || ""),
                 },
-                vessel: String(h0.vessel_name || p.vesselName || h0.carrier_name || h0.vehicle_no || ""),
+                vessel: carrierNameOf(h0.transport_mode, p, String(h0.vessel_name || p.vesselName || h0.carrier_name || h0.vehicle_no || "")), vesselLabel: tt(...CARRIER_LABEL[carrierKeyOf(h0.transport_mode)]),
                 voyage: String(h0.voyage_no || p.voyageNo || ""),
                 loadingDate: String(p.loadingDate || h0.loaded_at?.slice(0, 10) || ""),
                 expectedArrival: String(h0.expected_arrival_date?.slice?.(0, 10) || p.expectedArrivalDate || p.receivingDate || ""),
@@ -2463,7 +2488,7 @@ export function LoadDetailsModal({
                 goods: distinctGoods(containerGoods.flat()),
                 bl: String(first.bl_number || p.blNumber || ""),
                 blDate: String(p.blDate || ""),
-                vessel: String(first.vessel_name || p.vesselName || first.carrier_name || first.vehicle_no || ""),
+                vessel: carrierNameOf(first.transport_mode, p, String(first.vessel_name || p.vesselName || first.carrier_name || first.vehicle_no || "")),
                 qty,
                 gross: infos.reduce((s, r) => s + r.gross, 0),
                 net: infos.reduce((s, r) => s + r.net, 0),

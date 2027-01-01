@@ -28,6 +28,8 @@ export type LoadingPrintInput = {
   parties: { shipper: LoadingPrintParty; consignee: LoadingPrintParty; notify: LoadingPrintParty; deliveryAgent: string };
   places: { receipt: string; loadingPort: string; loadingCountry: string; dischargePort: string; dischargeCountry: string; delivery: string };
   vessel: string;
+  /** "Aircraft name", "Truck name" … when it does not go by sea */
+  vesselLabel?: string;
   voyage: string;
   loadingDate: string;
   expectedArrival: string;
@@ -115,7 +117,7 @@ export function buildLoadingPrint(i: LoadingPrintInput): string {
     + `<div class="wrap">${c.logoUrl ? `<div class="wm" aria-hidden="true"><img src="${e(c.logoUrl)}" alt=""></div>` : ""}`
     + `<div class="grid">`
     + cell(s("p_shipper", "Shipper / Exporter"), party(i.parties.shipper), "l")
-    + cell(s("p_bl_no", "B/L No."), `<p class="bl">${b(i.bl)}</p><small>${e(s("p_vessel", "Vessel"))} ${b(i.vessel)} · ${i.containers.length} ${e(s("p_containers_word", "containers"))}</small>`)
+    + cell(s("p_bl_no", "B/L No."), `<p class="bl">${b(i.bl)}</p><small>${e(i.vesselLabel || s("p_vessel", "Vessel"))} ${b(i.vessel)} · ${i.containers.length} ${e(s("p_containers_word", "containers"))}</small>`)
     + cell(s("p_consignee", "Consignee / Importer"), party(i.parties.consignee), "l")
     + cell(s("p_loading_bill", "Loading / Bill"), `<p>${e(s("p_loading_serial", "Loading serial"))} <b>${b(i.serial)}</b></p><p>${e(words.booking)} <b>${b(i.billNo)}</b> · ${e(s("p_loading_date", "Loading date"))} <b>${b(i.loadingDate)}</b></p>`)
     + cell(s("p_notify", "Notify party"), party(i.parties.notify), "l")
@@ -126,7 +128,7 @@ export function buildLoadingPrint(i: LoadingPrintInput): string {
     + cell(s("p_port_discharge", "Port of discharge"), `<p>${b(i.places.dischargePort)}</p><small>${b(i.places.dischargeCountry)}</small>`)
     + cell(s("p_place_delivery", "Place of delivery"), `<p>${b(i.places.delivery)}</p>`)
     + `</div><div class="row4 last">`
-    + cell(s("p_vessel", "Vessel"), `<p>${b(i.vessel)}</p>`)
+    + cell(i.vesselLabel || s("p_vessel", "Vessel"), `<p>${b(i.vessel)}</p>`)
     + cell(s("p_voyage", "Voyage"), `<p>${b(i.voyage)}</p>`)
     + cell(s("p_loading_date", "Loading date"), `<p>${b(i.loadingDate)}</p>`)
     + cell(s("p_expected_arrival", "Expected arrival"), `<p>${b(i.expectedArrival)}</p>`)

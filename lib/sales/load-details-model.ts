@@ -5,7 +5,10 @@
  * never takes money (brief §9): nothing here reads or writes amounts.
  */
 
-export const SALES_TRANSPORT_MODES = ["By Sea", "By Road", "By Air"] as const;
+import { carrierKeyOf } from "@/lib/loading/carrier-name";
+import { PARTY_ROLES, partyNamesFromLinks, readPartyLinks, type PartyLink, type PartyRole } from "@/lib/purchases/loading-party-links";
+
+export const SALES_TRANSPORT_MODES = ["By Sea", "By Road", "By Train", "By Air"] as const;
 export type SalesTransportMode = (typeof SALES_TRANSPORT_MODES)[number];
 /** Container size / type options of the brief (§4). Stored in sales_loading_records.container_type. */
 export const SALES_CONTAINER_SIZES = ["20 FT", "40 FT", "40 FT HC", "LCL / Loose"] as const;
@@ -24,7 +27,14 @@ export type LoadStep1 = {
   /** how each part goes; empty = the transport mode of the loading */
   loadingMode: string; receivingMode: string;
   transportMode: SalesTransportMode | "";
+  /** the paper's number: B/L by sea, air waybill, bilty or rail reference on the other ways */
   bl: string; blDate: string; vessel: string; voyage: string;
+  /** the name of what carries it when it is not a ship */
+  aircraftName: string; flight: string; trainName: string; truckName: string; vehicle: string; driver: string; driverMobile: string; transportCompany: string;
+  /** Notify Party, Importer and Exporter of this loading: an account and one of its companies */
+  partyLinks: Partial<Record<PartyRole, PartyLink | null>>;
+  /** names typed on older loadings, kept until a linked party replaces them */
+  oldParties: { notifyParty: string; notifyPartyCompanyId: string; consignee: string; shipper: string };
   shippingLine: string; shippingLineId: string;
   departureDate: string; expectedArrival: string; transportRemarks: string;
 };
@@ -45,6 +55,8 @@ export function emptyStep1(): LoadStep1 {
     entryCount: 1, loadingCountry: "", loadingCountryId: "", loadingPort: "", loadingLocationId: "",
     receivedCountry: "", receivedCountryId: "", receivedPort: "", receivedLocationId: "",
     loadingDate: "", receivedDate: "", loadingMode: "", receivingMode: "", transportMode: "By Sea", bl: "", blDate: "", vessel: "", voyage: "",
+    aircraftName: "", flight: "", trainName: "", truckName: "", vehicle: "", driver: "", driverMobile: "", transportCompany: "",
+    partyLinks: {}, oldParties: { notifyParty: "", notifyPartyCompanyId: "", consignee: "", shipper: "" },
     shippingLine: "", shippingLineId: "", departureDate: "", expectedArrival: "", transportRemarks: "",
   };
 }
@@ -171,7 +183,7 @@ const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v
 
 /** "New loading (copy shipping)" (§7): B/L, vessel, voyage, line and ports copied; container, seal, quantity, weights empty. */
 export function copyShipping(details: StoredDetails, loadingDate: string, receivedDate?: string | null): LoadStep1 {
-  const mode = s(details.transportMode);
+  const mode = s(details.transportMode), links = readPartyLinks(details.partyLinks);
   return {
     ...emptyStep1(),
     loadingCountry: s(details.loadingCountry), loadingCountryId: s(details.loadingCountryId), loadingPort: s(details.loadingPort), loadingLocationId: s(details.loadingLocationId),
@@ -180,6 +192,13 @@ export function copyShipping(details: StoredDetails, loadingDate: string, receiv
     loadingDate: String(loadingDate ?? "").slice(0, 10), receivedDate: String(receivedDate ?? "").slice(0, 10),
     transportMode: (SALES_TRANSPORT_MODES as readonly string[]).includes(mode) ? (mode as SalesTransportMode) : "By Sea",
     bl: s(details.bl), blDate: s(details.blDate), vessel: s(details.vessel), voyage: s(details.voyage),
+    aircraftName: s(details.aircraftName), flight: s(details.flight), trainName: s(details.trainName), truckName: s(details.truckName),
+    vehicle: s(details.vehicle), driver: s(details.driver), driverMobile: s(details.driverMobile), transportCompany: s(details.transportCompany),
+    partyLinks: Object.fromEntries(PARTY_ROLES.map((r) => [r, links[r] ?? null])),
+    oldParties: {
+      notifyParty: links.notifyParty ? "" : s(details.notifyParty), notifyPartyCompanyId: links.notifyParty ? "" : s(details.notifyPartyCompanyId),
+      consignee: links.importer ? "" : s(details.consignee), shipper: links.exporter ? "" : s(details.shipper),
+    },
     shippingLine: s(details.shippingLine), shippingLineId: s(details.shippingLineId),
     departureDate: s(details.departureDate), expectedArrival: s(details.expectedArrival), transportRemarks: s(details.transportRemarks),
   };
@@ -198,13 +217,19 @@ export function draftFromRecord(record: { container_number: string; container_ty
 
 /** API payload of one container (the existing POST /api/erp/sales/loading shape, extended by the brief's fields). */
 export function containerPayload(step1: LoadStep1, c: LoadContainerDraft) {
+  // only the fields of the chosen way: a loading by air must not keep the ship of the booking
+  const by = carrierKeyOf(step1.transportMode), on = (k: typeof by, v: string) => (by === k ? v.trim() : "");
   return {
+    aircraftName: on("aircraft", step1.aircraftName), flight: on("aircraft", step1.flight), awb: on("aircraft", step1.bl),
+    trainName: on("train", step1.trainName), rail: on("train", step1.bl),
+    truckName: on("truck", step1.truckName), vehicle: on("truck", step1.vehicle), driver: on("truck", step1.driver), driverMobile: on("truck", step1.driverMobile), transportCompany: on("truck", step1.transportCompany),
+    partyLinks: step1.partyLinks, parties: partyNamesFromLinks(step1.partyLinks, step1.oldParties),
     containerNumber: normalizeContainerNo(c.containerNo), containerType: c.size, loadingDate: step1.loadingDate, receivedDate: step1.receivedDate || null,
     loadingCountry: step1.loadingCountry, loadingPort: step1.loadingPort, receivedCountry: step1.receivedCountry, receivedPort: step1.receivedPort,
     loadingCountryId: step1.loadingCountryId, loadingLocationId: step1.loadingLocationId, receivedCountryId: step1.receivedCountryId, receivedLocationId: step1.receivedLocationId,
     loadingMode: step1.loadingMode, receivingMode: step1.receivingMode,
-    transportMode: step1.transportMode, bl: step1.bl.trim(), blDate: step1.blDate, vessel: step1.vessel.trim(), voyage: step1.voyage.trim(),
-    shippingLine: step1.shippingLine, shippingLineId: step1.shippingLineId, departureDate: step1.departureDate, expectedArrival: step1.expectedArrival,
+    transportMode: step1.transportMode, bl: step1.bl.trim(), blDate: step1.blDate, vessel: on("vessel", step1.vessel), voyage: on("vessel", step1.voyage),
+    shippingLine: on("vessel", step1.shippingLine), shippingLineId: on("vessel", step1.shippingLineId), departureDate: step1.departureDate, expectedArrival: step1.expectedArrival,
     transportRemarks: step1.transportRemarks, seal: c.seal.trim(), tare: c.tare ? String(round(num(c.tare))) : "", remarks: c.note,
     items: [{ line: c.line, quantity: num(c.quantity), gross: num(c.gross), net: num(c.net) }],
   };

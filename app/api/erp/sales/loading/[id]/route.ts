@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requireErpSession } from "@/lib/auth/session";
+import { sanitizeLoadingPartyPayload } from "@/lib/purchases/loading-party-links-server";
 import { apiOk, ApiClientError, handleApiError } from "@/lib/api/response";
 import { authorizeApiScope, sessionSqlScope, sqlScopeCondition } from "@/lib/api/scope-middleware";
 import { withLocalPg } from "@/lib/db/local-postgres";
@@ -63,6 +64,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           where container_number = ${planned.containerNumber} and id <> ${id}::uuid and container_type <> 'Truck' limit 1`;
         if (clash) throw new LoadingValidationError("DUPLICATE_CONTAINER", "This container is already used in another loading");
       }
+      if (planned.partyLinks) Object.assign(planned, await sanitizeLoadingPartyPayload(tx, null, { partyLinks: planned.partyLinks, parties: planned.parties }));
       const { items, containerNumber, containerType, loadingDate, receivedDate, parties, ...details } = planned;
       const stamp = { updatedBy: session.userId, updatedByName: session.fullName || session.email || "", updatedAt: new Date().toISOString() };
       const [after] = await tx`

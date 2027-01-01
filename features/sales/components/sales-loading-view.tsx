@@ -14,6 +14,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { loadingProgress, loadingValues, type LoadedLine, type LoadingOrder, type LoadingRecord, type LoadingStatus, type SalesLoadingSource } from "@/lib/sales/loading-workflow";
 import { translateHeader } from "@/lib/i18n/table-headers";
 import { loadSalesLoadingPages, type LoadingRegisterData, type LoadingRegisterOrder } from "@/lib/sales/loading-pagination";
+import { carrierNameOf } from "@/lib/loading/carrier-name";
 import { SalesLoadingEntry, type LoadingText } from "./sales-loading-entry";
 import { LocalSalesLoadingQueueView } from "./local-sales-loading-queue-view";
 import { SalesLoadDetails } from "./sales-load-details";
@@ -54,7 +55,7 @@ const optionList = (pairs: readonly (readonly [string, string])[]) => [...new Ma
 function matchesRecord(order: LoadingOrder, record: LoadingRecord | undefined, filter: FilterState) {
   const goods = record?.goods ?? order.goods;
   const details = record?.details;
-  const vessel = details?.vessel || order.vessel;
+  const vessel = carrierNameOf(details?.transportMode, details, details?.vessel || order.vessel);
   const billOfLading = details?.bl || order.bl;
   const date = record?.loading_date?.slice(0, 10);
   // A booking planned for loading does not match a filter for actual loading/receiving dates.
