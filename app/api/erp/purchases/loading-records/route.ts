@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import { originalLoadedQuantity } from "@/lib/purchases/loaded-quantity";
 import { parseJsonish } from "@/lib/stock-journal/model";
 
 import { NextRequest } from "next/server";
@@ -697,7 +698,7 @@ export async function POST(request: NextRequest) {
             throw new Error(`Loading blocked: container ${body.containerNumber} with this quantity was just loaded on this purchase order (repeated submission).`);
           }
           const persistedLoadedQuantity = existingLoadingRows.reduce((sum: number, row: any) => {
-            return sum + Number(row?.loaded_quantity || row?.report_payload?.loadedQuantity || row?.report_payload?.loadingQuantity || 0);
+            return sum + originalLoadedQuantity(row);
           }, 0);
 
           const validatedBundle = reportGoodsEntries.length > 0
