@@ -5,6 +5,7 @@ import { CurrencyName } from "@/components/i18n/currency-name";
 import { DownloadActionIcon, PdfActionIcon } from "@/components/ui/download-action-icon";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { mayOpenAccountLedger } from "@/lib/accounts/account-facts";
 import { AccountPaper } from "@/components/accounts/account-paper";
 import { AccountsTable, type AccountsTableRow } from "@/components/accounts/accounts-table";
 import { createPortal } from "react-dom";
@@ -529,11 +530,7 @@ function AccountRowActionsMenu({
   onEdit,
   onOpenAccount,
   onOpenLedger,
-  onViewJournal,
   onPrint,
-  onProfile,
-  onPdf,
-  onExcel,
   onDelete
 }: {
   row: AccountGeneralReportRow;
@@ -542,12 +539,10 @@ function AccountRowActionsMenu({
   onView: () => void;
   onEdit: () => void;
   onOpenAccount: () => void;
-  onOpenLedger: () => void;
-  onViewJournal: () => void;
+  /** Super Admin and Country Admin only (owner, 1 Jan 2027); left out for everyone else */
+  onOpenLedger?: () => void;
+  /** one print window: profile, master profile, journal, PDF, Excel, WhatsApp */
   onPrint: () => void;
-  onProfile: () => void;
-  onPdf: () => void;
-  onExcel: () => void;
   onDelete?: () => void;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -606,7 +601,7 @@ function AccountRowActionsMenu({
       <button
         type="button"
         disabled={disabled}
-        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), h = 330; setAt({ top: r.bottom + h > window.innerHeight && r.top > h ? r.top - h : Math.min(r.bottom + 4, Math.max(8, window.innerHeight - h)), left: Math.max(8, Math.min(r.right - 224, window.innerWidth - 232)) }); setOpen((value) => !value); }}
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), h = 210; setAt({ top: r.bottom + h > window.innerHeight && r.top > h ? r.top - h : Math.min(r.bottom + 4, Math.max(8, window.innerHeight - h)), left: Math.max(8, Math.min(r.right - 224, window.innerWidth - 232)) }); setOpen((value) => !value); }}
         className="h-7 w-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 shadow-2xs transition hover:scale-105 cursor-pointer disabled:opacity-50"
       >
         <MoreVertical className="h-3.5 w-3.5" aria-hidden />
@@ -616,12 +611,8 @@ function AccountRowActionsMenu({
         <div style={at} className="fixed z-[60] w-56 overflow-hidden rounded-lg border bg-white text-start text-slate-900 shadow-lg dark:bg-slate-900 dark:text-white">
           {item(t(lang, "common.view", "View"), <Eye className="h-4 w-4" aria-hidden />, onView)}
           {item(t(lang, "common.edit", "Edit"), <PencilLine className="h-4 w-4" aria-hidden />, onEdit)}
-          {item(t(lang, "roz.ledger", "Ledger"), <FileText className="h-4 w-4" aria-hidden />, onOpenLedger)}
-          {item(t(lang, "utask.mod_journal", "Journal"), <Printer className="h-4 w-4" aria-hidden />, onViewJournal)}
+          {onOpenLedger ? item(t(lang, "roz.ledger", "Ledger"), <FileText className="h-4 w-4" aria-hidden />, onOpenLedger) : null}
           {item(t(lang, "report.builder_print", "Print"), <Printer className="h-4 w-4" aria-hidden />, onPrint)}
-          {item(t(lang, "acctprof.title", "Customer Account Profile"), <Printer className="h-4 w-4" aria-hidden />, onProfile)}
-          {item(t(lang, "report.builder_pdf", "PDF"), <PdfActionIcon className="h-4 w-4" aria-hidden />, onPdf)}
-          {item(t(lang, "report.builder_excel", "Excel"), <FileSpreadsheet className="h-4 w-4" aria-hidden />, onExcel)}
           {onDelete
             ? item(t(lang, "common.delete", "Delete"), <Trash2 className="h-4 w-4" aria-hidden />, onDelete, "danger")
             : null}
@@ -705,7 +696,7 @@ export function AccountGeneralReportView({
   const [toDate, setToDate] = useState("");
   const [dashboardScope, setDashboardScope] = useState<AccountDashboardScope>("super_admin");
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(initialAccountId ?? null);
-  const [detailModalAccount, setDetailModalAccount] = useState<AccountGeneralReportRow | null>(null);
+  const openView = (row: { accountId: string }) => router.push(`/dashboard/accounts/view?accountId=${row.accountId}` as Route);
   const [detailModalCompany, setDetailModalCompany] = useState<AccountGeneralReportRow | null>(null);
   const [accountToDelete, setAccountToDelete] = useState<AccountGeneralReportRow | null>(null);
   const [actionsPortal, setActionsPortal] = useState<HTMLElement | null>(null);
@@ -1907,7 +1898,7 @@ export function AccountGeneralReportView({
                   <button
                     key={row.accountId}
                     type="button"
-                    onClick={() => setDetailModalAccount(row)}
+                    onClick={() => openView(row)}
                     className="rounded-xl border border-slate-200 border-t-2 border-t-blue-500 bg-white p-3 text-start shadow-2xs transition hover:bg-blue-50/50 dark:border-slate-800 dark:bg-slate-900"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1925,27 +1916,21 @@ export function AccountGeneralReportView({
             {listDensity === "grid" ? null : (
               <div className="p-3">
                 <AccountsTable kind="registry" role={isAllAccess ? "super" : isCountryAdmin ? "country" : "branch"} rows={pagedRows as AccountsTableRow[]} total={sortedRows.length} loading={loading} testId="account-registry-table" title={tr("ACCOUNTS")} empty={tr("NO ACCOUNTS MATCH THE SELECTED FILTERS")}
-                  onOpen={(r) => { setSelectedAccountId(r.accountId); setDetailModalAccount(r as unknown as AccountGeneralReportRow); }}
+                  onOpen={(r) => { setSelectedAccountId(r.accountId); openView(r); }}
                   actions={(r) => { const row = r as unknown as AccountGeneralReportRow; return (
                             <AccountRowActionsMenu
                               row={row}
                               lang={lang}
                               disabled={loadingDeleting}
                               onView={() => {
-                                setDetailModalAccount(row);
+                                openView(row);
                               }}
                               onEdit={() => router.push(`/dashboard/accounts/setup?accountId=${row.accountId}` as Route)}
                               onOpenAccount={() => {
-                                setDetailModalAccount(row);
+                                openView(row);
                               }}
-                              onOpenLedger={() => {
-                                if (row.ledgerId) router.push(`/dashboard/ledger/general-report?ledgerId=${row.ledgerId}` as Route);
-                              }}
-                              onViewJournal={() => setSelectedAccountId(row.accountId)}
+                              onOpenLedger={mayOpenAccountLedger({ isSuperAdmin: isAllAccess, roles: session?.roles }) && row.ledgerId ? () => router.push(`/dashboard/ledger/general-report?ledgerId=${row.ledgerId}` as Route) : undefined}
                               onPrint={() => setPaperOf(row)}
-                              onProfile={() => void printAccountRow(row)}
-                              onPdf={() => printAccountRow(row)}
-                              onExcel={() => exportCsv("selected")}
                               onDelete={canDelete ? () => void deleteAccount(row) : undefined}
                             />
                   ); }} />
@@ -2218,167 +2203,6 @@ export function AccountGeneralReportView({
       )}
 
       {/* Account Details Modal */}
-      {detailModalAccount && (
-        <SimpleModal
-          isOpen={Boolean(detailModalAccount)}
-          onClose={() => setDetailModalAccount(null)}
-          title={`${tr("ACCOUNT DETAILS")}: ${detailModalAccount.accountCode} - ${detailModalAccount.accountName}`}
-          maxWidth="max-w-2xl"
-        >
-          <div className="space-y-4 text-xs">
-            {/* Top Banner with Badges */}
-            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                  <CurrencyName code={detailModalAccount.currency || "AED"} />
-                </div>
-                <div>
-                  <h4 className="font-black text-sm text-slate-900 dark:text-white">{detailModalAccount.accountName}</h4>
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500">
-                    <span>{detailModalAccount.accountCode}</span>
-                    {detailModalAccount.manualReferenceNumber && <span>• Ref: {detailModalAccount.manualReferenceNumber}</span>}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-bold border", getCategoryBadgeClass(detailModalAccount.accountCategory))}>
-                  {detailModalAccount.accountCategory}
-                </span>
-                <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-bold border", detailModalAccount.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-600 border-slate-200")}>
-                  {detailModalAccount.status === "active" ? t(lang, "god.active", "Active") : t(lang, "god.inactive", "Inactive")}
-                </span>
-              </div>
-            </div>
-
-            {/* Grid of Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Box 1: Classification & Scopes */}
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
-                <div className="font-black text-[11px] uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Building2 className="h-3 w-3 text-blue-500" />
-                  {tr("CLASSIFICATION & SCOPE") || "Classification & Scope"}
-                </div>
-                <div className="space-y-1 text-[11px]">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{tr("CATEGORY")}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{detailModalAccount.accountCategory} ({detailModalAccount.categoryCode || "-"})</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{tr("SUB TYPE")}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{detailModalAccount.subType}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{tr("COUNTRY") || "Country"}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{getFlag(detailModalAccount.countryName)} {localizeTerm(detailModalAccount.countryName, lang)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{tr("BRANCH") || "Branch"}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{detailModalAccount.cityBranchName || detailModalAccount.branchName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{tr("By:") || "Created By"}:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{detailModalAccount.creatorName || detailModalAccount.createdBy || "Super Admin"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Box 2: Financial Balances */}
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
-                <div className="font-black text-[11px] uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                  <Coins className="h-3 w-3 text-emerald-500" />
-                  {tr("FINANCIAL BALANCES") || "Financial Balances"}
-                </div>
-                <div className="space-y-1 text-[11px]">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">{t(lang, "acct.opening_balance", "Opening Balance")}:</span>
-                    <span className="font-mono font-bold"><CurrencyName code={detailModalAccount.currency} /> {fmtNumber(detailModalAccount.openingBalance)}</span>
-                  </div>
-                  <div className="flex justify-between text-rose-600">
-                    <span>{tr("DR:") || "Debit"}:</span>
-                    <span className="font-mono font-bold">{fmtNumber(detailModalAccount.debitTotal)}</span>
-                  </div>
-                  <div className="flex justify-between text-emerald-600">
-                    <span>{tr("CR:") || "Credit"}:</span>
-                    <span className="font-mono font-bold">{fmtNumber(detailModalAccount.creditTotal)}</span>
-                  </div>
-                  <div className="flex justify-between pt-1 border-t border-slate-100 dark:border-slate-800 font-bold">
-                    <span>{tr("CURRENT BALANCE") || "Current Balance"}:</span>
-                    <span className={cn("font-mono text-sm", detailModalAccount.currentBalance < 0 ? "text-rose-600" : "text-blue-600")}>
-                      <CurrencyName code={detailModalAccount.currency} /> {fmtNumber(detailModalAccount.currentBalance)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Box 3: 4-Serial Numbers */}
-            <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-2">
-              <div className="font-black text-[11px] uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Landmark className="h-3 w-3 text-indigo-500" />
-                {t(lang, "acct.serial_breakdown_title", "4-Serial Number Levels")}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-center">
-                <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 font-sans block">{tr("GLOBAL SERIAL") || "1. Global"}</span>
-                  <span className="font-black text-indigo-700 dark:text-indigo-300 text-xs">{detailModalAccount.serialLevels?.find(s => s.key === "super_admin")?.value || `GBL-${detailModalAccount.accountCode}`}</span>
-                </div>
-                <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 font-sans block">{tr("COUNTRY SERIAL") || "2. Country"}</span>
-                  <span className="font-black text-teal-700 dark:text-teal-300 text-xs">{detailModalAccount.countrySerialNumber && detailModalAccount.countrySerialNumber !== "-" ? detailModalAccount.countrySerialNumber : (detailModalAccount.serialLevels?.find(s => s.key === "country")?.value || "-")}</span>
-                </div>
-                <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 font-sans block">{tr("BRANCH SERIAL") || "3. Branch"}</span>
-                  <span className="font-black text-purple-700 dark:text-purple-300 text-xs">{detailModalAccount.branchSerialNumber && detailModalAccount.branchSerialNumber !== "-" ? detailModalAccount.branchSerialNumber : (detailModalAccount.serialLevels?.find(s => s.key === "branch")?.value || "-")}</span>
-                </div>
-                <div className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                  <span className="text-[10px] text-slate-400 font-sans block">{tr("ACCOUNT NO.") || "4. Account"}</span>
-                  <span className="font-black text-blue-700 dark:text-blue-300 text-xs">{detailModalAccount.accountCode}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-2">
-                {detailModalAccount.ledgerId && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      router.push(`/dashboard/ledger/general-report?ledgerId=${detailModalAccount.ledgerId}` as Route);
-                    }}
-                    className="text-xs font-bold gap-1 cursor-pointer"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-blue-600" />
-                    {tr("Open Ledger") || "Open Ledger"}
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    router.push(`/dashboard/accounts/setup?accountId=${detailModalAccount.accountId}` as Route);
-                  }}
-                  className="text-xs font-bold gap-1 cursor-pointer"
-                >
-                  <PencilLine className="h-3.5 w-3.5 text-amber-600" />
-                  {tr("Edit Account") || "Edit Account"}
-                </Button>
-                <KycLinkButton accountId={detailModalAccount.accountId} lang={lang} />
-              </div>
-              <Button
-                type="button"
-                onClick={() => setDetailModalAccount(null)}
-                className="bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-bold px-4 cursor-pointer"
-              >
-                {tr("Cancel") || "Close"}
-              </Button>
-            </div>
-          </div>
-        </SimpleModal>
-      )}
 
       {/* Company Details Modal */}
       {detailModalCompany && (

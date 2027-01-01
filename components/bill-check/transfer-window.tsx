@@ -104,7 +104,7 @@ export function TransferWindow({ bill, viewing, onEdit, ...old }: Props) {
   return createPortal(
     <div ref={root} role="dialog" data-full-page aria-modal="true" aria-label={`${title} ${view.no}`} dir={s.dir} data-testid={testId ?? "record-window"} className="trw fixed inset-0 z-[70] overflow-y-auto bg-[#e9edf4] p-3 text-slate-900 print:hidden">
       <style dangerouslySetInnerHTML={{ __html: CHECK_CSS + CHECK_PHONE_CSS + SCREEN_CSS + CSS }} />
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[10px] px-2.5 py-[7px] text-white" style={{ background: head }}>
+      <div className="mx-auto mb-3 flex max-w-[1500px] flex-wrap items-center gap-2 rounded-[10px] px-2.5 py-[7px] text-white" style={{ background: head }}>
         <button type="button" disabled={busy} onClick={onClose} className={`${btn} !border-white !bg-white !text-[#1b2660]`} data-testid="transfer-back"><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{s.t("back", "Back")}</button>
         <h1 className="m-0 text-sm font-bold">{title} · <bdi dir="ltr">{view.no}</bdi></h1>
         <span className={`me-auto rounded-md px-2.5 py-0.5 text-[12.5px] font-semibold ${posted ? "bg-[#dcf5e6] text-[#0d5132]" : "bg-[#fdeeb0] text-[#6b4300]"}`}>{posted ? s.t("transferred", "Transferred") : s.t("not_transferred", "Not transferred")}</span>
@@ -114,7 +114,7 @@ export function TransferWindow({ bill, viewing, onEdit, ...old }: Props) {
               <button key={k} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={run} data-testid={`transfer-menu-${k}`} className="block min-h-[38px] w-full border-b border-slate-200 px-4 text-start text-[13px] font-semibold last:border-0 hover:bg-indigo-50">{label}</button>)}</div> : null}</div></> : null}
         <button type="button" disabled={busy} onClick={onClose} aria-label={s.t("close", "Close")} className={`${btn} w-8 justify-center !px-0`}><X className="h-4 w-4" aria-hidden /></button>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="mx-auto grid max-w-[1500px] grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_290px]">
         <article className="min-w-0 rounded-2xl border border-[#c9d2e0] bg-white px-3 py-3 shadow-[0_14px_34px_-18px_rgba(20,35,80,.35)] sm:px-5 sm:py-4">
           <div className="grid gap-3">
             {notice ? <div className="rv grid gap-2">{notice}</div> : null}

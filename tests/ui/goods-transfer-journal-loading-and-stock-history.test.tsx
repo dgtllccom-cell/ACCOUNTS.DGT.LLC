@@ -117,6 +117,16 @@ describe("fully transferred bill", () => {
     expect(screen.queryByTestId("gtj-warehouse-transfers")).toBeNull();
   });
 
+  it("shows the bill as four cards on one sheet, with nothing of the earlier eight left out", async () => {
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, data: closed })));
+    render(<GoodsTransferJournalView purchaseId={purchaseId} lang="en" />);
+    const bill = await screen.findByTestId("lptv-bill");
+    expect(within(bill).getByTestId("record-cards").children).toHaveLength(4);
+    for (const label of ["Branch", "Contract No.", "Loading From", "Receiving At", "Transport Mode", "Vehicle / Truck No.", "Supplier Name", "Bill No.", "Currency", "Sub Total", "VAT Total", "Freight / Loading", "Round Off", "Payment Term", "Paid", "Remaining Amount", "Payment Status"]) expect(bill.textContent).toContain(label);
+    expect(screen.getByTestId("lptv-steps").children).toHaveLength(4);
+  });
+
   it("still allows moving the lot when opened from the Warehouse Register", async () => {
     vi.stubGlobal("React", React);
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, data: closed })));
