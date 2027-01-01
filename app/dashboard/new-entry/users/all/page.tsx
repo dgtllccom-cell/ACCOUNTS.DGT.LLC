@@ -1164,17 +1164,17 @@ export default function SuperAdminAllUsersDirectoryPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(json?.error?.message || th("Unable to reveal password"), "error");
+        showToast(json?.error?.message || th("Unable to reveal password"));
         return;
       }
       const pwd = json?.data?.password;
       if (pwd) {
         setRevealedPasswords((prev) => ({ ...prev, [u.userId]: String(pwd) }));
       } else {
-        showToast(th("Password not saved in vault yet — click the key icon once to set and save it."), "error");
+        showToast(th("Password not saved in vault yet — click the key icon once to set and save it."));
       }
     } catch {
-      showToast(th("Unable to reveal password"), "error");
+      showToast(th("Unable to reveal password"));
     } finally {
       setRevealingUserId(null);
     }
