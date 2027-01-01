@@ -18620,6 +18620,7 @@ export type UiKey =
   | "jbc.loaded"
   | "jbc.loaded_so_far"
   | "jbc.loading_bill"
+  | "jbc.loading_wait"
   | "jbc.loading_details"
   | "jbc.loading_n"
   | "jbc.loading_no"
@@ -25166,6 +25167,7 @@ const en: Dict = {
   "jbc.loaded": "Loaded",
   "jbc.loaded_so_far": "Loaded so far",
   "jbc.loading_bill": "Loading the bill…",
+  "jbc.loading_wait": "Loading the bill, please wait…",
   "jbc.loading_details": "Loading details",
   "jbc.loading_n": "Loading",
   "jbc.loading_no": "Loading No. / Date",
@@ -63007,6 +63009,7 @@ const ur: Dict = {
   "jbc.loaded": "لوڈ شدہ",
   "jbc.loaded_so_far": "اب تک لوڈ شدہ",
   "jbc.loading_bill": "بل کھل رہا ہے…",
+  "jbc.loading_wait": "بل لوڈ ہو رہا ہے، براہ کرم انتظار کریں…",
   "jbc.loading_details": "لوڈنگ کی تفصیلات",
   "jbc.loading_n": "لوڈنگ",
   "jbc.loading_no": "لوڈنگ نمبر / تاریخ",
@@ -100739,6 +100742,7 @@ const ar: Dict = {
   "jbc.loaded": "تم التحميل",
   "jbc.loaded_so_far": "المحمّل حتى الآن",
   "jbc.loading_bill": "جارٍ فتح الفاتورة…",
+  "jbc.loading_wait": "جارٍ تحميل الفاتورة، يرجى الانتظار…",
   "jbc.loading_details": "تفاصيل التحميل",
   "jbc.loading_n": "التحميل",
   "jbc.loading_no": "رقم التحميل / التاريخ",
@@ -138472,6 +138476,7 @@ const fa: Dict = {
   "jbc.loaded": "بارگیری‌شده",
   "jbc.loaded_so_far": "بارگیری‌شده تاکنون",
   "jbc.loading_bill": "صورت‌حساب در حال باز شدن است…",
+  "jbc.loading_wait": "صورت‌حساب در حال بارگذاری است، لطفاً صبر کنید…",
   "jbc.loading_details": "جزئیات بارگیری",
   "jbc.loading_n": "بارگیری",
   "jbc.loading_no": "شماره بارگیری / تاریخ",
@@ -176204,6 +176209,7 @@ const ps: Dict = {
   "jbc.loaded": "بار شوی",
   "jbc.loaded_so_far": "تر اوسه بار شوی",
   "jbc.loading_bill": "بل خلاصېږي…",
+  "jbc.loading_wait": "بل بارېږي، مهرباني وکړئ انتظار وکړئ…",
   "jbc.loading_details": "د بارولو جزئیات",
   "jbc.loading_n": "بارول",
   "jbc.loading_no": "د بارولو شمېره / نېټه",

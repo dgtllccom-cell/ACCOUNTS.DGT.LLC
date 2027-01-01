@@ -74,3 +74,18 @@ it("the proforma of a bill is the owner's form, with a switch for each part; a c
   expect(renderDocument(c, "proforma", say, { ...freshConfig("proforma"), on: { f_hs: false } }, {})).not.toContain("0802");
   expect(renderDocument(c, "proforma", say, { ...freshConfig("proforma"), tpl: TEMPLATES[0].id }, {})).toContain(`t-${TEMPLATES[0].id} `);
 });
+it("a bill that does not come back in time opens the earlier window with its button, and a late answer does not replace it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let answer: (v: unknown) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => { answer = r; })));
+    show();
+    expect(screen.getByTestId("transfer-loading").textContent).toContain("please wait");
+    await vi.advanceTimersByTimeAsync(8100);
+    await waitFor(() => expect(screen.getByTestId("tw").textContent).toContain("Old window"));
+    expect(screen.getAllByTestId("go").length).toBeGreaterThan(0);
+    answer({ ok: true, json: async () => ({ ok: true, data: { check: bill(false) } }) });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(screen.queryByTestId("transfer-sheet")).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
