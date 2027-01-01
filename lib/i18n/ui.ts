@@ -2344,6 +2344,9 @@ export type UiKey =
   | "tc.rejection_reason"
   | "tc.resubmit_count"
   | "tc.action_accept"
+  | "tc.pass_to_user"
+  | "tc.pass_btn"
+  | "tc.ledger_valid_until"
   | "tc.action_return"
   | "tc.action_reject"
   | "tc.action_resubmit"
@@ -2815,6 +2818,10 @@ export type UiKey =
   | "rozdate.day_mode"
   | "rozdate.range_mode"
   | "lgdet.debit_only"
+  | "lgdet.access_ask"
+  | "lgdet.access_sent"
+  | "lgdet.access_reason"
+  | "lgdet.access_failed"
   | "lgdet.only_own_entries"
   | "lgdet.credit_only"
   | "lgdet.export_excel"
@@ -32269,6 +32276,10 @@ const en: Dict = {
   "rozdate.day_mode": "Day",
   "rozdate.range_mode": "From – To",
   "lgdet.debit_only": "Debit only",
+  "lgdet.access_ask": "Ask to see the whole ledger",
+  "lgdet.access_sent": "Request sent. It waits in the Transfer & Handover Center.",
+  "lgdet.access_reason": "Why do you need the whole ledger? (optional)",
+  "lgdet.access_failed": "The request was not sent.",
   "lgdet.only_own_entries": "This account belongs to another branch: only the entries your branch made on it are shown.",
   "lgdet.credit_only": "Credit only",
   "lgdet.export_excel": "Export Excel",
@@ -47663,6 +47674,9 @@ const en: Dict = {
   "tc.rejection_reason": "Rejected",
   "tc.resubmit_count": "Resubmitted",
   "tc.action_accept": "Accept",
+  "tc.pass_to_user": "Pass to another user…",
+  "tc.pass_btn": "Pass on",
+  "tc.ledger_valid_until": "Ledger may be seen until",
   "tc.action_return": "Return for Correction",
   "tc.action_reject": "Reject",
   "tc.action_resubmit": "Resubmit",
@@ -70479,6 +70493,10 @@ const ur: Dict = {
   "rozdate.day_mode": "دن",
   "rozdate.range_mode": "سے – تک",
   "lgdet.debit_only": "صرف ڈیبٹ",
+  "lgdet.access_ask": "پورا لیجر دیکھنے کی درخواست",
+  "lgdet.access_sent": "درخواست بھیج دی گئی۔ یہ Transfer & Handover Center میں منظوری کا انتظار کر رہی ہے۔",
+  "lgdet.access_reason": "پورا لیجر کیوں چاہیے؟ (اختیاری)",
+  "lgdet.access_failed": "درخواست نہیں بھیجی جا سکی۔",
   "lgdet.only_own_entries": "یہ اکاؤنٹ دوسری برانچ کا ہے: اس میں صرف وہ انٹریاں دکھ رہی ہیں جو آپ کی برانچ نے کیں۔",
   "lgdet.credit_only": "صرف کریڈٹ",
   "lgdet.export_excel": "ایکسل میں ایکسپورٹ",
@@ -85332,6 +85350,9 @@ const ur: Dict = {
   "tc.rejection_reason": "مسترد",
   "tc.resubmit_count": "دوبارہ جمع کرایا گیا",
   "tc.action_accept": "منظور کریں",
+  "tc.pass_to_user": "دوسرے یوزر کو دیں…",
+  "tc.pass_btn": "منتقل کریں",
+  "tc.ledger_valid_until": "لیجر اس تاریخ تک دیکھ سکتا ہے",
   "tc.action_return": "تصحیح کے لیے واپس کریں",
   "tc.action_reject": "مسترد کریں",
   "tc.action_resubmit": "دوبارہ جمع کریں",
@@ -108255,6 +108276,10 @@ const ar: Dict = {
   "rozdate.day_mode": "يوم",
   "rozdate.range_mode": "من – إلى",
   "lgdet.debit_only": "المدين فقط",
+  "lgdet.access_ask": "طلب عرض دفتر الأستاذ كاملاً",
+  "lgdet.access_sent": "تم إرسال الطلب. وهو بانتظار الموافقة في مركز التحويل والتسليم.",
+  "lgdet.access_reason": "لماذا تحتاج دفتر الأستاذ كاملاً؟ (اختياري)",
+  "lgdet.access_failed": "لم يتم إرسال الطلب.",
   "lgdet.only_own_entries": "هذا الحساب تابع لفرع آخر: تظهر فقط القيود التي سجلها فرعك عليه.",
   "lgdet.credit_only": "الدائن فقط",
   "lgdet.export_excel": "تصدير إلى Excel",
@@ -123175,6 +123200,9 @@ const ar: Dict = {
   "tc.rejection_reason": "مرفوض",
   "tc.resubmit_count": "أعيد الإرسال",
   "tc.action_accept": "قبول",
+  "tc.pass_to_user": "تحويل إلى مستخدم آخر…",
+  "tc.pass_btn": "تحويل",
+  "tc.ledger_valid_until": "يمكن عرض الدفتر حتى",
   "tc.action_return": "إعادة للتصحيح",
   "tc.action_reject": "رفض",
   "tc.action_resubmit": "إعادة الإرسال",
@@ -146021,6 +146049,10 @@ const fa: Dict = {
   "rozdate.day_mode": "روز",
   "rozdate.range_mode": "از – تا",
   "lgdet.debit_only": "فقط بدهکار",
+  "lgdet.access_ask": "درخواست دیدن کل دفتر",
+  "lgdet.access_sent": "درخواست ارسال شد. در مرکز انتقال و تحویل منتظر تأیید است.",
+  "lgdet.access_reason": "چرا کل دفتر را نیاز دارید؟ (اختیاری)",
+  "lgdet.access_failed": "درخواست ارسال نشد.",
   "lgdet.only_own_entries": "این حساب متعلق به شعبه دیگری است: فقط ثبت‌هایی که شعبه شما روی آن انجام داده نشان داده می‌شود.",
   "lgdet.credit_only": "فقط بستانکار",
   "lgdet.export_excel": "خروجی اکسل",
@@ -161017,6 +161049,9 @@ const fa: Dict = {
   "tc.rejection_reason": "رد شده",
   "tc.resubmit_count": "دوباره ارسال شد",
   "tc.action_accept": "پذیرفتن",
+  "tc.pass_to_user": "واگذاری به کاربر دیگر…",
+  "tc.pass_btn": "واگذار کنید",
+  "tc.ledger_valid_until": "دفتر تا این تاریخ قابل دیدن است",
   "tc.action_return": "بازگرداندن برای اصلاح",
   "tc.action_reject": "رد کردن",
   "tc.action_resubmit": "ارسال مجدد",
@@ -183825,6 +183860,10 @@ const ps: Dict = {
   "rozdate.day_mode": "ورځ",
   "rozdate.range_mode": "له – تر",
   "lgdet.debit_only": "یوازې ډیبټ",
+  "lgdet.access_ask": "د ټول لیجر د لیدو غوښتنه",
+  "lgdet.access_sent": "غوښتنه ولېږل شوه. د لېږد او سپارلو په مرکز کې د تایید انتظار کوي.",
+  "lgdet.access_reason": "ټول لیجر ولې غواړئ؟ (اختیاري)",
+  "lgdet.access_failed": "غوښتنه ونه لېږل شوه.",
   "lgdet.only_own_entries": "دا حساب د بلې څانګې دی: یوازې هغه ثبتونه ښودل کېږي چې ستاسو څانګې پرې کړي دي.",
   "lgdet.credit_only": "یوازې کریډټ",
   "lgdet.export_excel": "ایکسیل ته صادرول",
@@ -198855,6 +198894,9 @@ const ps: Dict = {
   "tc.rejection_reason": "رد شوی",
   "tc.resubmit_count": "بیا سپارل شوی",
   "tc.action_accept": "منل",
+  "tc.pass_to_user": "بل کاروونکي ته یې ورکړئ…",
+  "tc.pass_btn": "ولېږدوئ",
+  "tc.ledger_valid_until": "لیجر تر دې نېټې لیدل کېدای شي",
   "tc.action_return": "د سمون لپاره بېرته کول",
   "tc.action_reject": "رد کول",
   "tc.action_resubmit": "بیا سپارل",
