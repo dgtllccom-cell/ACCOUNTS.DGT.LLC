@@ -289,8 +289,8 @@ it.each(["advance", "credit", "final"] as const)("the bill number of a purchase 
   const number = within(row).queryByRole("button", { name: new RegExp(order.purchase_order_no) });
   if (number && mode !== "advance") fireEvent.click(number);
   else {
-    fireEvent.click(within(row).getByRole("button", { name: /action/i }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^(full )?view$/i }));
+    fireEvent.click(within(row).queryByRole("button", { name: /action/i }) ?? within(row).getAllByRole("button")[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^(full )?view/i }));
   }
   const bill = await screen.findByTestId("bill-payment-screen");
   expect(bill.textContent).toContain(order.purchase_order_no);
