@@ -5,6 +5,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { withAccountNames } from "@/lib/whatsapp/account-names";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest, { params }: Params) {
         ),
         whatsapp_contacts:contact_id(
           id, phone_number, wa_profile_name, display_name, notes, labels,
-          customer_id, is_blocked, last_seen_at
+          customer_id, linked_account_id, is_blocked, last_seen_at
         ),
         assigned_profiles:assigned_user_id(id, full_name),
         countries:country_id(id, name, currency_code),
@@ -80,6 +81,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     } catch {
       // keep original names
     }
+
+    [localizedConversation] = await withAccountNames(supabase, session, [localizedConversation], lang);
 
     // Load ERP customer data if linked
     let erpCustomer: any = null;

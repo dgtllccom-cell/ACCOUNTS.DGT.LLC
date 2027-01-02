@@ -4,6 +4,9 @@ import { formatDistanceToNow } from "../utils/date";
 import { Phone, FileText, Image, Mic, Video } from "lucide-react";
 import type { WhatsAppConversation, MessageType } from "../types";
 import { StatusBadge } from "./status-badge";
+import { contactName } from "../utils/contact-name";
+import { useActiveLanguage } from "@/lib/i18n/use-active-language";
+import { t } from "@/lib/i18n/ui";
 
 type Props = {
   conversation: WhatsAppConversation;
@@ -20,12 +23,6 @@ function MessagePreviewIcon({ type }: { type: MessageType | null }) {
     video: <Video className="h-3 w-3 text-muted-foreground" />
   };
   return icons[type] ?? null;
-}
-
-function getContactLabel(conversation: WhatsAppConversation): string {
-  const c = conversation.contact;
-  if (!c) return "Unknown";
-  return c.displayName ?? c.waProfileName ?? c.phoneNumber ?? "Unknown";
 }
 
 function getInitials(label: string): string {
@@ -54,7 +51,8 @@ function avatarColor(str: string) {
 }
 
 export function ConversationItem({ conversation: conv, isActive, onClick }: Props) {
-  const label = getContactLabel(conv);
+  const lang = useActiveLanguage();
+  const { name: label, account, more } = contactName(conv, t(lang, "wa.unknown", "Unknown"));
   const initials = getInitials(label);
   const color = avatarColor(label);
   const hasUnread = conv.unreadCount > 0;
@@ -89,10 +87,16 @@ export function ConversationItem({ conversation: conv, isActive, onClick }: Prop
             </span>
           </div>
 
+          {account && (
+            <p className="mt-0.5 truncate text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+              <bdi dir="ltr">{account}</bdi>{more > 0 ? <bdi dir="ltr"> +{more}</bdi> : null}
+            </p>
+          )}
+
           <div className="mt-0.5 flex items-center justify-between gap-1">
             <div className="flex min-w-0 flex-1 items-center gap-1">
               {conv.lastMessageDir === "outbound" && (
-                <span className="text-[11px] text-muted-foreground flex-shrink-0">You:</span>
+                <span className="text-[11px] text-muted-foreground flex-shrink-0">{t(lang, "wa.you", "You")}:</span>
               )}
               <MessagePreviewIcon type={null} />
               <span className={`truncate text-[11px] ${hasUnread ? "text-foreground/80" : "text-muted-foreground"}`}>

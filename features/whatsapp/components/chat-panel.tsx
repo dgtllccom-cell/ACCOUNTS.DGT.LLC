@@ -10,6 +10,7 @@ import { SendMessageForm } from "./send-message-form";
 import { MessageBubble } from "./message-bubble";
 import { StatusBadge } from "./status-badge";
 import { updateConversation } from "../api";
+import { contactName } from "../utils/contact-name";
 import { sendProblem } from "../utils/send-problem";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -30,18 +31,6 @@ type Props = {
   onBack?: () => void;
   initialText?: string;
 };
-
-function getContactLabel(detail: ConversationDetail, unknown: string, unknownContact: string): string {
-  const c = detail.conversation.contact;
-  if (!c) return unknownContact;
-  return (
-    c.displayName ??
-    c.waProfileName ??
-    detail.erpCustomer?.customerName ??
-    c.phoneNumber ??
-    unknown
-  );
-}
 
 async function handleStatusChange(conversationId: string, status: string) {
   await updateConversation(conversationId, { status });
@@ -65,7 +54,7 @@ export function ChatPanel({
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const contactLabel = getContactLabel(detail, tt("wa.unknown", "Unknown"), tt("wa.unknown_contact", "Unknown Contact"));
+  const { name: contactLabel, account, more } = contactName(detail.conversation, tt("wa.unknown_contact", "Unknown Contact"));
   const conv = detail.conversation;
 
   useEffect(() => {
@@ -92,10 +81,10 @@ export function ChatPanel({
             {contactLabel[0]?.toUpperCase() ?? "?"}
           </div>
           <div>
-            <p className="text-sm font-semibold text-foreground">{contactLabel}</p>
+            <button type="button" onClick={onToggleContact} title={tt("wai.toggle_contact_panel", "Toggle contact panel")} className="text-start text-sm font-semibold text-foreground hover:underline">{contactLabel}</button>
             <div className="flex items-center gap-2">
               <p className="text-[11px] text-muted-foreground">
-                {conv.contact?.phoneNumber ?? ""}
+                <bdi dir="ltr">{account}</bdi>{more > 0 ? <bdi dir="ltr"> +{more}</bdi> : null}
               </p>
               <StatusBadge status={conv.status} tiny />
               {conv.assignedUser && (

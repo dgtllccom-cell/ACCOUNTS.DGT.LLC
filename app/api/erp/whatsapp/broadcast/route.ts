@@ -22,8 +22,10 @@ export async function POST(request: NextRequest) {
 
     const form = await request.formData();
     let list: unknown = [];
+    let names: unknown = [];
     try {
       list = JSON.parse(String(form.get("numbers") ?? "[]"));
+      names = JSON.parse(String(form.get("names") ?? "[]"));
     } catch {
       // falls through to the same refusal as a wrong list
     }
@@ -49,14 +51,15 @@ export async function POST(request: NextRequest) {
       content = { kind: checked.kind, mediaId, filename: file.name, mime: checked.mime, size: file.size, storageKey, caption: text.slice(0, 1024) || undefined };
     }
 
+    const nameAt = (i: number) => { const n = Array.isArray(names) ? names[i] : null; return typeof n === "string" && /\p{L}/u.test(n) ? n.slice(0, 200) : undefined; };
     const results: Array<{ phone: string; ok: boolean; error?: string; code?: number | string }> = [];
     const seen = new Set<string>();
-    for (const phone of parsed.data) {
+    for (const [index, phone] of parsed.data.entries()) {
       const key = canonicalWhatsAppPhone(phone)!;
       if (seen.has(key)) continue; // the same person is never sent the message twice
       seen.add(key);
       try {
-        const chat = await openChat(supabase, account, key, session);
+        const chat = await openChat(supabase, account, key, session, nameAt(index));
         const sent = await deliver(supabase, { account: { ...account, ...chat.scope }, conversationId: chat.conversationId, userId: session.userId, to: chat.phone, content });
         results.push(sent.ok ? { phone, ok: true } : { phone, ok: false, error: sent.error, code: sent.code });
       } catch (err) {
