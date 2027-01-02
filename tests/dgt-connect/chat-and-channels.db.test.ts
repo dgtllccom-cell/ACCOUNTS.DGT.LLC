@@ -76,7 +76,13 @@ describe.skipIf(!local)("WhatsApp numbers and mailboxes are not erased", () => {
     await expect(sql`delete from whatsapp_accounts where id = ${W}`).rejects.toThrow(/PROTECTED/);
     await expect(sql`delete from erp_email_accounts where id = ${M}`).rejects.toThrow(/PROTECTED/);
     await expect(sql`truncate whatsapp_accounts cascade`).rejects.toThrow(/PROTECTED/);
-    await expect(sql`truncate profiles cascade`).rejects.toThrow(/PROTECTED/);
+    // through another table: on two tables of its own, because locking a shared one collides with the tests running beside this one
+    await sql`drop table if exists lock_test_child, lock_test_parent`;
+    await sql`create table lock_test_parent (id int primary key)`;
+    await sql`create table lock_test_child (id int references lock_test_parent)`;
+    await sql`create trigger t before truncate on lock_test_child for each statement execute function erp_refuse_channel_erase()`;
+    await expect(sql`truncate lock_test_parent cascade`).rejects.toThrow(/PROTECTED/);
+    await sql`drop table lock_test_child, lock_test_parent`;
     await expect(sql.begin(async (t: any) => { await t`set local session_replication_role = replica`; await t`delete from whatsapp_accounts`; })).rejects.toThrow(/PROTECTED/);
     expect((await sql`select count(*)::int n from whatsapp_accounts where id = ${W}`)[0].n).toBe(1);
   });
