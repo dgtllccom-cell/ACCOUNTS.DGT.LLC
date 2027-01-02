@@ -49,3 +49,18 @@ it("says why in words", () => {
   expect(sendProblem("WINDOW_CLOSED")?.[0]).toBe("wa.free_window");
   expect(sendProblem(null, "FREE_LIMIT")?.[0]).toBe("wa.free_limit");
 });
+
+it("a message written for one person is gone when the next chat opens", async () => {
+  const { ChatPanel } = await import("@/features/whatsapp/components/chat-panel");
+  Element.prototype.scrollIntoView = () => {};
+  const open = (id: string) => act(async () => root.render(
+    <ChatPanel conversation={null} messages={[]} isLoading={false} isSending={false} error={null} onSend={onSend} onSendFile={async () => {}} onLoadMore={() => {}} onToggleContact={() => {}} showContact={false}
+      detail={{ conversation: { id, status: "open", contact: { phoneNumber: "+971501234567" } } as any, erpCustomer: null, activity: [] }} />));
+  const box = () => host.querySelector("textarea")!;
+  await open("a");
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), "for A only"); box().dispatchEvent(new Event("input", { bubbles: true })); });
+  await open("a");
+  expect(box().value).toBe("for A only");
+  await open("b");
+  expect(box().value).toBe("");
+});

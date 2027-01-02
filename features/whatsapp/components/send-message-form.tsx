@@ -18,11 +18,12 @@ type Props = {
   phone: string;
   /** Message prepared elsewhere in the ERP: it stands ready in the box, the user presses Send */
   initialText?: string;
+  onOwnWhatsApp?: () => void;
 };
 
 type Mode = "text" | "note";
 
-export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, free, phone, initialText }: Props) {
+export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, free, phone, initialText, onOwnWhatsApp }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [mode, setMode] = useState<Mode>("text");
@@ -253,6 +254,7 @@ export function SendMessageForm({ onSend, onSendFile, isSending, conversationSta
           data-whatsapp-outside
           href={ownLink}
           target="erp-own-whatsapp"
+          onClick={onOwnWhatsApp}
           className={cn(
             "mt-2 flex items-center justify-center gap-2 rounded-lg",
             fromOwn ? "bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#20ba59]" : "px-2 py-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
