@@ -20,7 +20,10 @@ const RTL = new Set(["ur", "ar", "fa", "ps"]);
 function presenceDot(p: string | null | undefined) {
   return p === "online" ? "text-emerald-500" : p === "away" ? "text-amber-500" : "text-slate-300 dark:text-slate-600";
 }
-export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
+/** Opens or closes the chat from a button of the page itself (see `ownButton`). */
+export const DGT_CHAT_TOGGLE = "dgt-connect:toggle";
+
+export function DgtConnectWidget({ currentUserId, ownButton, onUnread }: { currentUserId: string; /** the page has its own chat button, so no floating one */ ownButton?: boolean; onUnread?: (count: number) => void }) {
   const lang = useActiveLanguage();
   const isRtl = RTL.has(lang);
   const tt = (k: string, f: string) => t(lang, k as never, f);
@@ -67,6 +70,21 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
   }, [search, open]);
 
   const active = useMemo(() => c.conversations.find((x) => x.id === c.activeId) ?? null, [c.conversations, c.activeId]);
+
+  const toggle = () => {
+    if (open) { closeWidget(); return; }
+    setOpen(true);
+    // so that a message is also announced while the ERP is in a background tab
+    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+  };
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  useEffect(() => {
+    const go = () => toggleRef.current();
+    window.addEventListener(DGT_CHAT_TOGGLE, go);
+    return () => window.removeEventListener(DGT_CHAT_TOGGLE, go);
+  }, []);
+  useEffect(() => { onUnread?.(c.unreadTotal); }, [c.unreadTotal, onUnread]);
 
   const people = useMemo(() => findPeople(c.directory, search), [c.directory, search]);
   const problem = c.error === "send_failed" ? tt("dgtc.send_failed", "The message was not sent. Please try again.")
@@ -192,13 +210,9 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
 
       {/* floating button */}
       <button
-        onClick={() => {
-          if (open) { closeWidget(); return; }
-          setOpen(true);
-          // so that a message is also announced while the ERP is in a background tab
-          if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
-        }}
-        className="relative ms-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95"
+        hidden={ownButton}
+        onClick={toggle}
+        className={cn(ownButton ? "hidden" : "flex", "relative ms-auto h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95")}
         aria-label={tt("dgtc.open", "Open chat")}
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}

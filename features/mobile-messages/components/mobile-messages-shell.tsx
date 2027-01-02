@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, LogOut, Mail, MessageCircle } from "lucide-react";
+import { Download, LogOut, Mail, MessageCircle, MessagesSquare } from "lucide-react";
 import type { ErpSession } from "@/lib/auth/session";
 import { WhatsAppInbox } from "@/features/whatsapp/components/whatsapp-inbox";
 import { EmailWorkspace } from "@/features/email/components/email-workspace";
-import { DgtConnectWidget } from "@/features/dgt-connect/dgt-connect-widget";
+import { DGT_CHAT_TOGGLE, DgtConnectWidget } from "@/features/dgt-connect/dgt-connect-widget";
 import { t } from "@/lib/i18n/ui";
 
 const tt = (lang: string, key: string, fallback: string) => t(lang, key as never, fallback);
@@ -18,6 +18,9 @@ type Tab = "whatsapp" | "email";
 export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: ErpSession; lang: string; canWhatsApp: boolean }) {
   const [tab, setTab] = useState<Tab>(canWhatsApp ? "whatsapp" : "email");
   const [showInstall, setShowInstall] = useState(false);
+  // read after the page has loaded: the server does not know the phone, and its guess ("Android") stayed on iPhones
+  const [isIos, setIsIos] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const rtl = ["ar", "ur", "fa", "ps"].includes(lang);
 
@@ -25,6 +28,7 @@ export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: E
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     setShowInstall(!standalone && localStorage.getItem("mm-install-hidden") !== "1");
+    setIsIos(/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(navigator.userAgent)));
     const ready = (e: Event) => { e.preventDefault(); setInstall(e as InstallPrompt); };
     const done = () => { setInstall(null); setShowInstall(false); };
     window.addEventListener("beforeinstallprompt", ready);
@@ -43,10 +47,8 @@ export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: E
     window.location.href = "/m/messages/login";
   }
 
-  const isIos = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
-
   return (
-    <div dir={rtl ? "rtl" : "ltr"} className="flex h-[100dvh] flex-col">
+    <div dir={rtl ? "rtl" : "ltr"} className="flex h-[100dvh] w-full max-w-[100vw] flex-col overflow-x-hidden">
       <header className="flex items-center justify-between bg-slate-900 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white">
         <span className="text-base font-semibold">{tt(lang, "mm.title", "Messages")}</span>
         {install ? (
@@ -93,7 +95,7 @@ export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: E
         )}
       </main>
 
-      <nav className="grid grid-cols-2 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
+      <nav className="grid grid-cols-3 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
         {(
           [
             ["whatsapp", MessageCircle, tt(lang, "mm.whatsapp", "WhatsApp")],
@@ -110,10 +112,15 @@ export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: E
             {label}
           </button>
         ))}
+        <button type="button" data-testid="team-chat" onClick={() => window.dispatchEvent(new Event(DGT_CHAT_TOGGLE))} className="relative flex h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500">
+          <MessagesSquare className="h-5 w-5" />
+          {tt(lang, "dgtc.title", "DGT Connect")}
+          {chatUnread > 0 && <span className="absolute end-1/4 top-1 min-w-5 rounded-full bg-rose-500 px-1 text-center text-[11px] font-bold text-white">{chatUnread}</span>}
+        </button>
       </nav>
 
       {/* chat between ERP users, same as in the big ERP */}
-      <DgtConnectWidget currentUserId={session.userId} />
+      <DgtConnectWidget currentUserId={session.userId} ownButton onUnread={setChatUnread} />
     </div>
   );
 }
