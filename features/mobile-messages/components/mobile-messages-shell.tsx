@@ -1,27 +1,42 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LogOut, Mail, MessageCircle } from "lucide-react";
+import { Download, LogOut, Mail, MessageCircle } from "lucide-react";
 import type { ErpSession } from "@/lib/auth/session";
 import { WhatsAppInbox } from "@/features/whatsapp/components/whatsapp-inbox";
 import { EmailWorkspace } from "@/features/email/components/email-workspace";
+import { DgtConnectWidget } from "@/features/dgt-connect/dgt-connect-widget";
 import { t } from "@/lib/i18n/ui";
 
 const tt = (lang: string, key: string, fallback: string) => t(lang, key as never, fallback);
 
+/** What Chrome and Edge give a page that can be installed (phone and computer). */
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type Tab = "whatsapp" | "email";
 
 /** The small phone app: a top bar, either WhatsApp or Email, and two tabs at the bottom. */
 export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: ErpSession; lang: string; canWhatsApp: boolean }) {
   const [tab, setTab] = useState<Tab>(canWhatsApp ? "whatsapp" : "email");
   const [showInstall, setShowInstall] = useState(false);
+  const [install, setInstall] = useState<InstallPrompt | null>(null);
   const rtl = ["ar", "ur", "fa", "ps"].includes(lang);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
     setShowInstall(!standalone && localStorage.getItem("mm-install-hidden") !== "1");
+    const ready = (e: Event) => { e.preventDefault(); setInstall(e as InstallPrompt); };
+    const done = () => { setInstall(null); setShowInstall(false); };
+    window.addEventListener("beforeinstallprompt", ready);
+    window.addEventListener("appinstalled", done);
+    return () => { window.removeEventListener("beforeinstallprompt", ready); window.removeEventListener("appinstalled", done); };
   }, []);
+
+  async function installNow() {
+    await install?.prompt();
+    await install?.userChoice;
+    setInstall(null);
+  }
 
   async function signOut() {
     await fetch("/api/erp/auth/logout", { method: "POST" }).catch(() => {});
@@ -34,13 +49,19 @@ export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: E
     <div dir={rtl ? "rtl" : "ltr"} className="flex h-[100dvh] flex-col">
       <header className="flex items-center justify-between bg-slate-900 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-white">
         <span className="text-base font-semibold">{tt(lang, "mm.title", "Messages")}</span>
+        {install ? (
+          <button type="button" data-testid="install-app" onClick={installNow} className="ms-auto flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-sm font-semibold">
+            <Download className="h-4 w-4" />
+            {tt(lang, "mm.install_now", "Install")}
+          </button>
+        ) : null}
         <button type="button" onClick={signOut} aria-label={tt(lang, "mm.signout", "Sign out")} className="flex h-10 items-center gap-1.5 rounded-lg px-2 text-sm">
           <LogOut className="h-4 w-4" />
           {tt(lang, "mm.signout", "Sign out")}
         </button>
       </header>
 
-      {showInstall ? (
+      {showInstall && !install ? (
         <div className="flex items-start justify-between gap-3 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-100">
           <span>
             <strong>{tt(lang, "mm.install_title", "Add to home screen")}: </strong>
@@ -90,6 +111,9 @@ export function MobileMessagesShell({ session, lang, canWhatsApp }: { session: E
           </button>
         ))}
       </nav>
+
+      {/* chat between ERP users, same as in the big ERP */}
+      <DgtConnectWidget currentUserId={session.userId} />
     </div>
   );
 }

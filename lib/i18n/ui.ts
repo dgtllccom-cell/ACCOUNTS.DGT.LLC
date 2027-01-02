@@ -6330,6 +6330,7 @@ export type UiKey =
   | "mm.error_fill"
   | "mm.no_access"
   | "mm.install_title"
+  | "mm.install_now"
   | "mm.install_ios"
   | "mm.install_android"
   | "mm.copy_link"
@@ -45878,6 +45879,7 @@ const en: Dict = {
   "mm.error_fill": "Enter your user ID and password.",
   "mm.no_access": "Your account can't open WhatsApp here.",
   "mm.install_title": "Add to home screen",
+  "mm.install_now": "Install",
   "mm.install_ios": "iPhone: tap Share, then Add to Home Screen.",
   "mm.install_android": "Android: tap the browser menu, then Install app.",
   "mm.copy_link": "Copy mobile app link",
@@ -83515,6 +83517,7 @@ const ur: Dict = {
   "mm.error_fill": "یوزر آئی ڈی اور پاس ورڈ لکھیں۔",
   "mm.no_access": "آپ کے اکاؤنٹ کو یہاں واٹس ایپ کھولنے کی اجازت نہیں۔",
   "mm.install_title": "ہوم سکرین پر لگائیں",
+  "mm.install_now": "انسٹال کریں",
   "mm.install_ios": "آئی فون: Share دبائیں، پھر Add to Home Screen۔",
   "mm.install_android": "اینڈرائیڈ: براؤزر مینو دبائیں، پھر Install app۔",
   "mm.copy_link": "موبائل ایپ کا لنک کاپی کریں",
@@ -121487,6 +121490,7 @@ const ar: Dict = {
   "mm.error_fill": "أدخل معرّف المستخدم وكلمة المرور.",
   "mm.no_access": "لا يمكن لحسابك فتح واتساب هنا.",
   "mm.install_title": "أضِف إلى الشاشة الرئيسية",
+  "mm.install_now": "تثبيت",
   "mm.install_ios": "آيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية.",
   "mm.install_android": "أندرويد: اضغط قائمة المتصفح ثم تثبيت التطبيق.",
   "mm.copy_link": "نسخ رابط تطبيق الجوال",
@@ -159509,6 +159513,7 @@ const fa: Dict = {
   "mm.error_fill": "شناسه کاربر و گذرواژه را وارد کنید.",
   "mm.no_access": "حساب شما اجازه باز کردن واتساپ را در اینجا ندارد.",
   "mm.install_title": "افزودن به صفحه اصلی",
+  "mm.install_now": "نصب",
   "mm.install_ios": "آیفون: روی اشتراک‌گذاری بزنید و سپس افزودن به صفحه اصلی.",
   "mm.install_android": "اندروید: منوی مرورگر را بزنید و سپس نصب برنامه.",
   "mm.copy_link": "کپی پیوند برنامه موبایل",
@@ -197527,6 +197532,7 @@ const ps: Dict = {
   "mm.error_fill": "د کارن ID او پټنوم ولیکئ.",
   "mm.no_access": "ستاسو حساب دلته واټس اپ نشي پرانیستی.",
   "mm.install_title": "کور سکرین ته اضافه کړئ",
+  "mm.install_now": "نصب کړئ",
   "mm.install_ios": "آیفون: Share ټک کړئ، بیا Add to Home Screen.",
   "mm.install_android": "اندروید: د براوزر مینو ټک کړئ، بیا Install app.",
   "mm.copy_link": "د موبایل اپ لینک کاپي کړئ",
