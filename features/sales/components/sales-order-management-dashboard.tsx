@@ -751,11 +751,6 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                                 <FileText aria-hidden="true" className="h-4 w-4 shrink-0" />
                                 {t(activeLang, "invtpl.invoice_templates", "Invoice Templates")}
                               </Button>
-                              <Button type="button" variant="ghost" className={ACTION_ITEM}
-                                onClick={() => { setOpenActionsId(null); setInvoiceCopyOrder(order); }}>
-                                <Copy aria-hidden="true" className="h-4 w-4 shrink-0" />
-                                {invoiceDuplicateLabel}
-                              </Button>
                               {canCancelBills && (
                                 <Button type="button" variant="ghost" className={`${ACTION_ITEM} text-rose-700`} data-testid="so-cancel-bill"
                                   onClick={() => { setOpenActionsId(null); void cancelBill(order); }}>
@@ -763,6 +758,11 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                                   {t(activeLang, "ls.cancel_bill", "Cancel Bill (with reversal)")}
                                 </Button>
                               )}
+                              <Button type="button" variant="ghost" className={ACTION_ITEM}
+                                onClick={() => { setOpenActionsId(null); setInvoiceCopyOrder(order); }}>
+                                <Copy aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                {invoiceDuplicateLabel}
+                              </Button>
                             </PopoverContent>
                           </Popover>
                           </>}
