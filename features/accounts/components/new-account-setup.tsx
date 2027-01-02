@@ -342,7 +342,7 @@ function localizedOption(value: string, lang: SupportedLanguage) {
   return res[lang] || value;
 }
 /** Every part of the form is one flat card: thin border, navy title, compact fields; the boxes inside a part lose their own frame. */
-const FORM_CSS = `.acct-part{display:grid;gap:12px;min-width:0;padding:10px 16px 14px;border:1px solid #c3cedd;border-radius:10px;background:#fff;color:#0f1b33;scroll-margin-top:12px}.dark .acct-part{border-color:#334155;background:#0f172a;color:#fff}.acct-part>div:first-child{padding-bottom:0;border-bottom:0}.acct-part h2{color:#1b2660;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0}.dark .acct-part h2{color:#c7d2fe}
+const FORM_CSS = `.acct-part{display:grid;gap:12px;min-width:0;padding:10px 16px 14px;border:1px solid #c3cedd;border-radius:10px;background:#fff;color:#0f1b33;scroll-margin-top:12px}.acct-part.hidden{display:none}.dark .acct-part{border-color:#334155;background:#0f172a;color:#fff}.acct-part>div:first-child{padding-bottom:0;border-bottom:0}.acct-part h2{color:#1b2660;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0}.dark .acct-part h2{color:#c7d2fe}
 .acct-part label{color:#33425c;font-size:12px;font-weight:500}.dark .acct-part label{color:#cbd5e1}.acct-part input:not([type=checkbox]):not([type=radio]):not([type=file]),.acct-part select{height:34px;border-color:#b3bfd1;border-radius:7px;font-size:13px;box-shadow:none}.acct-part>div.rounded-xl,.acct-part>div>div.rounded-xl{padding:0;border:0;background:none;box-shadow:none}`;
 
 export function NewAccountSetup({
@@ -1980,15 +1980,10 @@ export function NewAccountSetup({
       {!initialAccountId && <LoginScopeBanner scope={erpScope} />}
 
       {/* What the ERP gives by itself, in one line */}
-      <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 px-1 text-xs text-[#45536b] dark:text-slate-300">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 px-1 text-xs text-[#45536b] dark:text-slate-300">
         {[[t(lang, "ds.global_acct_no", "Global Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.country_acct_no", "Country Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.branch_acct_no", "Branch Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.created_on", "Created On"), new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })], [t(lang, "act.status", "Status"), saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")]].map(([a, b]) => <span key={a} suppressHydrationWarning>{a} <b className="font-semibold text-[#0f1b33] dark:text-white">{b}</b></span>)}
       </p>
-
-      {/* The steps of the form; a press opens that step */}
-      <div ref={stepsTop} className="flex scroll-mt-16 flex-wrap items-center gap-1.5" data-testid="account-parts">
-        <ol className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0">{screens.map((x, i) => { const on = i === screenAt, done = screenDone[x.id]; return (
-          <li key={x.id}><button type="button" aria-current={on ? "step" : undefined} data-testid={`account-step-${x.id}`} onClick={() => goScreen(x.id)} className={cn("inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-start text-xs font-semibold", on ? "border-[#1b2f7a] bg-[#1b2f7a] text-white" : done ? "border-[#8fcfae] bg-[#dcf5e6] text-[#0d5132]" : "border-[#c3cedd] bg-white text-[#0f1b33] hover:bg-indigo-50")}><b className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold", on ? "bg-white text-[#1b2f7a]" : done ? "bg-[#0d7a3f] text-white" : "bg-[#e6ebf3] text-[#0f1b33]")}>{done && !on ? "✓" : i + 1}</b>{x.title}</button></li>); })}</ol>
-        <span className="grow" />
         {!initialAccountId && (
           <VoiceFormFill
             context="accounts"
@@ -2011,8 +2006,14 @@ export function NewAccountSetup({
         )}
       </div>
 
+      {/* The steps of the form; a press opens that step */}
+      <div ref={stepsTop} className="flex scroll-mt-16 flex-wrap items-center gap-1.5" data-testid="account-parts">
+        <ol className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0">{screens.map((x, i) => { const on = i === screenAt, done = screenDone[x.id]; return (
+          <li key={x.id}><button type="button" aria-current={on ? "step" : undefined} data-testid={`account-step-${x.id}`} onClick={() => goScreen(x.id)} className={cn("inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-start text-xs font-semibold", on ? "border-[#1b2f7a] bg-[#1b2f7a] text-white" : done ? "border-[#8fcfae] bg-[#dcf5e6] text-[#0d5132]" : "border-[#c3cedd] bg-white text-[#0f1b33] hover:bg-indigo-50")}><b className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold", on ? "bg-white text-[#1b2f7a]" : done ? "bg-[#0d7a3f] text-white" : "bg-[#e6ebf3] text-[#0f1b33]")}>{done && !on ? "✓" : i + 1}</b>{x.title}</button></li>); })}</ol>
+      </div>
+
       {/* â”€â”€ Left Column Form + Right Column Preview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-3",screen === "view" ? "xl:grid-cols-[minmax(0,1fr)_280px]" : "xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]")}>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-3",screen === "view" ? "xl:grid-cols-[minmax(0,1fr)_280px]" : "xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
         {/* Left Side: Step View */}
         <div className="acct-form min-w-0 space-y-3" dir={isRtl ? "rtl" : "ltr"}>
           {loadingAccount ? (
@@ -2136,7 +2137,7 @@ export function NewAccountSetup({
               </div>
 
               {/* Entity + Linked Masters share one row (layout only) */}
-              <div className="grid items-start gap-3 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
+              <div className="grid items-start gap-3">
               {/* Secondary Entity Selector when 1A is Customers & Trade Account */}
               {primaryType === "customers_trade" && (
                 <div className="rounded-xl bg-blue-50/50 dark:bg-blue-950/30 p-3 border border-blue-200/60 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-3">
@@ -2192,13 +2193,13 @@ export function NewAccountSetup({
                     <button type="button" className="text-[#45536b] hover:underline" onClick={() => { setCompanyRequired(false); setBankRequired(false); setWarehouseRequired(false); }}>{getLabel("clearAll", lang)}</button>
                   </span>
                 </div>
-                {([[3, "companyRequiredLabel", "companyRequiredDesc", companyRequired, setCompanyRequired], [4, "bankRequiredLabel", "bankRequiredDesc", bankRequired, setBankRequired], [5, "warehouseRequiredLabel", "warehouseRequiredDesc", warehouseRequired, setWarehouseRequired]] as const).map(([part, label, desc, on, set]) => (
-                  <div key={part} className="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label={getLabel(label, lang)}>
-                    <div className="min-w-0 flex-1 basis-56"><b className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{getLabel(label, lang)}</b><span className="text-[11px] text-slate-600 dark:text-slate-300">{getLabel(desc, lang)}</span></div>
+                <div className="grid gap-x-5 gap-y-3 sm:grid-cols-3">{([[3, "companyRequiredLabel", "companyRequiredDesc", companyRequired, setCompanyRequired], [4, "bankRequiredLabel", "bankRequiredDesc", bankRequired, setBankRequired], [5, "warehouseRequiredLabel", "warehouseRequiredDesc", warehouseRequired, setWarehouseRequired]] as const).map(([part, label, desc, on, set]) => (
+                  <div key={part} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5" role="group" aria-label={getLabel(label, lang)}>
+                    <div className="min-w-0 basis-full"><b className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{getLabel(label, lang)}</b><span className="text-[11px] text-slate-600 dark:text-slate-300">{getLabel(desc, lang)}</span></div>
                     {on && activeSteps.includes(part) ? <button type="button" onClick={() => goPart(part)} className="text-xs font-semibold text-[#1d4ed8] hover:underline">{getLabel("openStepDirectly", lang)}</button> : null}
                     <span className="inline-flex overflow-hidden rounded-lg border border-[#b3bfd1]">{[true, false].map((v) => <button key={String(v)} type="button" aria-pressed={on === v} onClick={() => set(v)} className={cn("h-8 px-4 text-xs font-semibold", on === v ? "bg-[#1b2660] text-white" : "bg-white text-[#0f1b33] hover:bg-indigo-50")}>{v ? t(lang, "act.yes", "Yes") : t(lang, "act.no", "No")}</button>)}</span>
                   </div>
-                ))}
+                ))}</div>
               </div>
               </div>
 
@@ -3648,7 +3649,7 @@ export function NewAccountSetup({
           {/* Saving is done from the full View; a saved account or a kept form can be saved from any step */}
           {screen === "view" || initialAccountId || initialDraftId ? <section className="rounded-[11px] bg-[#0b2a57] p-3.5 text-[13px] text-white" data-testid="account-save-box">
             <h3 className="m-0 text-center text-[17px] font-bold leading-6 text-white [overflow-wrap:anywhere]"><bdi>{accountName || getLabel("accountName", lang)}</bdi></h3>
-            <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
+            <div className={cn("mt-2 grid gap-x-5", screen !== "view" && "sm:grid-cols-2")}>
               {[[getLabel("country", lang), selectedCountry ? localizeTerm(selectedCountry.name, lang) : ""], [getLabel("branchName", lang), ownershipLevel === "country" ? getLabel("countryLevel", lang) : branchInfo?.city || (branchType === "Main" ? selectedBranchName(mainBranches, branch) : "")], [getLabel("currency", lang), branchInfo?.currency || selectedCountry?.currency_code || ""], [getLabel("manualReference", lang), manualReferenceNumber]].map(([a, b]) => <div key={a} className="flex justify-between gap-3 border-b border-[#24457a] py-1"><span className="text-[#c9d5e8]">{a}</span><b className="text-end font-semibold [overflow-wrap:anywhere]"><bdi>{b || "—"}</bdi></b></div>)}
             </div>
             <p className="m-0 mt-2.5 text-xs text-[#fdeeb0]" data-testid="account-missing">{missing.length ? `${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}` : t(lang, "act.ready", "Ready to save.")}</p>
