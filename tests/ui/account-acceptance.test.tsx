@@ -24,6 +24,12 @@ describe("accounts that wait to be accepted", () => {
     await waitFor(() => screen.getByTestId("account-accepted"));
     expect(calls.at(-1)).toEqual(["/api/erp/accounting/accounts/x/acceptance", JSON.stringify({ action: "accept" })]);
   });
+  it("the first approval of a shipping account is not called active", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: any) => reply(init?.method === "POST" ? { status: "pending_approval" } : { waiting: true, inChain: true, canDecide: true, preparedBy: "N", code: "W-1", name: "Sample" })));
+    render(<AccountAcceptanceBar accountId="x" />);
+    fireEvent.click(await screen.findByTestId("account-accept"));
+    expect((await screen.findByTestId("account-accepted")).textContent).toContain("waits for the next approver");
+  });
   it("an active account shows no bar", async () => {
     const f = vi.fn(async () => reply({ waiting: false })); vi.stubGlobal("fetch", f);
     const { container } = render(<AccountAcceptanceBar accountId="x" />);
