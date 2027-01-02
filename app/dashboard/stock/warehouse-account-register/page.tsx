@@ -496,7 +496,12 @@ export default function WarehouseAccountRegisterPage() {
               ) : tableRows.length === 0 ? (
                 <tr>
                   <td colSpan={14} className="p-10 text-center font-medium text-slate-400">
-                    {s.t("empty", "No warehouses found.")}
+                    {!showEmpty && rows.length > 0 ? (
+                      <span data-testid="war-empty-hidden">
+                        {s.t("empty_hidden", "{n} warehouses have no goods yet, so they are hidden.").replace("{n}", String(rows.length))}{" "}
+                        <button type="button" className="font-semibold text-indigo-700 underline" onClick={() => setShowEmpty(true)}>{s.t("show_empty_btn", "Show them")}</button>
+                      </span>
+                    ) : s.t("empty", "No warehouses found.")}
                   </td>
                 </tr>
               ) : (
