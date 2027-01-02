@@ -101,4 +101,6 @@ export type DgtConversation = {
   /** the other user's presence for a direct chat */
   peerPresence: DgtPresenceStatus | null;
   peerId: string | null;
+  /** branch (or country) of the other user in a direct chat */
+  peerPlace?: string | null;
 };

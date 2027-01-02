@@ -1,3 +1,6 @@
+import { t } from "@/lib/i18n/ui";
+import { getRequestLanguage } from "@/lib/i18n/server";
+import { typedMatches } from "@/lib/channels/typed-confirmation";
 import { smtpRelayFor } from "@/lib/email/smtp-relay";
 import { ensureDgtMailProvider } from "@/lib/email/ensure-dgt-mail-provider";
 import { canAccessScopedMailbox, canViewMailboxDirectory, mailboxOrganization } from "@/lib/email/mailbox-scope";
@@ -27,6 +30,16 @@ export async function GET(request: NextRequest) {
     }
 
     const admin = createSupabaseAdminClient() as any;
+    if (new URL(request.url).searchParams.get("removed") === "1") {
+      if (!session.isSuperAdmin) return NextResponse.json({ removed: [] });
+      const [gone, live] = [
+        await admin.from("erp_email_accounts").select("id, email_address, display_name").not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+        await admin.from("erp_email_accounts").select("email_address").is("deleted_at", null)
+      ];
+      if (gone.error) throw new Error(gone.error.message);
+      const taken = new Set<string>((live.data ?? []).map((r: any) => r.email_address.toLowerCase()));
+      return NextResponse.json({ removed: (gone.data ?? []).filter((r: any) => !taken.has(r.email_address.toLowerCase()) && taken.add(r.email_address.toLowerCase())) });
+    }
     const { data: mailboxes, error } = await admin
       .from("erp_email_accounts")
       .select(`
@@ -410,6 +423,9 @@ export async function DELETE(request: NextRequest) {
     const admin = createSupabaseAdminClient() as any;
     const { data: existing } = await admin.from("erp_email_accounts").select("id, email_address").eq("id", id).is("deleted_at", null).maybeSingle();
     if (!existing) return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
+    if (!typedMatches(existing.email_address, new URL(request.url).searchParams.get("confirm"))) {
+      return NextResponse.json({ error: t(await getRequestLanguage(), "guard.type_to_confirm", "To remove it, type this exactly:") }, { status: 422 });
+    }
 
     const { error } = await admin
       .from("erp_email_accounts")
@@ -448,8 +464,17 @@ export async function PATCH(request: NextRequest) {
 
     const sp = new URL(request.url).searchParams;
     const id = sp.get("id") || "";
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || sp.get("action") !== "toggle_suspend") {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !["toggle_suspend", "bring_back"].includes(sp.get("action") || "")) {
       return NextResponse.json({ error: "Valid mailbox id and action required" }, { status: 400 });
+    }
+    if (sp.get("action") === "bring_back") {
+      const db = createSupabaseAdminClient() as any;
+      const { data: gone } = await db.from("erp_email_accounts").select("id, email_address").eq("id", id).not("deleted_at", "is", null).maybeSingle();
+      if (!gone) return NextResponse.json({ error: "Mailbox is not in the removed list" }, { status: 404 });
+      const { error: back } = await db.from("erp_email_accounts").update({ deleted_at: null, is_active: true }).eq("id", id);
+      if (back) return NextResponse.json({ error: back.code === "23505" ? "This address is already connected" : back.message }, { status: back.code === "23505" ? 409 : 500 });
+      await db.from("erp_email_account_audit").insert({ account_id: id, action: "brought_back", action_by: session.userId, notes: `Mailbox ${gone.email_address} brought back by Super Admin` });
+      return NextResponse.json({ ok: true });
     }
     const { isActive } = await request.json();
     const admin = createSupabaseAdminClient() as any;

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, ExternalLink, Loader2, Trash2 } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
+import { RemoveChannelDialog, RemovedChannels } from "@/components/ui/channel-guard";
 
 type Account = { id: string; scope: string; display_name: string; phone_number: string; phone_number_id: string; country_id: string | null; city_branch_id: string | null };
 type Branch = { id: string; name: string; country_id: string; countryName: string };
@@ -24,6 +25,8 @@ export function MetaCenter() {
   const [token, setToken] = useState("");
   const [origin, setOrigin] = useState("");
   const [secret, setSecret] = useState("");
+  const [removing, setRemoving] = useState<Account | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; display_name: string; phone_number: string }[]>([]);
 
   const explain = (code: string | undefined) =>
     code === "META_REJECTED" ? tt("meta.rejected", "Meta did not accept the business account ID and token.")
@@ -35,6 +38,8 @@ export function MetaCenter() {
     const res = await fetch(`/api/erp/whatsapp/meta?lang=${lang}`).then((r) => r.json()).catch(() => null);
     if (res?.ok) setData(res.data);
     else setError(res?.error?.code ?? "FAILED");
+    const gone = await fetch("/api/erp/whatsapp/accounts?removed=1").then((r) => r.json()).catch(() => null);
+    setRemoved(gone?.ok ? gone.data : []);
   }, [lang]);
 
   useEffect(() => {
@@ -77,6 +82,10 @@ export function MetaCenter() {
         title={<>Meta · WhatsApp</>}
         below={<p className="m-0 text-xs font-medium text-indigo-100">{tt("meta.intro", "Save the Meta token here once. Then give each number to the Super Admin, a country or a branch.")}</p>}
       />
+      {removing && (
+        <RemoveChannelDialog value={removing.phone_number} onCancel={() => setRemoving(null)} onRemove={async (typed) => { await send("DELETE", `/api/erp/whatsapp/accounts/${removing.id}?confirm=${encodeURIComponent(typed)}`); setRemoving(null); }} />
+      )}
+      <RemovedChannels rows={removed.map((r) => ({ id: r.id, value: r.phone_number, name: r.display_name }))} onBringBack={async (id) => { await send("POST", `/api/erp/whatsapp/accounts/${id}`); }} />
       {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{explain(error)}</p>}
 
       <form
@@ -143,7 +152,7 @@ export function MetaCenter() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => window.confirm(tt("meta.confirm_remove", "Take this number away?")) && send("DELETE", `/api/erp/whatsapp/accounts/${account.id}`)}
+                      onClick={() => setRemoving(account)}
                       className="rounded-md p-2 text-destructive hover:bg-destructive/10"
                       title={tt("meta.remove", "Remove")}
                     >

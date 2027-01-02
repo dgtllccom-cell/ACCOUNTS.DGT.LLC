@@ -243,6 +243,7 @@ export default function WhatsAppSetupPage() {
       ) : (
         <AccountSetup
           accounts={accounts}
+          isSuperAdmin={isSuperAdmin}
           onRefresh={loadAccounts}
           onAdd={() => setShowModal(true)}
           onEdit={(account) => {

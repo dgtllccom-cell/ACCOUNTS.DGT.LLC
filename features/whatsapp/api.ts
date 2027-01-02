@@ -60,8 +60,16 @@ export async function updateWhatsAppAccount(
   });
 }
 
-export async function deleteWhatsAppAccount(id: string): Promise<{ deleted: boolean }> {
-  return apiFetch(`${BASE}/accounts/${id}`, { method: "DELETE" });
+export async function deleteWhatsAppAccount(id: string, typed: string): Promise<{ deleted: boolean }> {
+  return apiFetch(`${BASE}/accounts/${id}?confirm=${encodeURIComponent(typed)}`, { method: "DELETE" });
+}
+
+export async function fetchRemovedWhatsAppAccounts(): Promise<{ id: string; displayName: string; phoneNumber: string }[]> {
+  return apiFetch(`${BASE}/accounts?removed=1`);
+}
+
+export async function bringBackWhatsAppAccount(id: string): Promise<{ restored: boolean }> {
+  return apiFetch(`${BASE}/accounts/${id}`, { method: "POST" });
 }
 
 // ─── Conversations ────────────────────────────────────────────────────────────

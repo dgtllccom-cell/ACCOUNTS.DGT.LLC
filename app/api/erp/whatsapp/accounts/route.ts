@@ -42,6 +42,16 @@ export async function GET(request: NextRequest) {
     authorizeApiScope(session, { resource: "whatsapp", action: "read" });
 
     const supabase = createSupabaseAdminClient();
+    if (request.nextUrl.searchParams.get("removed") === "1") {
+      if (!session.isSuperAdmin) return apiOk([]);
+      const removed = await (supabase as any).from("whatsapp_accounts").select("id, display_name, phone_number, phone_number_id").not("deleted_at", "is", null).order("deleted_at", { ascending: false });
+      if (removed.error) throw new Error(removed.error.message);
+      const live = await (supabase as any).from("whatsapp_accounts").select("phone_number_id").is("deleted_at", null);
+      const connected = new Set<string>((live.data ?? []).map((r: any) => r.phone_number_id));
+      // one line per number, and none for a number that is connected again
+      const once = (removed.data ?? []).filter((r: any) => !connected.has(r.phone_number_id) && connected.add(r.phone_number_id));
+      return apiOk(once);
+    }
     let query = (supabase as any)
       .from("whatsapp_accounts")
       .select(`
