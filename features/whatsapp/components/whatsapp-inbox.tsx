@@ -238,6 +238,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
             error={msgError}
             initialText={handover?.text}
             onSend={async (payload) => { await send(payload); setHandover(null); }}
+            onOwnWhatsApp={() => setHandover(null)}
             onSendFile={sendAttachment}
             onLoadMore={loadMore}
             onToggleContact={() => setShowContact((v) => !v)}
