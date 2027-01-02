@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { saveDocumentBlob } from "@/lib/documents/document-storage";
 import { canSeeWhatsAppRow, limitToViewer, type WhatsAppRowScope, type WhatsAppViewer } from "@/lib/whatsapp/visibility";
+import { accountForNewChat } from "@/lib/whatsapp/account-names";
 import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { safeFileName, type FileKind } from "@/lib/whatsapp/files";
@@ -110,19 +111,24 @@ export class ChatElsewhereError extends Error {
   }
 }
 
-/** Finds or creates the contact and the chat for a phone number on this account. */
-export async function openChat(supabase: any, account: SendingAccount, phone: string, viewer: WhatsAppViewer): Promise<{ conversationId: string; phone: string; scope: Required<WhatsAppRowScope> }> {
+/**
+ * Finds or creates the contact and the chat for a phone number on this account. `name` is what the chat was started
+ * from, such as "Chaman Branch Safe Account (ACC-000085)": the first account a person was written to from stays on the
+ * chat. A new chat on the company's number belongs to the branch of the account that carries the phone number.
+ */
+export async function openChat(supabase: any, account: SendingAccount, phone: string, viewer: WhatsAppViewer, name?: string): Promise<{ conversationId: string; phone: string; scope: Required<WhatsAppRowScope> }> {
   const normalized = canonicalWhatsAppPhone(phone);
   if (!normalized) throw new Error("Invalid international WhatsApp number");
 
   let { data: contact, error: contactError } = await supabase
     .from("whatsapp_contacts")
-    .select("id, phone_number")
+    .select("id, phone_number, display_name, linked_account_id")
     .eq("whatsapp_account_id", account.id)
     .in("phone_number", [normalized, normalized.slice(1)])
     .is("deleted_at", null)
     .maybeSingle();
   if (contactError) throw new Error(contactError.message);
+  const erp = await accountForNewChat(supabase, normalized, name);
 
   if (!contact) {
     const customer = await matchCustomerByPhone(supabase, normalized, account.country_id ?? null);
@@ -131,14 +137,19 @@ export async function openChat(supabase: any, account: SendingAccount, phone: st
       .insert({
         whatsapp_account_id: account.id,
         phone_number: normalized,
-        wa_profile_name: customer?.customer_name ?? normalized,
-        display_name: customer?.customer_name ?? normalized,
+        wa_profile_name: customer?.customer_name ?? name ?? normalized,
+        display_name: customer?.customer_name ?? name ?? normalized,
         customer_id: customer?.id ?? null,
+        linked_account_id: erp.named,
       })
       .select("id, phone_number")
       .single();
     if (made.error) throw new Error(made.error.message);
     contact = made.data;
+  } else {
+    const nameless = !contact.display_name || contact.display_name.replace(/\D/g, "") === normalized.slice(1);
+    const news = { ...(erp.named && !contact.linked_account_id ? { linked_account_id: erp.named } : {}), ...(name && nameless ? { display_name: name } : {}) };
+    if (Object.keys(news).length) await supabase.from("whatsapp_contacts").update(news).eq("id", contact.id);
   }
 
   let { data: conv } = await supabase
@@ -150,6 +161,8 @@ export async function openChat(supabase: any, account: SendingAccount, phone: st
     .maybeSingle();
   if (conv && !canSeeWhatsAppRow(viewer, conv)) throw new ChatElsewhereError();
   if (!conv) {
+    const shared = !account.country_id && !account.country_branch_id && !account.city_branch_id;
+    const home = (shared && erp.scope) || { country_id: account.country_id, country_branch_id: account.country_branch_id, city_branch_id: account.city_branch_id };
     const made = await supabase
       .from("whatsapp_conversations")
       .insert({
@@ -157,9 +170,7 @@ export async function openChat(supabase: any, account: SendingAccount, phone: st
         contact_id: contact.id,
         status: "open",
         unread_count: 0,
-        country_id: account.country_id,
-        country_branch_id: account.country_branch_id,
-        city_branch_id: account.city_branch_id,
+        ...home,
       })
       .select("id, country_id, country_branch_id, city_branch_id")
       .single();

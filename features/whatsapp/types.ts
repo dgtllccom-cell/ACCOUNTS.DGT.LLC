@@ -52,7 +52,7 @@ export type WhatsAppConversation = {
   whatsappAccount: { id: string; displayName: string; phoneNumber: string } | null;
   contact: WhatsAppContact | null;
   /** The ERP accounts that carry this number, the closest one first */
-  erpAccounts?: Array<{ id: string; name: string; number: string; code: string }>;
+  erpAccounts?: Array<{ id: string; name: string; number: string; code: string; owner: string; company: string; phones: string[] }>;
   assignedUser: { id: string; fullName: string } | null;
   country: { id: string; name: string } | null;
   cityBranch: { id: string; name: string; cityName: string } | null;

@@ -37,6 +37,8 @@ export function ContactPanel({ detail }: Props) {
 
   const { name: contactLabel, account } = contactName(conv, tt("wa.unknown", "Unknown"));
 
+  const main = conv.erpAccounts?.[0];
+
   return (
     <div className="flex flex-col gap-0">
       {/* Header */}
@@ -60,6 +62,13 @@ export function ContactPanel({ detail }: Props) {
         <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tt("wa.contact_section", "Contact")}</p>
         <InfoRow icon={Phone} label="WhatsApp" value={contact?.phoneNumber} />
         {(conv.erpAccounts ?? []).map((a) => <InfoRow key={a.id} icon={Receipt} label={[a.number, a.code].filter((v, i, l) => v && l.indexOf(v) === i).join(" · ")} value={a.name} />)}
+        {main && (
+          <>
+            <InfoRow icon={User} label={tt("wa.dir_owner", "Owner")} value={main.owner} />
+            <InfoRow icon={Building2} label={tt("wa.company", "Company")} value={main.company} />
+            {main.phones.filter((p) => p !== contact?.phoneNumber).map((p) => <InfoRow key={p} icon={Phone} label={tt("wa.mobile", "Mobile")} value={p} />)}
+          </>
+        )}
         {customer && (
           <>
             <InfoRow icon={User} label={tt("wa.customer_name", "Customer Name")} value={customer.customerName} />

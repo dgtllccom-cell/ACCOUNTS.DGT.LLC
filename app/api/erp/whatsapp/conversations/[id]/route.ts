@@ -42,7 +42,7 @@ export async function GET(request: NextRequest, { params }: Params) {
         ),
         whatsapp_contacts:contact_id(
           id, phone_number, wa_profile_name, display_name, notes, labels,
-          customer_id, is_blocked, last_seen_at
+          customer_id, linked_account_id, is_blocked, last_seen_at
         ),
         assigned_profiles:assigned_user_id(id, full_name),
         countries:country_id(id, name, currency_code),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsOf, buildBook } from "@/lib/whatsapp/account-names";
+import { accountNamed, accountsOf, buildBook } from "@/lib/whatsapp/account-names";
 import { contactName } from "@/features/whatsapp/utils/contact-name";
 
 const book = buildBook({
@@ -16,10 +16,18 @@ const admin = { isSuperAdmin: true, roles: [], countryIds: [], countryBranchIds:
 
 describe("the account behind a WhatsApp number", () => {
   it("finds the account by its own number, in the party's country", () => {
-    expect(accountsOf(book, "+93700535565", admin)).toEqual([{ id: "2", name: "Ajmamat", number: "ACC-6", code: "AE-C-2" }]);
+    expect(accountsOf(book, "+93700535565", admin)).toMatchObject([{ id: "2", name: "Ajmamat", number: "ACC-6", code: "AE-C-2", phones: ["+93700535565"] }]);
   });
   it("puts an account's own number before the owner's", () => {
     expect(accountsOf(book, "+971544816664", admin).map((a) => a.id)).toEqual(["3", "1"]);
+  });
+  it("keeps the account the chat was started from first", () => {
+    expect(accountNamed(book, "+971544816664", "Dubai Purchase (ACC-3) · O1")?.id).toBe("1");
+    expect(accountsOf(book, "+971544816664", admin, "1").map((a) => a.id)).toEqual(["1", "3"]);
+  });
+  it("does not believe an account that does not carry the number", () => {
+    expect(accountNamed(book, "+93700535565", "Dubai Purchase (ACC-3)")).toBeNull();
+    expect(accountNamed(book, "+971544816664", undefined)).toBeNull();
   });
   it("names no account of another branch", () => {
     expect(accountsOf(book, "+93700535565", { ...admin, isSuperAdmin: false, cityBranchIds: ["other"] })).toEqual([]);
@@ -29,7 +37,7 @@ describe("the account behind a WhatsApp number", () => {
 describe("the name on a chat", () => {
   const contact = { displayName: "+93700535565", waProfileName: "Ali", phoneNumber: "+93700535565" } as any;
   it("is the account's name and number, not the phone", () => {
-    expect(contactName({ contact, erpAccounts: [{ id: "2", name: "Ajmamat", number: "ACC-6", code: "" }] }, "?")).toEqual({ name: "Ajmamat", account: "ACC-6", more: 0 });
+    expect(contactName({ contact, erpAccounts: [{ id: "2", name: "Ajmamat", number: "ACC-6", code: "", owner: "", company: "", phones: [] }] }, "?")).toEqual({ name: "Ajmamat", account: "ACC-6", more: 0 });
   });
   it("is the WhatsApp name without an account, and the phone only when nothing else is known", () => {
     expect(contactName({ contact, erpAccounts: [] }, "?").name).toBe("Ali");
