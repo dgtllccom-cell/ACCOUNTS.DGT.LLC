@@ -39,5 +39,16 @@ export function takeHandover(now = Date.now()): WhatsAppHandover | null {
   } catch { return null; }
 }
 
+/**
+ * The person's own WhatsApp with this chat open and the message written; they press Send there, and that is free.
+ * A computer goes straight to WhatsApp Web, a phone to its WhatsApp app.
+ */
+export const ownWhatsAppLink = (phone: string, text: string, phoneInHand = typeof window !== "undefined" && (window.matchMedia?.("(pointer: coarse)").matches ?? false)) => {
+  const digits = phone.replace(/\D/g, "");
+  return phoneInHand
+    ? outsideWhatsAppLink({ phone: digits, text })
+    : `https://web.whatsapp.com/send?phone=${digits}${text ? `&text=${encodeURIComponent(text)}` : ""}`;
+};
+
 /** The same chat on the WhatsApp website: offered only while no business number is connected. */
 export const outsideWhatsAppLink = (x: WhatsAppHandover) => `https://wa.me/${x.phone}${x.text ? `?text=${encodeURIComponent(x.text)}` : ""}`;

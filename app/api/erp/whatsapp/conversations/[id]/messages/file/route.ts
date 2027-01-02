@@ -4,6 +4,7 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { checkFile } from "@/lib/whatsapp/files";
+import { freeState, PAID_TEXT } from "@/lib/whatsapp/free-only";
 import { deliver, storeSentFile, uploadMetaMedia } from "@/lib/whatsapp/outbound";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 
@@ -34,6 +35,9 @@ export async function POST(request: NextRequest, { params }: Params) {
     if (!conv || !canSeeWhatsAppRow(session, conv)) return apiOk({ error: "Conversation not found" });
     authorizeApiScope(session, { resource: "whatsapp", action: "create", countryId: conv.country_id, countryBranchId: conv.country_branch_id, cityBranchId: conv.city_branch_id });
 
+    const { reason } = await freeState(supabase, { accountId: conv.whatsapp_accounts.id, conversationId: id });
+    if (reason) return apiError(reason, PAID_TEXT[reason], 409);
+
     const bytes = Buffer.from(await file.arrayBuffer());
     const [mediaId, storageKey] = await Promise.all([
       uploadMetaMedia(conv.whatsapp_accounts, bytes, checked.mime, file.name),
@@ -46,7 +50,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       to: conv.whatsapp_contacts.phone_number,
       content: { kind: checked.kind, mediaId, filename: file.name, mime: checked.mime, size: file.size, storageKey, caption },
     });
-    if (!sent.ok) return apiError("SEND_FAILED", sent.error, 502);
+    if (!sent.ok) return apiError(typeof sent.code === "string" ? sent.code : "SEND_FAILED", sent.error, 502);
     return apiCreated({ messageId: sent.messageId });
   } catch (error) {
     return handleApiError(error);

@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { apiCreated, apiOk, handleApiError } from "@/lib/api/response";
+import { apiCreated, apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { freeState, PAID_TEXT } from "@/lib/whatsapp/free-only";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
@@ -184,6 +185,10 @@ export async function POST(request: NextRequest, { params }: Params) {
 
       return apiCreated({ messageId: noteMsg.id });
     }
+
+    // Only what is free leaves from here; a template is always charged
+    const reason = body.type === "template" ? "WINDOW_CLOSED" : (await freeState(supabase, { accountId: account.id, conversationId: id })).reason;
+    if (reason) return apiError(reason, PAID_TEXT[reason], 409);
 
     // Build Meta API payload
     const metaPayload = buildMetaPayload(toPhone!, body);

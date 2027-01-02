@@ -6,6 +6,7 @@ import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { withAccountNames } from "@/lib/whatsapp/account-names";
+import { freeState } from "@/lib/whatsapp/free-only";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
@@ -121,7 +122,9 @@ export async function GET(request: NextRequest, { params }: Params) {
       .order("created_at", { ascending: false })
       .limit(50);
 
-    return apiOk({ conversation: localizedConversation, erpCustomer, activity: activity ?? [] });
+    const free = await freeState(supabase, { accountId: conversation.whatsapp_accounts?.id, conversationId: id }).catch(() => undefined);
+
+    return apiOk({ conversation: localizedConversation, erpCustomer, activity: activity ?? [], free });
   } catch (error) {
     return handleApiError(error);
   }
