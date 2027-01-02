@@ -6,7 +6,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { checkFile } from "@/lib/whatsapp/files";
-import { deliver, openChat, pickAccount, storeSentFile, uploadMetaMedia, type Content } from "@/lib/whatsapp/outbound";
+import { ChatElsewhereError, deliver, openChat, pickAccount, storeSentFile, uploadMetaMedia, type Content } from "@/lib/whatsapp/outbound";
 
 // One message to several people. Each gets it in their own chat; WhatsApp has no group for business numbers.
 export const dynamic = "force-dynamic";
@@ -49,18 +49,18 @@ export async function POST(request: NextRequest) {
       content = { kind: checked.kind, mediaId, filename: file.name, mime: checked.mime, size: file.size, storageKey, caption: text.slice(0, 1024) || undefined };
     }
 
-    const results: Array<{ phone: string; ok: boolean; error?: string; code?: number }> = [];
+    const results: Array<{ phone: string; ok: boolean; error?: string; code?: number | string }> = [];
     const seen = new Set<string>();
     for (const phone of parsed.data) {
       const key = canonicalWhatsAppPhone(phone)!;
       if (seen.has(key)) continue; // the same person is never sent the message twice
       seen.add(key);
       try {
-        const chat = await openChat(supabase, account, key);
-        const sent = await deliver(supabase, { account, conversationId: chat.conversationId, userId: session.userId, to: chat.phone, content });
+        const chat = await openChat(supabase, account, key, session);
+        const sent = await deliver(supabase, { account: { ...account, ...chat.scope }, conversationId: chat.conversationId, userId: session.userId, to: chat.phone, content });
         results.push(sent.ok ? { phone, ok: true } : { phone, ok: false, error: sent.error, code: sent.code });
       } catch (err) {
-        results.push({ phone, ok: false, error: err instanceof Error ? err.message : String(err) });
+        results.push({ phone, ok: false, code: err instanceof ChatElsewhereError ? err.code : undefined, error: err instanceof Error ? err.message : String(err) });
       }
     }
     return apiOk({ results });

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { WhatsAppMessage, ConversationDetail } from "../types";
 import { fetchMessages, fetchConversationDetail, sendMessage, sendFile } from "../api";
 import type { SendMessagePayload } from "../types";
+import { mergeLatest } from "../utils/merge-latest";
 
 export function useMessages(conversationId: string | null) {
   const [messages, setMessages] = useState<WhatsAppMessage[]>([]);
@@ -86,9 +87,24 @@ export function useMessages(conversationId: string | null) {
     loadMessages(conversationId, pagination.page + 1);
   }, [conversationId, pagination, loadMessages]);
 
+  /** Looks for new messages and new ticks in the background. Opening the chat's details also marks them as read. */
+  const open = useRef(conversationId);
+  open.current = conversationId;
+  const known = useRef(messages);
+  known.current = messages;
+  const refresh = useCallback(async () => {
+    const id = open.current;
+    if (!id) return;
+    const result = await fetchMessages(id, 1).catch(() => null);
+    if (!result || open.current !== id) return;
+    const before = new Set(known.current.map((m) => m.id));
+    setMessages((prev) => mergeLatest(prev, result.messages));
+    if (result.messages.some((m) => m.direction === "inbound" && !before.has(m.id))) void fetchConversationDetail(id).catch(() => null);
+  }, []);
+
   const addOptimisticMessage = useCallback((msg: WhatsAppMessage) => {
     setMessages((prev) => [...prev, msg]);
   }, []);
 
-  return { messages, detail, pagination, isLoading, isSending, error, send, sendAttachment, loadMore, addOptimisticMessage, refresh: () => conversationId && loadMessages(conversationId, 1) };
+  return { messages, detail, pagination, isLoading, isSending, error, send, sendAttachment, loadMore, addOptimisticMessage, refresh };
 }

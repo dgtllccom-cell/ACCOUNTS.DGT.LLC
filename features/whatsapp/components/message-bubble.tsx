@@ -3,6 +3,7 @@
 import { formatDateTime } from "../utils/date";
 import { Check, CheckCheck, Clock, AlertCircle, Download, FileText, Mic, Image, Video, MapPin, StickerIcon } from "lucide-react";
 import type { WhatsAppMessage } from "../types";
+import { sendProblem } from "../utils/send-problem";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -63,6 +64,9 @@ function MediaPreview({ message }: { message: WhatsAppMessage }) {
       </a>
     );
   }
+  if (type === "audio" && message.mediaUrl) {
+    return <audio controls preload="metadata" src={message.mediaUrl} className="mb-1 h-10 w-[240px] max-w-full" />;
+  }
   if (type === "audio") {
     return (
       <div className="mb-1 flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-2">
@@ -75,6 +79,9 @@ function MediaPreview({ message }: { message: WhatsAppMessage }) {
         <span className="text-[11px] text-muted-foreground">{message.mediaSizeBytes ? `${Math.ceil(message.mediaSizeBytes / 1024)}KB` : ""}</span>
       </div>
     );
+  }
+  if (type === "video" && message.mediaUrl) {
+    return <video controls preload="metadata" src={message.mediaUrl} className="mb-1 max-h-60 w-[240px] max-w-full rounded-lg bg-black" />;
   }
   if (type === "video") {
     return (
@@ -104,6 +111,7 @@ function shouldShowDate(message: WhatsAppMessage, prevMessage: WhatsAppMessage |
 export function MessageBubble({ message: msg, prevMessage }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
+  const problem = sendProblem(msg.failedReason);
   const isOutbound = msg.direction === "outbound";
   const isNote = msg.direction === "internal_note";
   const showDate = shouldShowDate(msg, prevMessage);
@@ -158,6 +166,8 @@ export function MessageBubble({ message: msg, prevMessage }: Props) {
             {!msg.body && !["image", "document", "audio", "video", "location"].includes(msg.messageType) && (
               <p className="italic text-xs text-muted-foreground">[{msg.messageType}]</p>
             )}
+
+            {msg.status === "failed" && msg.failedReason ? <p className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">{problem ? tt(...problem) : msg.failedReason}</p> : null}
 
             {/* Time + delivery status */}
             <div className="mt-1 flex items-center justify-end gap-1">

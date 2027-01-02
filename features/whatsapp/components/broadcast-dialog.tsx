@@ -6,6 +6,7 @@ import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { ACCEPT, checkFile } from "@/lib/whatsapp/files";
 import type { DirectoryRow } from "@/lib/whatsapp/directory";
+import { sendProblem } from "../utils/send-problem";
 import { sendBroadcast, type BroadcastResult } from "../api";
 
 const BATCH = 10;
@@ -97,6 +98,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
   }
 
   const okCount = results?.filter((r) => r.ok).length ?? 0;
+  const reason = (r: BroadcastResult) => { const known = sendProblem(r.error, r.code); return known ? tt(...known) : r.error; };
   const nameOf = (phone: string) => allRows?.find((r) => r.numbers[0] === phone)?.names[0] ?? phone;
 
   return (
@@ -116,10 +118,10 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
             {results.filter((r) => !r.ok).map((r) => (
               <div key={r.phone} className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
                 <p className="font-medium">{nameOf(r.phone)} <span dir="ltr">{r.phone}</span></p>
-                <p>{r.error}</p>
+                <p>{reason(r)}</p>
               </div>
             ))}
-            {results.some((r) => !r.ok) && (
+            {results.some((r) => !r.ok && !sendProblem(r.error, r.code)) && (
               <p className="text-xs text-muted-foreground">
                 {tt("wa.bc_window", "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.")}
               </p>

@@ -77,13 +77,14 @@ export async function GET(request: NextRequest, { params }: Params) {
       `, { count: "exact" })
       .eq("conversation_id", id)
       .is("deleted_at", null)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
 
     if (error) throw new Error(error.message);
 
     const lang = await getRequestLanguage(request.nextUrl.searchParams.get("lang"));
-    let localizedMessages: any[] = messages ?? [];
+    // Page 1 is the newest page; inside a page the oldest message comes first, as the chat shows it.
+    let localizedMessages: any[] = (messages ?? []).slice().reverse();
     try {
       const flat = localizedMessages.map((m: any) => ({ sender_user_id: m.sender_profiles?.id, senderNameFlat: m.sender_profiles?.full_name }));
       const localizedFlat = await localizeJoinedNames<any>(flat, lang, [

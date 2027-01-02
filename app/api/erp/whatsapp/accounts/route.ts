@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiCreated, apiError, apiOk, handleApiError } from "@/lib/api/response";
+import { sharedNumber } from "@/lib/whatsapp/outbound";
 import { limitToViewer } from "@/lib/whatsapp/visibility";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
@@ -94,6 +95,10 @@ export async function GET(request: NextRequest) {
       // keep original names
     }
 
+    if (!localizedData.length && !session.isSuperAdmin) {
+      const shared = await sharedNumber(supabase, session);
+      if (shared) localizedData = [shared];
+    }
     return apiOk(localizedData);
   } catch (error) {
     return handleApiError(error);
