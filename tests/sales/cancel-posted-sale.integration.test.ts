@@ -47,7 +47,8 @@ describe("Cancel a posted Local Sales bill", () => {
       create table sales_orders(id uuid primary key, sales_order_no text, sales_status text, payment_status text, ledger_posting_status text,
         paid_amount numeric, remaining_amount numeric, form_data jsonb, deleted_at timestamptz, updated_at timestamptz);
       create table sales_order_payments(id uuid primary key, sales_order_id uuid, roznamcha_entry_id uuid, status text, created_at timestamptz default now(), deleted_at timestamptz);
-      create table roznamcha_entries(id uuid primary key, source_transaction_id uuid, status text, deleted_at timestamptz);
+      create type document_status as enum ('draft', 'posted', 'cancelled');
+      create table roznamcha_entries(id uuid primary key, source_transaction_id uuid, status document_status, deleted_at timestamptz);
       create table roznamcha_reversals(original_roznamcha_entry_id uuid);
       insert into sales_orders values
         ('${so1}','SO-00000001','confirmed','partially_paid','posted',367517,0.5,'{"stockDeductionAudit":{"deducted":true,"plainLots":true}}',null,null),
