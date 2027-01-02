@@ -26,7 +26,7 @@ describe.skipIf(!local)("accounts that wait to be accepted", () => {
   const clean = async () => { await sql`set session_replication_role = replica`; await sql`delete from approval_status_history where approval_request_id = any(${[REQ, REQ2, REQ3]}::uuid[])`; await sql`delete from enterprise_account_history where enterprise_account_id = any(${all}::uuid[])`; await sql`delete from ledgers where enterprise_account_id = any(${all}::uuid[])`; await sql`delete from enterprise_accounts where id = any(${all}::uuid[])`; await sql`delete from approval_requests where id = any(${[REQ, REQ2, REQ3]}::uuid[])`; };
   beforeAll(async () => {
     process.env.DATABASE_URL = URL_; sql = postgres(URL_, { max: 1 }); login(); await clean();
-    await sql`insert into profiles ${sql({ id: ME, full_name: "Sample User" })} on conflict do nothing`;
+    await sql`insert into profiles ${sql([{ id: ME, full_name: "Sample User" }, { id: id(8), full_name: "Country" }, { id: id(9), full_name: "Operations" }])} on conflict do nothing`;
     for (const [r, target, after] of [[REQ, WITH, {}], [REQ2, CHAIN, { approvalChain: [{ stage: 1, role: "country_admin", label: "Country Admin" }, { stage: 2, role: "country_operations_admin", label: "Operations" }], approvalStage: 1 }], [REQ3, NO, {}]] as const)
       await sql`insert into approval_requests ${sql({ id: r, request_no: `TST-${r.slice(-3)}`, action: "create", status: "pending", target_table: "enterprise_accounts", target_id: target, requested_by: ME, after_data: sql.json(after as any) })}`;
     let n = 0;
@@ -62,9 +62,23 @@ describe.skipIf(!local)("accounts that wait to be accepted", () => {
     expect((await call("POST", NO, { action: "reject" })).status).toBe(200);
     expect(await state(NO)).toMatchObject({ status: "archived", is_active: false, request: "rejected" });
   }, 60_000);
-  it("a shipping account in the two-stage chain keeps its own queue", async () => {
-    expect((await call("GET", CHAIN)).body.data).toMatchObject({ inChain: true, canDecide: false });
-    expect((await call("POST", CHAIN, { action: "accept" })).status).toBe(409);
-    expect((await state(CHAIN)).status).toBe("pending_approval");
+  it("a shipping account in the two-stage chain: each approver their own stage, then it is active", async () => {
+    const who = (role: string, n: number) => login({ userId: n === 7 ? ME : id(n), isSuperAdmin: false, isGlobalScope: false, roles: [role], countryIds: [CO] });
+    who("city_branch_admin", 8); expect((await call("POST", CHAIN, { action: "accept" })).status).toBe(403);
+    who("country_admin", 7); expect((await call("POST", CHAIN, { action: "accept" })).status).toBe(403); // raised it himself
+    who("country_admin", 8); expect((await call("GET", CHAIN)).body.data).toMatchObject({ inChain: true, canDecide: true });
+    expect((await call("POST", CHAIN, { action: "accept" })).body.data).toMatchObject({ status: "pending_approval" });
+    expect(await state(CHAIN)).toMatchObject({ status: "pending_approval", is_active: false, request: "pending" });
+    expect((await call("POST", CHAIN, { action: "accept" })).status).toBe(403); // stage 2 is not his
+    who("country_operations_admin", 9); expect((await call("POST", CHAIN, { action: "accept" })).body.data).toMatchObject({ status: "active" });
+    expect(await state(CHAIN)).toMatchObject({ status: "active", is_active: true, request: "approved" }); login();
+  }, 60_000);
+  it("a super admin accepts a shipping account at once; both stages are written down", async () => {
+    await sql`update enterprise_accounts set status = 'pending_approval' where id = ${CHAIN}`; await sql`delete from approval_status_history where approval_request_id = ${REQ2}`;
+    await sql`update approval_requests set status = 'pending', after_data = ${sql.json({ approvalChain: [{ stage: 1, role: "country_admin", label: "Country Admin" }, { stage: 2, role: "country_operations_admin", label: "Operations" }], approvalStage: 1, stageApprovals: [] })} where id = ${REQ2}`;
+    expect((await call("POST", CHAIN, { action: "accept" })).body.data).toMatchObject({ status: "active" });
+    expect(await state(CHAIN)).toMatchObject({ status: "active", is_active: true, request: "approved" });
+    expect((await sql`select after_data->'stageApprovals' as s from approval_requests where id = ${REQ2}`)[0].s.map((x: any) => x.stage)).toEqual([1, 2]);
+    expect((await sql`select count(*)::int as n from approval_status_history where approval_request_id = ${REQ2}`)[0].n).toBe(2);
   }, 60_000);
 });
