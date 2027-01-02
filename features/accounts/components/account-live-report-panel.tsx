@@ -1,7 +1,7 @@
 "use client";
 
 import { accountSectionsFor } from "@/lib/accounts/account-type-sections";
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { Building2, Clock, FileText, Landmark, MapPin, Package, ReceiptText, User } from "lucide-react";
 import { ACCOUNT_SHEET_CSS, SheetPart, SheetRows, SheetStrip, sheetInitials, type SheetRow } from "./account-sheet";
@@ -113,14 +113,12 @@ export function AccountLiveReportPanel({
   const showName = (val: string | null | undefined) => (val ? localizeName(val, lang) : "-");
   const trTerm = (val: string | null | undefined) => (val ? localizeTerm(val, lang) : "-");
 
-  const now = useMemo(() => new Date(), []);
-  const defaultCreatedOn = useMemo(
-    () =>
-      now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) +
-      ", " +
-      now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }),
-    [now]
-  );
+  // The clock is read after the page has opened, so the server's text and the browser's text are never different
+  const [defaultCreatedOn, setDefaultCreatedOn] = useState("");
+  useEffect(() => {
+    const now = new Date();
+    setDefaultCreatedOn(`${now.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}, ${now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true })}`);
+  }, []);
 
   const displayCreatedOn = auditCreatedOn || defaultCreatedOn;
 
@@ -174,7 +172,7 @@ export function AccountLiveReportPanel({
       <SheetStrip items={[[L("localAccountCodeAuto"), accountCode], ...(globalAccountNumber ? [[L("globalAccountNumber"), globalAccountNumber] as [string, string]] : []), [L("referenceNo"), manualReferenceNumber]]} />
 
       <SheetPart color="#173a86" icon={ReceiptText} title={L("step1Label")} {...edit(1)}>
-        <SheetRows rows={[row("accountName", accountName, true), row("accountType", trTerm(accountTitle)), row("subType", trTerm(subType)), row("category", trTerm(category)), row("country", trTerm(selectedCountryName)), row("cityBranch", showName(selectedBranchName), true)]} />
+        <SheetRows rows={[row("accountName", accountName, true), row("accountType", trTerm(accountTitle)), row("subType", trTerm(subType)), row("category", category.trim().length <= 3 ? category : trTerm(category)), row("country", trTerm(selectedCountryName)), row("cityBranch", showName(selectedBranchName), true)]} />
       </SheetPart>
 
       <SheetPart color="#0e6b62" icon={MapPin} title={L("accountAddress")} {...edit(0)}>

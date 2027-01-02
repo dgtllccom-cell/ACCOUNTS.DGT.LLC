@@ -53,11 +53,12 @@ it("keeps Dubai ownership and the draft while selecting foreign Location Managem
   };
   const accountName = screen.getByRole("textbox", { name: /^Account Name/i }) as HTMLInputElement;
   fireEvent.change(accountName, { target: { value: "Unfinished draft" } });
-  const postal = screen.getByRole("textbox", { name: /ZIP.*Postal Code/i }) as HTMLInputElement;
-  fireEvent.change(postal, { target: { value: "400999" } });
   const ownership = screen.getByRole("combobox", { name: /^Country \*/i }) as HTMLSelectElement;
   const branch = screen.getByRole("combobox", { name: /City Branch/i }) as HTMLSelectElement;
   await waitFor(() => expect(branch.value).toBe("dubai"));
+  fireEvent.click(screen.getByTestId("account-step-contact")); // the address is the second step
+  const postal = screen.getByRole("textbox", { name: /ZIP.*Postal Code/i }) as HTMLInputElement;
+  fireEvent.change(postal, { target: { value: "400999" } });
   expect(ownership.value).toBe("ae");
   expect(within(ownership).queryByRole("option", { name: /India/ })).toBeNull();
 
@@ -97,6 +98,7 @@ it("opens a kept form with every field and keeps it again without making an acco
   render(<NewAccountSetup initialDraftId="D1" initialCountryId="ae" />);
   await waitFor(() => expect((screen.getByRole("textbox", { name: /^Account Name/i }) as HTMLInputElement).value).toBe("Sample Agent"));
   await waitFor(() => expect((screen.getByRole("combobox", { name: /City Branch/i }) as HTMLSelectElement).value).toBe("dubai"));
+  fireEvent.click(screen.getByTestId("account-step-contact"));
   await waitFor(() => expect(screen.getByRole("button", { name: "City" }).textContent).toContain("Mumbai (MUM)"));
   expect(screen.queryByTestId("save-for-acceptance")).toBeNull();
   await waitFor(() => expect((screen.getByTestId("draft-keep") as HTMLButtonElement).disabled).toBe(false));
