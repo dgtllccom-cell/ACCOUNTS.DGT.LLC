@@ -34,7 +34,7 @@ import { accountInBookingScope, isCustomerAccount, isLocalSalesDebitAccount } fr
 import { autoLocalSalesReports, reportOrAuto } from "@/lib/sales/local-sales-auto-reports";
 import {
   AlertTriangle, ArrowLeftRight, BookOpen, Boxes, Building2, Calculator, Check, CheckCircle2, ChevronLeft, ChevronRight, CreditCard, Eye, FileCheck2, FileText,
-  Layers, Loader2, MapPin, NotebookPen, Package, Plus, Printer, Save, Search, Truck, UserRound, Users, X
+  Layers, Loader2, MapPin, NotebookPen, Package, Plus, Printer, Save, Search, Truck, UserRound, Users, X, Ban
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bkCardClass } from "@/components/booking/booking-ui";
@@ -343,6 +343,7 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const isSuperAdmin = Boolean(session?.scopes?.isSuperAdmin || (session?.roles ?? []).includes("super_admin"));
   // Same roles the server allows to edit a posted bill (the server decides; this only opens the screen for them).
   const canEditPosted = isSuperAdmin || (session?.roles ?? []).some((r) => r === "admin" || r === "country_admin");
+  const canCancelPosted = isSuperAdmin || (session?.roles ?? []).some((r) => ["business_super_admin", "country_admin", "main_branch_admin", "city_branch_admin"].includes(r));
   const roleLabel = isSuperAdmin
     ? tt("ls.role_super", "Super Admin")
     : (session?.roles ?? []).some((r) => r.includes("country"))
@@ -639,6 +640,27 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
   const [justSaved, setJustSaved] = useState(false);
   const [posted, setPosted] = useState<PostedResult | null>(null);
   const [savedOrderId, setSavedOrderId] = useState<string | null>(null);
+  // Owner rule 2-Jan-2027: an admin can cancel a posted Local Sales bill; the server reverses its ledger entries and receipts,
+  // returns the lot stock and marks the bill cancelled, all at once.
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const cancelBill = async () => {
+    if (!savedOrderId || cancelBusy) return;
+    const reason = window.prompt(tt("ls.cancel_reason", "Why is this bill cancelled? Its ledger entries and receipts will be reversed and its stock returned."));
+    if (!reason || reason.trim().length < 3) return;
+    if (!window.confirm(tt("ls.cancel_confirm", "Cancel this bill now? This cannot be undone."))) return;
+    setCancelBusy(true); setCancelError("");
+    try {
+      const res = await fetch(`/api/erp/sales/orders/${encodeURIComponent(savedOrderId)}/cancel`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || j?.ok === false) throw new Error(j?.error?.message || tt("ls.cancel_failed", "The bill was not cancelled."));
+      window.location.href = "/dashboard/sales/local-sales";
+    } catch (e: any) {
+      setCancelError(e?.message || tt("ls.cancel_failed", "The bill was not cancelled."));
+    } finally {
+      setCancelBusy(false);
+    }
+  };
   const [invoiceRecord, setInvoiceRecord] = useState<Record<string, any> | null>(null);
   const [invoiceBusy, setInvoiceBusy] = useState(false);
   const [invoiceError, setInvoiceError] = useState(false);
@@ -1386,7 +1408,9 @@ export function LocalSalesBookingView({ lang: langProp, orderId }: { lang?: stri
           { key: "view-a4", label: tt("ls.view_bill_a4", "View Bill (A4)"), icon: Eye, onClick: () => setShowA4(true) },
           { key: "print", label: tt("ls.print_a4", "Print / PDF (A4)"), icon: Printer, onClick: printA4 },
           { key: "invoice-templates", label: tt("invtpl.invoice_templates", "Invoice Templates"), icon: FileCheck2, disabled: !savedOrderId || invoiceBusy, onClick: openInvoiceTemplates },
+          ...(savedOrderId && editLocked && canCancelPosted ? [{ key: "cancel-bill", label: tt("ls.cancel_bill", "Cancel Bill (with reversal)"), icon: Ban, disabled: cancelBusy, onClick: () => void cancelBill() }] : []),
         ]} />
+      {cancelError && <p role="alert" data-testid="ls-cancel-error" className="text-xs font-semibold text-rose-700">{cancelError}</p>}
       {editError && <p role="alert" className="text-xs font-semibold text-rose-700">{editError}</p>}
       {invoiceError && <p role="alert" className="text-xs font-semibold text-rose-700">{tt("tdoc.preview_failed", "Could not build this document. Please try again.")}</p>}
       {editLocked && <p role="status" data-testid="ls-edit-locked" className="text-xs font-semibold text-amber-800 dark:text-amber-200">{canEditPosted ? tt("ls.posted_edit_hint", "Posted bill: a changed amount is posted to the ledger as an adjustment. Goods, accounts and branch stay fixed.") : tt("sreg.edit_locked", "Transferred bookings are locked")}</p>}

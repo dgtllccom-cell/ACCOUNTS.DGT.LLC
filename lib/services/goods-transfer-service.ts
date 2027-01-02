@@ -1265,6 +1265,32 @@ export async function deductPlainLotSale(
   return out;
 }
 
+/**
+ * Cancelling a posted Local Sale (owner rule 2-Jan-2027): the goods that deductPlainLotSale moved to "sold" for THIS bill go back
+ * to "available" at the same place, through the same moveStock path (lot_stock + warehouse balance + lot_movements "return").
+ * Nothing else is touched; a bill with no sold lot stock returns an empty list.
+ */
+export async function returnPlainLotSale(tx: Tx, o: { salesOrderId: string; salesOrderNo: string | null; userId: string | null; reason: string }) {
+  const rows = await tx`
+    select lot_id, warehouse_id, location_label, rack_bin, qty from public.lot_stock
+    where state = 'sold' and reference_id = ${o.salesOrderId}::uuid order by lot_id for update`;
+  const out: { lotId: string; lotRef: string; qty: number }[] = [];
+  for (const r of rows) {
+    const qty = q4(Number(r.qty));
+    if (!(qty > 0)) continue;
+    const lot = await lockLot(tx, r.lot_id);
+    await moveStock(tx, {
+      lot,
+      from: { state: "sold", warehouseId: r.warehouse_id, label: r.location_label ?? "", rack: r.rack_bin ?? "", referenceId: o.salesOrderId },
+      to: { state: "available", warehouseId: r.warehouse_id, label: r.location_label ?? "", rack: r.rack_bin ?? "" },
+      qty, movementType: "return", referenceType: "sales_order", referenceId: o.salesOrderId, referenceNo: o.salesOrderNo,
+      notes: `Sale cancelled: ${o.reason}`, userId: o.userId,
+    });
+    out.push({ lotId: lot.id, lotRef: lot.lot_ref, qty });
+  }
+  return out;
+}
+
 export async function releaseSaleReservations(tx: Tx, salesOrderId: string, reason: string, userId: string | null) {
   const rows = await tx`
     select * from public.goods_transfers where sales_order_id = ${salesOrderId}::uuid and purpose in ('local_sale','export_customer') and status = 'confirmed' for update`;
