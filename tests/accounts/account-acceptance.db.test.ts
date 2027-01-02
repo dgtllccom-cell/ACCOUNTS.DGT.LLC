@@ -63,7 +63,7 @@ describe.skipIf(!local)("accounts that wait to be accepted", () => {
     expect(await state(NO)).toMatchObject({ status: "archived", is_active: false, request: "rejected" });
   }, 60_000);
   it("a shipping account in the two-stage chain: each approver their own stage, then it is active", async () => {
-    const who = (role: string, n: number) => login({ userId: n === 7 ? ME : id(n), isSuperAdmin: false, isGlobalScope: false, roles: [role], countryIds: [CO] });
+    const who = (role: string, n: number) => login({ userId: n === 7 ? ME : id(n), isSuperAdmin: false, isGlobalScope: false, roles: [role], permissions: ["accounts:read"], countryIds: [CO] });
     who("city_branch_admin", 8); expect((await call("POST", CHAIN, { action: "accept" })).status).toBe(403);
     who("country_admin", 7); expect((await call("POST", CHAIN, { action: "accept" })).status).toBe(403); // raised it himself
     who("country_admin", 8); expect((await call("GET", CHAIN)).body.data).toMatchObject({ inChain: true, canDecide: true });
@@ -73,7 +73,7 @@ describe.skipIf(!local)("accounts that wait to be accepted", () => {
     who("country_operations_admin", 9); expect((await call("POST", CHAIN, { action: "accept" })).body.data).toMatchObject({ status: "active" });
     expect(await state(CHAIN)).toMatchObject({ status: "active", is_active: true, request: "approved" }); login();
   }, 60_000);
-  it("a super admin accepts a shipping account at once; both stages are written down", async () => {
+  it("a super admin accepts a shipping account at once; both stages are written down", async () => { login();
     await sql`update enterprise_accounts set status = 'pending_approval' where id = ${CHAIN}`; await sql`delete from approval_status_history where approval_request_id = ${REQ2}`;
     await sql`update approval_requests set status = 'pending', after_data = ${sql.json({ approvalChain: [{ stage: 1, role: "country_admin", label: "Country Admin" }, { stage: 2, role: "country_operations_admin", label: "Operations" }], approvalStage: 1, stageApprovals: [] })} where id = ${REQ2}`;
     expect((await call("POST", CHAIN, { action: "accept" })).body.data).toMatchObject({ status: "active" });
