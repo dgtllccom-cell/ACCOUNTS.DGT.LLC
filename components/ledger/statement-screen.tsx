@@ -70,10 +70,10 @@ export function LedgerList({ rows, usd, rates, loading, onOpen, hidden = 0 }: { 
     ...(usd ? [{ key: "drUsd", label: s.t("dr_usd", "DR USD"), w: 9, num: true }, { key: "crUsd", label: s.t("cr_usd", "CR USD"), w: 9, num: true }, { key: "balanceUsd", label: s.t("balance_usd", "Balance USD"), w: 10, num: true }] : []),
   ], [s, usd]);
   const prefs = useCheckTable(`ledger-list:${usd ? "super" : "own"}`, columns), gp = useGmailPage(rows);
-  const money = (v: number | null, ink?: string): Cell => [{ t: v === null ? DASH : mf(v), bold: true, color: ink }], bal = (v: number | null, creditNormal: boolean): Cell => { if (v === null) return [{ t: DASH }]; return [{ t: "", node: <b className="whitespace-nowrap" style={{ color: INK[sideOf(v, creditNormal)] }}>{balanceText(v, creditNormal)}</b> }]; };
+  const money = (v: number | null, ink?: string): Cell => [{ t: v === null ? DASH : mf(v), bold: true, color: ink }], bal = (v: number | null, creditNormal: boolean): Cell => { if (v === null) return [{ t: DASH }]; return [{ t: "", node: <b style={{ color: INK[sideOf(v, creditNormal)] }}>{balanceText(v, creditNormal)}</b> }]; };
   const body = gp.pageRows.map((r) => ({ id: r.value, cells: [
     [{ t: r.code || DASH, bold: true, open: true }, ...(r.manualNo ? [{ t: r.manualNo, muted: true }] : [])], [{ t: r.name, bold: true, open: true }], [{ t: r.type || DASH }], [{ t: r.branch || r.country || DASH, bold: true }, ...(r.branch && r.country ? [{ t: r.country, muted: true }] : [])], [{ t: r.currency }],
-    [{ t: r.first || DASH, nowrap: true }], [{ t: r.last || DASH, nowrap: true }], money(r.debit), money(r.credit), bal(r.balance, r.creditNormal), ...(usd ? [money(usdOf(r.debit, r.currency, rates)), money(usdOf(r.credit, r.currency, rates)), bal(usdOf(r.balance, r.currency, rates), r.creditNormal)] : []),
+    [{ t: r.first || DASH }], [{ t: r.last || DASH }], money(r.debit), money(r.credit), bal(r.balance, r.creditNormal), ...(usd ? [money(usdOf(r.debit, r.currency, rates)), money(usdOf(r.credit, r.currency, rates)), bal(usdOf(r.balance, r.currency, rates), r.creditNormal)] : []),
   ] as Cell[] }));
   return (
     <section dir={s.dir} className="jbc space-y-2" data-testid="ledger-list">
