@@ -6,6 +6,7 @@ import { IncomingPopup } from "@/features/dgt-connect/incoming-popup";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { isRtlLanguage } from "@/lib/i18n/use-erp-screen";
 import { t } from "@/lib/i18n/ui";
+import { contactName } from "../utils/contact-name";
 import { fetchConversations } from "../api";
 import type { WhatsAppConversation } from "../types";
 
@@ -38,7 +39,7 @@ export function WhatsAppAlert() {
   const unreadByConv = useMemo(() => Object.fromEntries(waiting.map((c) => [c.id, c.unreadCount])), [waiting]);
   const conversations = useMemo(() => waiting.map((c) => ({
     id: c.id,
-    displayName: c.contact?.displayName || c.contact?.waProfileName || c.contact?.phoneNumber || "",
+    displayName: (({ name, account }) => [name, account].filter(Boolean).join(" · "))(contactName(c, "")),
     lastMessagePreview: c.lastMessageText,
     lastMessageAt: c.lastMessageAt,
   })), [waiting]);

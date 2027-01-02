@@ -5,6 +5,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { withAccountNames } from "@/lib/whatsapp/account-names";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeRecordFields, localizeJoinedNames } from "@/lib/i18n/localize-records";
@@ -80,6 +81,8 @@ export async function GET(request: NextRequest, { params }: Params) {
     } catch {
       // keep original names
     }
+
+    [localizedConversation] = await withAccountNames(supabase, session, [localizedConversation], lang);
 
     // Load ERP customer data if linked
     let erpCustomer: any = null;

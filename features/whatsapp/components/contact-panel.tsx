@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import type { ConversationDetail } from "../types";
 import { StatusBadge } from "./status-badge";
+import { contactName } from "../utils/contact-name";
 import { formatDateTime } from "../utils/date";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -34,7 +35,7 @@ export function ContactPanel({ detail }: Props) {
   const contact = conv.contact;
   const customer = detail.erpCustomer;
 
-  const contactLabel = contact?.displayName ?? contact?.waProfileName ?? customer?.customerName ?? contact?.phoneNumber ?? tt("wa.unknown", "Unknown");
+  const { name: contactLabel, account } = contactName(conv, tt("wa.unknown", "Unknown"));
 
   return (
     <div className="flex flex-col gap-0">
@@ -46,7 +47,7 @@ export function ContactPanel({ detail }: Props) {
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">{contactLabel}</p>
-            <p className="text-[11px] text-muted-foreground">{contact?.phoneNumber ?? ""}</p>
+            <p className="text-[11px] text-muted-foreground"><bdi dir="ltr">{account}</bdi></p>
           </div>
         </div>
         <div className="mt-2">
@@ -58,6 +59,7 @@ export function ContactPanel({ detail }: Props) {
       <div className="border-b border-border/50 px-4 py-2">
         <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{tt("wa.contact_section", "Contact")}</p>
         <InfoRow icon={Phone} label="WhatsApp" value={contact?.phoneNumber} />
+        {(conv.erpAccounts ?? []).map((a) => <InfoRow key={a.id} icon={Receipt} label={[a.number, a.code].filter((v, i, l) => v && l.indexOf(v) === i).join(" · ")} value={a.name} />)}
         {customer && (
           <>
             <InfoRow icon={User} label={tt("wa.customer_name", "Customer Name")} value={customer.customerName} />
@@ -67,7 +69,7 @@ export function ContactPanel({ detail }: Props) {
             <InfoRow icon={MapPin} label={tt("wa.address", "Address")} value={customer.address} />
           </>
         )}
-        {!customer && (
+        {!customer && !conv.erpAccounts?.length && (
           <div className="flex items-center gap-2 rounded-md bg-amber-50 dark:bg-amber-900/20 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">
             <AlertTriangle className="h-3 w-3 flex-shrink-0" />
             <span>{tt("wa.not_linked", "Not linked to an ERP customer")}</span>

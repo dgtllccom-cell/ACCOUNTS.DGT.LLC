@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { withAccountNames } from "@/lib/whatsapp/account-names";
 import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -84,12 +85,15 @@ export async function GET(request: NextRequest) {
       // keep original names
     }
 
-    // Client-side search filter (contact name / phone)
+    results = await withAccountNames(supabase, session, results, lang);
+
+    // Client-side search filter (account name or number, contact name, phone)
     if (search) {
       const s = search.toLowerCase();
       results = results.filter((conv: any) => {
         const contact = conv.whatsapp_contacts;
         return (
+          conv.erp_accounts.some((a: any) => `${a.name} ${a.number} ${a.code}`.toLowerCase().includes(s)) ||
           contact?.display_name?.toLowerCase().includes(s) ||
           contact?.wa_profile_name?.toLowerCase().includes(s) ||
           contact?.phone_number?.includes(s) ||
