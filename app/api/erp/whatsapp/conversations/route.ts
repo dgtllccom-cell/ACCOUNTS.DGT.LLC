@@ -3,12 +3,12 @@ import { z } from "zod";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
+import { withAccountNames } from "@/lib/whatsapp/account-names";
 import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
-import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { pickAccount } from "@/lib/whatsapp/outbound";
-import { canSeeWhatsAppRow, limitToViewer } from "@/lib/whatsapp/visibility";
+import { ChatElsewhereError, openChat, pickAccount } from "@/lib/whatsapp/outbound";
+import { limitToViewer } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
         labels, created_at, updated_at,
         whatsapp_accounts:whatsapp_account_id(id, display_name, phone_number),
         whatsapp_contacts:contact_id(
-          id, phone_number, wa_profile_name, display_name, customer_id, labels
+          id, phone_number, wa_profile_name, display_name, customer_id, linked_account_id, labels
         ),
         assigned_profiles:assigned_user_id(id, full_name),
         countries:country_id(id, name),
@@ -84,12 +84,15 @@ export async function GET(request: NextRequest) {
       // keep original names
     }
 
-    // Client-side search filter (contact name / phone)
+    results = await withAccountNames(supabase, session, results, lang);
+
+    // Client-side search filter (account name or number, contact name, phone)
     if (search) {
       const s = search.toLowerCase();
       results = results.filter((conv: any) => {
         const contact = conv.whatsapp_contacts;
         return (
+          conv.erp_accounts.some((a: any) => `${a.name} ${a.number} ${a.code}`.toLowerCase().includes(s)) ||
           contact?.display_name?.toLowerCase().includes(s) ||
           contact?.wa_profile_name?.toLowerCase().includes(s) ||
           contact?.phone_number?.includes(s) ||
@@ -124,74 +127,15 @@ export async function POST(request: NextRequest) {
       return apiError("NO_WHATSAPP_NUMBER", "No WhatsApp Business number is connected for your scope yet. Open WhatsApp Setup → Connect Account.", 409);
     }
 
-    // 2. Normalize and check if contact exists
-    const normalizedPhone = canonicalWhatsAppPhone(phone);
-    if (!normalizedPhone) return apiError("BAD_NUMBER", "Choose a valid international WhatsApp number", 422);
-
-    let { data: contact, error: contactError } = await (supabase as any)
-      .from("whatsapp_contacts")
-      .select("id, customer_id, display_name")
-      .eq("whatsapp_account_id", account.id)
-      .in("phone_number", [normalizedPhone, normalizedPhone.slice(1)])
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (contactError) throw new Error(contactError.message);
-
-    if (!contact) {
-      // Look up ERP customer by phone/whatsapp (ERP sessions are not database sessions)
-      const erpCustomer = await matchCustomerByPhone(createSupabaseAdminClient(), normalizedPhone, account.country_id ?? null);
-
-      // Create new contact
-      const { data: newContact, error: createContactErr } = await (supabase as any)
-        .from("whatsapp_contacts")
-        .insert({
-          whatsapp_account_id: account.id,
-          phone_number: normalizedPhone,
-          wa_profile_name: erpCustomer ? erpCustomer.customer_name : (name || normalizedPhone),
-          display_name: erpCustomer ? erpCustomer.customer_name : (name || normalizedPhone),
-          customer_id: erpCustomer ? erpCustomer.id : null
-        })
-        .select("id")
-        .single();
-      if (createContactErr) throw new Error(createContactErr.message);
-      contact = newContact;
-    } else if (name && (!contact.display_name || contact.display_name.replace(/\D/g, "") === normalizedPhone.replace(/\D/g, ""))) {
-      // The chat was started from a bare number earlier: show the ERP account's name now that it is known.
-      await (supabase as any).from("whatsapp_contacts").update({ display_name: name }).eq("id", contact.id);
+    // 2. Their contact and chat, found or made
+    if (!canonicalWhatsAppPhone(phone)) return apiError("BAD_NUMBER", "Choose a valid international WhatsApp number", 422);
+    try {
+      const chat = await openChat(supabase, account, phone, session, name);
+      return apiOk({ conversationId: chat.conversationId });
+    } catch (error) {
+      if (error instanceof ChatElsewhereError) return apiError(error.code, error.message, 409);
+      throw error;
     }
-
-    // 3. Create or find conversation
-    let { data: conv } = await (supabase as any)
-      .from("whatsapp_conversations")
-      .select("id, country_id, country_branch_id, city_branch_id")
-      .eq("whatsapp_account_id", account.id)
-      .eq("contact_id", contact.id)
-      .is("deleted_at", null)
-      .maybeSingle();
-
-    if (conv && !canSeeWhatsAppRow(session, conv)) {
-      return apiError("CHAT_ELSEWHERE", "This person already has a chat with the head office or another branch.", 409);
-    }
-
-    if (!conv) {
-      const { data: newConv, error: createConvErr } = await (supabase as any)
-        .from("whatsapp_conversations")
-        .insert({
-          whatsapp_account_id: account.id,
-          contact_id: contact.id,
-          status: "open",
-          unread_count: 0,
-          country_id: account.country_id,
-          country_branch_id: account.country_branch_id,
-          city_branch_id: account.city_branch_id
-        })
-        .select("id")
-        .single();
-      if (createConvErr) throw new Error(createConvErr.message);
-      conv = newConv;
-    }
-
-    return apiOk({ conversationId: conv.id });
   } catch (error) {
     return handleApiError(error);
   }

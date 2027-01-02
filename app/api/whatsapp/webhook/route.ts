@@ -11,6 +11,7 @@
 
 import { after, NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { accountForNewChat } from "@/lib/whatsapp/account-names";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { loadWebhookSecrets } from "@/lib/whatsapp/webhook-config";
@@ -155,11 +156,13 @@ async function processInboundMessage(
   }
 
   // 2. Find or create the conversation; a new message opens a resolved one again
+  const shared = !scope.country_id && !scope.country_branch_id && !scope.city_branch_id;
+  const home = (shared && (await accountForNewChat(supabase, phoneNumber)).scope) || { country_id: scope.country_id, country_branch_id: scope.country_branch_id, city_branch_id: scope.city_branch_id };
   const conversation = await findOrCreate(
     supabase,
     "whatsapp_conversations",
     { whatsapp_account_id: scope.whatsapp_account_id, contact_id: contact.id },
-    { country_id: scope.country_id, country_branch_id: scope.country_branch_id, city_branch_id: scope.city_branch_id },
+    home,
     "id, country_id, country_branch_id, city_branch_id"
   );
   await supabase.from("whatsapp_conversations").update({ status: "open" }).eq("id", conversation.id);

@@ -143,10 +143,11 @@ export async function sendFile(conversationId: string, file: File, caption: stri
 export type BroadcastResult = { phone: string; ok: boolean; error?: string; code?: number | string };
 
 /** One message (and optionally one file) to up to ten numbers. */
-export async function sendBroadcast(numbers: string[], text: string, file: File | null): Promise<{ results: BroadcastResult[] }> {
+export async function sendBroadcast(numbers: string[], text: string, file: File | null, names?: string[]): Promise<{ results: BroadcastResult[] }> {
   const form = new FormData();
   form.set("numbers", JSON.stringify(numbers));
   form.set("text", text);
+  if (names) form.set("names", JSON.stringify(names));
   if (file) form.set("file", file);
   return sendForm(`${BASE}/broadcast`, form);
 }

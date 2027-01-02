@@ -71,7 +71,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
     const all: BroadcastResult[] = [];
     try {
       for (let i = 0; i < numbers.length; i += BATCH) {
-        const { results: part } = await sendBroadcast(numbers.slice(i, i + BATCH), text.trim(), file);
+        const { results: part } = await sendBroadcast(numbers.slice(i, i + BATCH), text.trim(), file, numbers.slice(i, i + BATCH).map(nameOf));
         all.push(...part);
         setDone(Math.min(numbers.length, i + BATCH));
       }

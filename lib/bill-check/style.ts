@@ -10,6 +10,9 @@ export const CHECK_CSS = `
 .jbc table.jbc-t>thead>tr>th{white-space:normal;font-size:1em;text-align:start;padding-inline:.45em;overflow-wrap:break-word}
 .jbc table.jbc-t>thead>tr>th.num{text-align:end}.jbc table.jbc-t>thead>tr>th.act{text-align:center}
 .jbc .jbc-t td{padding:.5em .45em;border:0;border-inline-end:1px solid #b4c0d0;vertical-align:top;text-align:start;white-space:normal;color:#17233a}
+/* on phones/tablets components/layout/table-token-guard.tsx marks one-word cells (dates, amounts) nowrap so a scrolling table keeps
+   them whole; these tables never scroll sideways (fixed layout), so such a value ran over the next column: here it wraps in its own */
+.jbc table.jbc-t td[data-token],.jbc table.jbc-t td [data-token]{white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .jbc .jbc-t tbody tr+tr td{border-top:1px solid #b4c0d0}
 .jbc .jbc-t th:last-child,.jbc .jbc-t td:last-child{border-inline-end:0}
 .jbc .jbc-t .num{text-align:end}
