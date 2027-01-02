@@ -130,6 +130,8 @@ export type SendMessagePayload =
   | { type: "document"; mediaUrl: string; filename: string; caption?: string };
 
 export type ConversationFilters = {
+  /** Only conversations with messages nobody has opened yet */
+  unread?: boolean;
   status?: ConversationStatus | "all";
   accountId?: string;
   assignedUserId?: string;

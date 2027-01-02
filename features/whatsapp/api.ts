@@ -80,6 +80,7 @@ export async function fetchConversations(filters: ConversationFilters = {}): Pro
 }> {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
+  if (filters.unread) params.set("unread", "1");
   if (filters.accountId) params.set("accountId", filters.accountId);
   if (filters.assignedUserId) params.set("assignedUserId", filters.assignedUserId);
   if (filters.countryId) params.set("countryId", filters.countryId);
@@ -139,7 +140,7 @@ export async function sendFile(conversationId: string, file: File, caption: stri
   return sendForm(`${BASE}/conversations/${conversationId}/messages/file`, form);
 }
 
-export type BroadcastResult = { phone: string; ok: boolean; error?: string; code?: number };
+export type BroadcastResult = { phone: string; ok: boolean; error?: string; code?: number | string };
 
 /** One message (and optionally one file) to up to ten numbers. */
 export async function sendBroadcast(numbers: string[], text: string, file: File | null): Promise<{ results: BroadcastResult[] }> {
