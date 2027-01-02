@@ -30,6 +30,8 @@ type Props = {
   /** Phones show one panel at a time: this returns from the chat to the conversation list. */
   onBack?: () => void;
   initialText?: string;
+  /** The message was taken to the person's own WhatsApp */
+  onOwnWhatsApp?: () => void;
 };
 
 async function handleStatusChange(conversationId: string, status: string) {
@@ -38,6 +40,7 @@ async function handleStatusChange(conversationId: string, status: string) {
 
 export function ChatPanel({
   initialText,
+  onOwnWhatsApp,
   conversation,
   detail,
   messages,
@@ -166,7 +169,9 @@ export function ChatPanel({
 
       {/* Composer */}
       <div className="border-t border-border/50 bg-card/80 backdrop-blur-sm">
+        {/* A chat of its own: what was written for one person never stands in the box of the next */}
         <SendMessageForm
+          key={conv.id}
           onSend={onSend}
           onSendFile={onSendFile}
           isSending={isSending}
@@ -174,6 +179,7 @@ export function ChatPanel({
           free={detail.free}
           phone={conv.contact?.phoneNumber ?? ""}
           initialText={initialText}
+          onOwnWhatsApp={onOwnWhatsApp}
         />
       </div>
     </div>
