@@ -5,6 +5,10 @@ export const CHECK_CSS = `
 .jbc .jbc-box{container-type:inline-size;border:1px solid #8fa0b8;border-radius:5px;background:#fff;overflow:hidden}
 .jbc table.jbc-t{width:100%;min-width:0;border-collapse:separate;border-spacing:0;table-layout:fixed;background:#fff;color:#17233a;font-size:clamp(calc(10.5px*var(--z,1)),calc(var(--k,1)*1.13cqw),calc(13px*var(--z,1)));line-height:1.4;overflow-wrap:break-word}
 .jbc .jbc-t th{padding:.5em .45em;background:var(--h);color:#fff;font-size:1em;line-height:1.3;font-weight:700;text-align:start;text-transform:none;letter-spacing:0;white-space:normal;vertical-align:middle;border:0;border-inline-end:1px solid rgba(255,255,255,.4)}
+/* the global heading rule (design-system.css: one line, centred) outranks the plain selector and made long headings run over
+   the next column; this stronger selector keeps these headings wrapping inside their own column */
+.jbc table.jbc-t>thead>tr>th{white-space:normal;font-size:1em;text-align:start;padding-inline:.45em;overflow-wrap:break-word}
+.jbc table.jbc-t>thead>tr>th.num{text-align:end}.jbc table.jbc-t>thead>tr>th.act{text-align:center}
 .jbc .jbc-t td{padding:.5em .45em;border:0;border-inline-end:1px solid #b4c0d0;vertical-align:top;text-align:start;white-space:normal;color:#17233a}
 .jbc .jbc-t tbody tr+tr td{border-top:1px solid #b4c0d0}
 .jbc .jbc-t th:last-child,.jbc .jbc-t td:last-child{border-inline-end:0}
