@@ -75,10 +75,14 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
         setDone(Math.min(numbers.length, i + BATCH));
       }
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : tt("wa.bc_failed", "Sending failed."));
+      setProblem((err as { code?: string })?.code === "NO_ACCOUNT"
+        ? tt("wai.no_number", "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.")
+        : tt("wa.bc_failed", "Sending failed."));
     }
-    setResults(all);
     setSending(false);
+    // nothing went out: stay here with the message and the people chosen, and say why
+    if (!all.length) return;
+    setResults(all);
     onSent();
   }
 
@@ -97,7 +101,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" role="dialog" aria-modal="true">
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-2xl">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-2xl">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-sm font-semibold">{tt("wa.bc_title", "Send to many")}</h2>
           <button type="button" onClick={close} disabled={sending} className="rounded-md p-1 hover:bg-accent" title={tt("common.close", "Close")}><X className="h-4 w-4" /></button>
@@ -108,6 +112,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
             <p className="font-semibold">
               {okCount} / {results.length} {tt("wa.bc_sent", "sent")}
             </p>
+            {problem && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{problem}</p>}
             {results.filter((r) => !r.ok).map((r) => (
               <div key={r.phone} className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
                 <p className="font-medium">{nameOf(r.phone)} <span dir="ltr">{r.phone}</span></p>
@@ -162,7 +167,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
               <p className="text-[11px] text-muted-foreground">
                 {tt("wa.bc_window", "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.")}
               </p>
-              {problem && <p className="text-xs text-destructive">{problem}</p>}
+              {problem && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{problem}</p>}
               <div className="flex items-center gap-2">
                 <input ref={fileInput} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
                 <button type="button" onClick={() => fileInput.current?.click()} disabled={sending} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent disabled:opacity-50">

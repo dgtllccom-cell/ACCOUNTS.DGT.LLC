@@ -124,6 +124,13 @@ export async function listConversations(session: ErpSession): Promise<DgtConvers
     const parts = (await sql`
       select cp.conversation_id, cp.user_id, cp.role, cp.last_read_at,
              p.full_name, p.preferred_language_code,
+             (select coalesce(cb.name, cb.city_name, mb.name, co.name)
+                from public.user_role_assignments u
+                left join public.city_branches cb on cb.id = u.city_branch_id
+                left join public.country_branches mb on mb.id = u.country_branch_id
+                left join public.countries co on co.id = u.country_id
+               where u.user_id = cp.user_id and u.is_active = true and u.deleted_at is null
+               order by (u.city_branch_id is not null) desc, (u.country_branch_id is not null) desc limit 1) as place,
              pr.status as presence_status, pr.last_seen_at
       from public.dgt_conversation_participants cp
       join public.profiles p on p.id = cp.user_id
@@ -166,6 +173,7 @@ export async function listConversations(session: ErpSession): Promise<DgtConvers
         unread,
         peerPresence: peer?.presence ?? null,
         peerId: peer?.userId ?? null,
+        peerPlace: c.kind === "direct" ? cp.find((p) => p.user_id === peer?.userId)?.place ?? null : null,
       } as DgtConversation;
     });
   });
@@ -175,7 +183,7 @@ export async function listConversations(session: ErpSession): Promise<DgtConvers
 export async function listMessages(
   session: ErpSession,
   conversationId: string,
-  opts: { before?: string; limit?: number; viewerLang?: SupportedLanguage; translate?: boolean } = {},
+  opts: { before?: string; onlyId?: string; limit?: number; viewerLang?: SupportedLanguage; translate?: boolean } = {},
 ): Promise<DgtMessage[]> {
   await requireMembership(session, conversationId);
   const limit = Math.min(Math.max(opts.limit ?? 40, 1), 100);
@@ -183,7 +191,7 @@ export async function listMessages(
   const rows = await withPooledPg(async (sql) => {
     const msgs = (await sql`
       select m.id, m.conversation_id, m.sender_id, m.kind, m.body, m.body_lang,
-             m.attachment, m.shared_record, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at,
+             case when jsonb_typeof(m.attachment) = 'object' then m.attachment - 'dataUrl' else null end as attachment, m.shared_record, m.reply_to_id, m.created_at, m.edited_at, m.deleted_at,
              p.full_name as sender_name,
              (select count(*)::int from public.dgt_message_receipts r where r.message_id = m.id and r.delivered_at is not null) as delivered_count,
              (select count(*)::int from public.dgt_message_receipts r where r.message_id = m.id and r.read_at is not null) as read_count
@@ -191,6 +199,7 @@ export async function listMessages(
       join public.profiles p on p.id = m.sender_id
       where m.conversation_id = ${conversationId}::uuid
         ${opts.before ? sql`and m.created_at < ${opts.before}` : sql``}
+        ${opts.onlyId ? sql`and m.id = ${opts.onlyId}::uuid` : sql``}
       order by m.created_at desc
       limit ${limit}
     `) as unknown as any[];
@@ -213,7 +222,8 @@ export async function listMessages(
       kind: m.kind,
       body: m.deleted_at ? "" : m.body,
       bodyLang,
-      attachment: asJson<DgtAttachment>(m.attachment),
+      // the file itself is fetched on its own, not with every look at the thread
+      attachment: m.attachment && !m.deleted_at ? { ...asJson<DgtAttachment>(m.attachment)!, url: asJson<DgtAttachment>(m.attachment)!.url ?? `/api/erp/dgt-connect/messages/${m.id}/attachment` } : null,
       sharedRecord: asJson<DgtSharedRecord>(m.shared_record),
       replyToId: m.reply_to_id,
       createdAt: m.created_at,
@@ -285,8 +295,18 @@ export async function sendMessage(
   });
   if (!messageId) throw new Error("Database unavailable");
 
-  const [msg] = await listMessages(session, conversationId, { limit: 1 });
+  const [msg] = await listMessages(session, conversationId, { onlyId: messageId, limit: 1 });
   return msg;
+}
+
+/** The file of one message, for a participant of its conversation. */
+export async function readAttachment(session: ErpSession, messageId: string): Promise<DgtAttachment | null> {
+  const rows = await withPooledPg(async (sql) => (await sql`
+    select m.attachment from public.dgt_messages m
+    join public.dgt_conversation_participants cp on cp.conversation_id = m.conversation_id and cp.user_id = ${session.userId}::uuid and cp.left_at is null
+    where m.id = ${messageId}::uuid and m.deleted_at is null limit 1
+  `) as unknown as { attachment: unknown }[]);
+  return asJson<DgtAttachment>(rows?.[0]?.attachment);
 }
 
 export async function markRead(session: ErpSession, conversationId: string): Promise<void> {

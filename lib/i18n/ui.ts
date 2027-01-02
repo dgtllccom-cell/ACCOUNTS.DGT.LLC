@@ -6330,6 +6330,7 @@ export type UiKey =
   | "mm.error_fill"
   | "mm.no_access"
   | "mm.install_title"
+  | "mm.install_now"
   | "mm.install_ios"
   | "mm.install_android"
   | "mm.copy_link"
@@ -11452,6 +11453,16 @@ export type UiKey =
   | "dgtc.deleted_message"
   | "dgtc.unread_one"
   | "dgtc.setup_pending"
+  | "dgtc.send_failed"
+  | "dgtc.load_failed"
+  | "dgtc.not_allowed"
+  | "guard.remove_title"
+  | "guard.remove_warning"
+  | "guard.type_to_confirm"
+  | "guard.keep"
+  | "guard.remove"
+  | "guard.removed_list"
+  | "guard.bring_back"
   | "hr.step_incomplete"
   | "pv.report_org_fallback"
   | "bexp.title"
@@ -39851,6 +39862,16 @@ const en: Dict = {
   "dgtc.deleted_message": "This message was deleted",
   "dgtc.unread_one": "1 unread",
   "dgtc.setup_pending": "DGT Connect is being set up on this server. Check back shortly.",
+  "dgtc.send_failed": "The message was not sent. Please try again.",
+  "dgtc.load_failed": "The chat could not be loaded. Please try again.",
+  "dgtc.not_allowed": "You are not allowed to write to this person.",
+  "guard.remove_title": "Do you really want to remove it?",
+  "guard.remove_warning": "Messages on it will stop at once, in every branch that uses it. It is not erased: the Super Admin can bring it back.",
+  "guard.type_to_confirm": "To remove it, type this exactly:",
+  "guard.keep": "No, keep it",
+  "guard.remove": "Yes, remove it",
+  "guard.removed_list": "Removed, can be brought back",
+  "guard.bring_back": "Bring back",
   "hr.step_incomplete": "Please complete the required fields on this step before continuing.",
   "pv.report_org_fallback": "Digital Dock ERP",
   "bexp.title": "Bill Expenses",
@@ -45858,6 +45879,7 @@ const en: Dict = {
   "mm.error_fill": "Enter your user ID and password.",
   "mm.no_access": "Your account can't open WhatsApp here.",
   "mm.install_title": "Add to home screen",
+  "mm.install_now": "Install",
   "mm.install_ios": "iPhone: tap Share, then Add to Home Screen.",
   "mm.install_android": "Android: tap the browser menu, then Install app.",
   "mm.copy_link": "Copy mobile app link",
@@ -77799,6 +77821,16 @@ const ur: Dict = {
   "dgtc.deleted_message": "یہ پیغام حذف کر دیا گیا",
   "dgtc.unread_one": "1 غیر پڑھا",
   "dgtc.setup_pending": "ڈی جی ٹی کنیکٹ اس سرور پر ترتیب دیا جا رہا ہے۔ کچھ دیر بعد دوبارہ دیکھیں۔",
+  "dgtc.send_failed": "پیغام نہیں گیا۔ دوبارہ کوشش کریں۔",
+  "dgtc.load_failed": "چیٹ نہیں کھل سکی۔ دوبارہ کوشش کریں۔",
+  "dgtc.not_allowed": "آپ کو اس شخص کو پیغام بھیجنے کی اجازت نہیں ہے۔",
+  "guard.remove_title": "کیا آپ واقعی اسے ہٹانا چاہتے ہیں؟",
+  "guard.remove_warning": "اس پر پیغام فوراً بند ہو جائیں گے، ہر اس برانچ میں جو اسے استعمال کرتی ہے۔ یہ مٹتا نہیں: سپر ایڈمن اسے واپس لا سکتا ہے۔",
+  "guard.type_to_confirm": "ہٹانے کے لیے بالکل یہی لکھیں:",
+  "guard.keep": "نہیں، رہنے دیں",
+  "guard.remove": "ہاں، ہٹا دیں",
+  "guard.removed_list": "ہٹائے گئے، واپس آ سکتے ہیں",
+  "guard.bring_back": "واپس لائیں",
   "hr.step_incomplete": "براہ کرم آگے بڑھنے سے پہلے اس مرحلے کے لازمی خانے مکمل کریں۔",
   "pv.report_org_fallback": "ڈیجیٹل ڈاک ERP",
   "bexp.title": "بل اخراجات",
@@ -83485,6 +83517,7 @@ const ur: Dict = {
   "mm.error_fill": "یوزر آئی ڈی اور پاس ورڈ لکھیں۔",
   "mm.no_access": "آپ کے اکاؤنٹ کو یہاں واٹس ایپ کھولنے کی اجازت نہیں۔",
   "mm.install_title": "ہوم سکرین پر لگائیں",
+  "mm.install_now": "انسٹال کریں",
   "mm.install_ios": "آئی فون: Share دبائیں، پھر Add to Home Screen۔",
   "mm.install_android": "اینڈرائیڈ: براؤزر مینو دبائیں، پھر Install app۔",
   "mm.copy_link": "موبائل ایپ کا لنک کاپی کریں",
@@ -115761,6 +115794,16 @@ const ar: Dict = {
   "dgtc.deleted_message": "تم حذف هذه الرسالة",
   "dgtc.unread_one": "1 غير مقروء",
   "dgtc.setup_pending": "يتم إعداد DGT كونكت على هذا الخادم. تحقق مرة أخرى قريبًا.",
+  "dgtc.send_failed": "لم تُرسل الرسالة. حاول مرة أخرى.",
+  "dgtc.load_failed": "تعذر تحميل المحادثة. حاول مرة أخرى.",
+  "dgtc.not_allowed": "غير مسموح لك بمراسلة هذا الشخص.",
+  "guard.remove_title": "هل تريد حقًا إزالته؟",
+  "guard.remove_warning": "ستتوقف الرسائل عليه فورًا في كل فرع يستخدمه. لا يُمحى نهائيًا: يمكن للمدير العام استرجاعه.",
+  "guard.type_to_confirm": "لإزالته، اكتب هذا كما هو:",
+  "guard.keep": "لا، أبقه",
+  "guard.remove": "نعم، أزله",
+  "guard.removed_list": "تمت إزالتها ويمكن استرجاعها",
+  "guard.bring_back": "استرجاع",
   "hr.step_incomplete": "يرجى إكمال الحقول المطلوبة في هذه الخطوة قبل المتابعة.",
   "pv.report_org_fallback": "ديجيتال دوك ERP",
   "bexp.title": "مصروفات الفواتير",
@@ -121447,6 +121490,7 @@ const ar: Dict = {
   "mm.error_fill": "أدخل معرّف المستخدم وكلمة المرور.",
   "mm.no_access": "لا يمكن لحسابك فتح واتساب هنا.",
   "mm.install_title": "أضِف إلى الشاشة الرئيسية",
+  "mm.install_now": "تثبيت",
   "mm.install_ios": "آيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية.",
   "mm.install_android": "أندرويد: اضغط قائمة المتصفح ثم تثبيت التطبيق.",
   "mm.copy_link": "نسخ رابط تطبيق الجوال",
@@ -153773,6 +153817,16 @@ const fa: Dict = {
   "dgtc.deleted_message": "این پیام حذف شد",
   "dgtc.unread_one": "۱ خوانده‌نشده",
   "dgtc.setup_pending": "DGT کانکت روی این سرور در حال راه‌اندازی است. کمی بعد دوباره بررسی کنید.",
+  "dgtc.send_failed": "پیام فرستاده نشد. دوباره تلاش کنید.",
+  "dgtc.load_failed": "گفتگو باز نشد. دوباره تلاش کنید.",
+  "dgtc.not_allowed": "اجازهٔ پیام دادن به این شخص را ندارید.",
+  "guard.remove_title": "آیا واقعاً می‌خواهید آن را حذف کنید؟",
+  "guard.remove_warning": "پیام‌های آن فوراً در همهٔ شعبه‌هایی که از آن استفاده می‌کنند قطع می‌شود. پاک نمی‌شود: مدیر کل می‌تواند آن را برگرداند.",
+  "guard.type_to_confirm": "برای حذف، دقیقاً همین را بنویسید:",
+  "guard.keep": "نه، بماند",
+  "guard.remove": "بله، حذف شود",
+  "guard.removed_list": "حذف‌شده‌ها، قابل برگشت",
+  "guard.bring_back": "برگرداندن",
   "hr.step_incomplete": "لطفاً پیش از ادامه، فیلدهای الزامی این مرحله را تکمیل کنید.",
   "pv.report_org_fallback": "دیجیتال داک ERP",
   "bexp.title": "هزینه‌های صورتحساب",
@@ -159459,6 +159513,7 @@ const fa: Dict = {
   "mm.error_fill": "شناسه کاربر و گذرواژه را وارد کنید.",
   "mm.no_access": "حساب شما اجازه باز کردن واتساپ را در اینجا ندارد.",
   "mm.install_title": "افزودن به صفحه اصلی",
+  "mm.install_now": "نصب",
   "mm.install_ios": "آیفون: روی اشتراک‌گذاری بزنید و سپس افزودن به صفحه اصلی.",
   "mm.install_android": "اندروید: منوی مرورگر را بزنید و سپس نصب برنامه.",
   "mm.copy_link": "کپی پیوند برنامه موبایل",
@@ -191783,6 +191838,16 @@ const ps: Dict = {
   "dgtc.deleted_message": "دا پیغام حذف شو",
   "dgtc.unread_one": "1 نالوستی",
   "dgtc.setup_pending": "DGT کنیکټ پدې سرور کې تنظیمیږي. لږ وروسته بیا وګورئ.",
+  "dgtc.send_failed": "پیغام ونه لېږل شو. بیا هڅه وکړئ.",
+  "dgtc.load_failed": "خبرې پرانیستل نشوې. بیا هڅه وکړئ.",
+  "dgtc.not_allowed": "تاسو دې کس ته د پیغام لېږلو اجازه نه لرئ.",
+  "guard.remove_title": "ایا رښتیا غواړئ دا لرې کړئ؟",
+  "guard.remove_warning": "پر دې پیغامونه به سمدستي په هره څانګه کې چې کاروي یې بند شي. دا نه پاکېږي: لوی اډمین یې بېرته راوستلی شي.",
+  "guard.type_to_confirm": "د لرې کولو لپاره کټ مټ همدا ولیکئ:",
+  "guard.keep": "نه، پرېږدئ چې وي",
+  "guard.remove": "هو، لرې یې کړئ",
+  "guard.removed_list": "لرې شوي، بېرته راتلای شي",
+  "guard.bring_back": "بېرته یې راولئ",
   "hr.step_incomplete": "مهرباني وکړئ د دوام کولو دمخه پدې پړاو کې اړین ساحې بشپړ کړئ.",
   "pv.report_org_fallback": "ډیجیټل ډاک ERP",
   "bexp.title": "د بیلونو لګښتونه",
@@ -197467,6 +197532,7 @@ const ps: Dict = {
   "mm.error_fill": "د کارن ID او پټنوم ولیکئ.",
   "mm.no_access": "ستاسو حساب دلته واټس اپ نشي پرانیستی.",
   "mm.install_title": "کور سکرین ته اضافه کړئ",
+  "mm.install_now": "نصب کړئ",
   "mm.install_ios": "آیفون: Share ټک کړئ، بیا Add to Home Screen.",
   "mm.install_android": "اندروید: د براوزر مینو ټک کړئ، بیا Install app.",
   "mm.copy_link": "د موبایل اپ لینک کاپي کړئ",

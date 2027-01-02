@@ -6,19 +6,24 @@ import type {
   DgtConversation, DgtDirectory, DgtMessage,
 } from "@/lib/dgt-connect/types";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
+import { mergeLatest, nextLook } from "./messages";
+
+const PAGE = 40;
+export type DgtProblem = "send_failed" | "load_failed" | "not_allowed";
+const problemOf = (e: unknown, fallback: DgtProblem): DgtProblem => ((e as { status?: number })?.status === 403 ? "not_allowed" : fallback);
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || json?.ok === false) {
-    throw new Error(json?.error?.message || `Request failed (${res.status})`);
+    throw Object.assign(new Error(json?.error?.message || `Request failed (${res.status})`), { status: res.status });
   }
   return (json.data ?? json) as T;
 }
 
 export type DgtConnectState = ReturnType<typeof useDgtConnect>;
 
-export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, currentUserId: string) {
+export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, currentUserId: string, panelOpen: boolean) {
   const [conversations, setConversations] = useState<DgtConversation[]>([]);
   const [unreadTotal, setUnreadTotal] = useState(0);
   const [unreadByConv, setUnreadByConv] = useState<Record<string, number>>({});
@@ -27,19 +32,25 @@ export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, current
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<DgtMessage[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<DgtProblem | null>(null);
+  const [hasEarlier, setHasEarlier] = useState(false);
   const [setupPending, setSetupPending] = useState(false);
   const [translateView, setTranslateView] = useState(true);
 
   const activeIdRef = useRef<string | null>(null);
   activeIdRef.current = activeId;
+  const messagesRef = useRef<DgtMessage[]>([]);
+  messagesRef.current = messages;
+  const panelOpenRef = useRef(panelOpen);
+  panelOpenRef.current = panelOpen;
+  const lastTyping = useRef(0);
 
   const refreshConversations = useCallback(async () => {
     try {
       const d = await api<{ conversations: DgtConversation[]; setupPending?: boolean }>("/api/erp/dgt-connect/conversations");
       setConversations(d.conversations || []);
       setSetupPending(Boolean(d.setupPending));
-    } catch (e) { setError((e as Error).message); }
+    } catch { /* the next look tries again */ }
   }, []);
 
   const refreshUnread = useCallback(async () => {
@@ -53,52 +64,57 @@ export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, current
     } catch { /* silent */ }
   }, []);
 
+  const markRead = useCallback(async (conversationId: string) => {
+    // a thread in a background tab has not been seen yet
+    if (document.hidden) return;
+    await api(`/api/erp/dgt-connect/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
+    void refreshUnread();
+  }, [refreshUnread]);
+
+  const fetchPage = useCallback(async (conversationId: string, before?: string) => {
+    const qs = new URLSearchParams({ lang, translate: translateView ? "1" : "0", limit: String(PAGE) });
+    if (before) qs.set("before", before);
+    return (await api<{ messages: DgtMessage[] }>(`/api/erp/dgt-connect/conversations/${conversationId}/messages?${qs}`)).messages;
+  }, [lang, translateView]);
+
   const loadMessages = useCallback(async (conversationId: string, opts: { before?: string } = {}) => {
     setLoadingMessages(true);
     try {
-      const qs = new URLSearchParams({ lang, translate: translateView ? "1" : "0", limit: "40" });
-      if (opts.before) qs.set("before", opts.before);
-      const d = await api<{ messages: DgtMessage[] }>(`/api/erp/dgt-connect/conversations/${conversationId}/messages?${qs}`);
-      setMessages((prev) => (opts.before ? [...d.messages, ...prev] : d.messages));
-      if (!opts.before) {
-        await api(`/api/erp/dgt-connect/conversations/${conversationId}/read`, { method: "POST" });
-        void refreshUnread();
-        void refreshConversations();
-      }
-    } catch (e) { setError((e as Error).message); }
+      const page = await fetchPage(conversationId, opts.before);
+      // the person may have opened another chat meanwhile
+      if (activeIdRef.current !== conversationId) return;
+      setHasEarlier(page.length === PAGE);
+      setMessages((prev) => (opts.before ? [...page.filter((m) => !prev.some((p) => p.id === m.id)), ...prev] : page));
+      if (!opts.before) await markRead(conversationId);
+    } catch (e) { if (activeIdRef.current === conversationId) setError(problemOf(e, "load_failed")); }
     finally { setLoadingMessages(false); }
-  }, [lang, translateView, refreshUnread, refreshConversations]);
+  }, [fetchPage, markRead]);
 
-  // Lightweight poll of the open thread — merges by id, does not reset scroll or
-  // re-mark-read. Used as the live fallback when realtime is unavailable.
-  const pollActiveMessages = useCallback(async (conversationId: string) => {
+  /** Brings new messages and read ticks into the open thread without moving it. */
+  const lookAtThread = useCallback(async () => {
+    const conversationId = activeIdRef.current;
+    if (!conversationId) return;
     try {
-      const qs = new URLSearchParams({ lang, translate: translateView ? "1" : "0", limit: "40" });
-      const d = await api<{ messages: DgtMessage[] }>(`/api/erp/dgt-connect/conversations/${conversationId}/messages?${qs}`);
-      setMessages((prev) => {
-        const byId = new Map(prev.map((m) => [m.id, m]));
-        let changed = prev.length !== d.messages.length;
-        for (const m of d.messages) {
-          const old = byId.get(m.id);
-          if (!old || old.readCount !== m.readCount || old.deliveredCount !== m.deliveredCount || old.deletedAt !== m.deletedAt) changed = true;
-          byId.set(m.id, m);
-        }
-        if (!changed) return prev;
-        return d.messages.map((m) => byId.get(m.id)!);
-      });
-      const hasIncoming = d.messages.some((m) => m.senderId !== currentUserId);
-      if (hasIncoming) {
-        await api(`/api/erp/dgt-connect/conversations/${conversationId}/read`, { method: "POST" }).catch(() => {});
-        void refreshUnread();
-      }
-    } catch { /* silent */ }
-  }, [lang, translateView, refreshUnread, currentUserId]);
-  const pollRef = useRef(pollActiveMessages);
-  pollRef.current = pollActiveMessages;
+      const latest = await fetchPage(conversationId);
+      if (activeIdRef.current !== conversationId) return;
+      const known = new Set(messagesRef.current.map((m) => m.id));
+      const incoming = latest.some((m) => m.senderId !== currentUserId && !known.has(m.id));
+      setMessages((prev) => mergeLatest(prev, latest));
+      if (incoming) await markRead(conversationId);
+    } catch { /* the next look tries again */ }
+  }, [fetchPage, markRead, currentUserId]);
+
+  // another language or the translate button: show the open thread again
+  const loadRef = useRef(loadMessages);
+  loadRef.current = loadMessages;
+  useEffect(() => { if (activeIdRef.current) void loadRef.current(activeIdRef.current); }, [lang, translateView]);
 
   const openConversation = useCallback((conversationId: string) => {
     setActiveId(conversationId);
+    activeIdRef.current = conversationId;
     setMessages([]);
+    setHasEarlier(false);
+    setError(null);
     void loadMessages(conversationId);
   }, [loadMessages]);
 
@@ -110,7 +126,7 @@ export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, current
       await refreshConversations();
       openConversation(d.conversationId);
       return d.conversationId;
-    } catch (e) { setError((e as Error).message); return null; }
+    } catch (e) { setError(problemOf(e, "load_failed")); return null; }
   }, [refreshConversations, openConversation]);
 
   const createGroup = useCallback(async (title: string, memberIds: string[]) => {
@@ -121,12 +137,13 @@ export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, current
       await refreshConversations();
       openConversation(d.conversationId);
       return d.conversationId;
-    } catch (e) { setError((e as Error).message); return null; }
+    } catch (e) { setError(problemOf(e, "load_failed")); return null; }
   }, [refreshConversations, openConversation]);
 
   const send = useCallback(async (body: string, extra?: Partial<Pick<DgtMessage, "attachment" | "sharedRecord" | "replyToId">> & { conversationId?: string }) => {
     const conversationId = extra?.conversationId ?? activeIdRef.current;
-    if (!conversationId) return;
+    if (!conversationId) return false;
+    setError(null);
     // Tag the message with the language it is actually written in, not just the
     // UI language — a user typing English while the ERP is in Urdu must still be
     // tagged 'en' so the translated view for others is correct.
@@ -141,70 +158,74 @@ export function useDgtConnect(lang: SupportedLanguage, enabled: boolean, current
         method: "POST",
         body: JSON.stringify({ body, bodyLang, attachment: extra?.attachment ?? null, sharedRecord: extra?.sharedRecord ?? null, replyToId: extra?.replyToId ?? null }),
       });
-      setMessages((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, d.message]));
+      if (conversationId === activeIdRef.current) setMessages((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, d.message]));
       void refreshConversations();
-      void refreshUnread();
-    } catch (e) { setError((e as Error).message); }
-  }, [lang, refreshConversations, refreshUnread]);
+      return true;
+    } catch (e) { setError(problemOf(e, "send_failed")); return false; }
+  }, [lang, refreshConversations]);
 
   const notifyTyping = useCallback(async () => {
     const conversationId = activeIdRef.current;
-    if (!conversationId) return;
+    if (!conversationId || Date.now() - lastTyping.current < 3_000) return;
+    lastTyping.current = Date.now();
     try { await api("/api/erp/dgt-connect/typing", { method: "POST", body: JSON.stringify({ conversationId }) }); } catch { /* */ }
   }, []);
 
   const loadDirectory = useCallback(async () => {
     try { setDirectory(await api<DgtDirectory>("/api/erp/dgt-connect/directory")); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(problemOf(e, "load_failed")); }
   }, []);
 
-  // presence heartbeat + unread poll
+  const look = useCallback(async () => {
+    await Promise.all([refreshUnread(), document.hidden ? null : lookAtThread(), panelOpenRef.current && !document.hidden ? refreshConversations() : null]);
+  }, [refreshUnread, lookAtThread, refreshConversations]);
+  const lookRef = useRef(look);
+  lookRef.current = look;
+
+  // "I am here" every 30 s, and a look for new messages: often while the chat is open, rarely in a background tab
   useEffect(() => {
     if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout>;
     let alive = true;
-    const beat = () => { if (alive) void api("/api/erp/dgt-connect/presence", { method: "POST", body: JSON.stringify({ status: "online" }) }).catch(() => {}); };
+    const beat = () => void api("/api/erp/dgt-connect/presence", { method: "POST", body: JSON.stringify({ status: document.hidden ? "away" : "online" }) }).catch(() => {});
+    const again = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => { await lookRef.current(); if (alive) again(); }, nextLook({ hidden: document.hidden, open: panelOpen }));
+    };
+    const back = () => {
+      beat();
+      if (!document.hidden) {
+        void lookRef.current();
+        if (activeIdRef.current) void markRead(activeIdRef.current);
+      }
+      again();
+    };
     beat();
     void refreshConversations();
     void refreshUnread();
+    again();
     const hb = setInterval(beat, 30_000);
-    const up = setInterval(() => { void refreshUnread(); }, 15_000);
-    // Fallback poll for the OPEN thread — keeps the chat live even when the
-    // Supabase realtime websocket is unavailable.
-    const tp = setInterval(() => {
-      const id = activeIdRef.current;
-      if (id) void pollRef.current?.(id);
-    }, 6_000);
-    return () => { alive = false; clearInterval(hb); clearInterval(up); clearInterval(tp); };
-  }, [enabled, refreshConversations, refreshUnread]);
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("online", back);
+    return () => { alive = false; clearTimeout(timer); clearInterval(hb); document.removeEventListener("visibilitychange", back); window.removeEventListener("online", back); };
+  }, [enabled, panelOpen, refreshConversations, refreshUnread, markRead]);
 
-  // realtime: any change → refetch the relevant slice
+  // live: a message or a read tick in one of my chats arrives at once
   useEffect(() => {
     if (!enabled) return;
     let supabase: ReturnType<typeof createClientSupabaseClient>;
     try { supabase = createClientSupabaseClient(); } catch { return; }
     const channel = supabase
       .channel("dgt-connect")
-      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "dgt_messages" }, (payload: any) => {
-        const convId = payload?.new?.conversation_id;
-        void refreshUnread();
-        void refreshConversations();
-        if (convId && convId === activeIdRef.current) void loadMessages(convId);
-      })
-      .on("postgres_changes" as any, { event: "UPDATE", schema: "public", table: "dgt_message_receipts" }, () => {
-        const convId = activeIdRef.current;
-        if (convId) void loadMessages(convId);
-      })
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "dgt_presence" }, () => {
-        void refreshUnread();
-        void refreshConversations();
-      })
+      .on("postgres_changes" as any, { event: "INSERT", schema: "public", table: "dgt_messages" }, () => { void lookRef.current(); })
+      .on("postgres_changes" as any, { event: "UPDATE", schema: "public", table: "dgt_message_receipts" }, () => { if (activeIdRef.current) void lookRef.current(); })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [enabled, refreshUnread, refreshConversations, loadMessages]);
+  }, [enabled]);
 
   return {
     conversations, unreadTotal, unreadByConv, typingByConv, directory,
-    activeId, messages, loadingMessages, error, setupPending, translateView,
+    activeId, messages, loadingMessages, hasEarlier, error, setupPending, translateView,
     setTranslateView, setActiveId,
     refreshConversations, refreshUnread, loadDirectory,
     openConversation, openDirect, createGroup, send, notifyTyping, loadMessages,

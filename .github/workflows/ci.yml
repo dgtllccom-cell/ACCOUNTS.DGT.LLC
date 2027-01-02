@@ -55,7 +55,7 @@ jobs:
       - name: Customer order against a real database
         run: |
           bash scripts/order-flow-test-db.sh "$ORDER_FLOW_TEST_DB"
-          npx vitest run tests/clearing-agent/customer-order-flow.db.test.ts tests/clearing-agent/ledger-reports.db.test.ts tests/shipping/entry-parties.db.test.ts tests/sales/sales-register.db.test.ts tests/accounting/shared-accounts.db.test.ts
+          npx vitest run tests/clearing-agent/customer-order-flow.db.test.ts tests/clearing-agent/ledger-reports.db.test.ts tests/shipping/entry-parties.db.test.ts tests/sales/sales-register.db.test.ts tests/accounting/shared-accounts.db.test.ts tests/dgt-connect/chat-and-channels.db.test.ts
         env:
           TZ: UTC
           ORDER_FLOW_TEST_DB: postgresql://postgres:postgres@localhost:5432/order_flow_test

@@ -25,6 +25,17 @@ function chime() {
   }
 }
 
+/** The computer's own notice, when the ERP is in a background tab and the person allowed it. Names only, never the text. */
+function announce(title: string, from: string) {
+  try {
+    if (!document.hidden || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    const notice = new Notification(title, { body: from, tag: "dgt-connect" });
+    notice.onclick = () => { window.focus(); notice.close(); };
+  } catch {
+    // phones only allow this from an installed app
+  }
+}
+
 /** A card that jumps up when a chat message arrives, and when the ERP opens with unread messages. */
 export function IncomingPopup({ unreadByConv, conversations, hidden, onArrive, onOpen, labels }: {
   unreadByConv: Record<string, number>;
@@ -37,6 +48,8 @@ export function IncomingPopup({ unreadByConv, conversations, hidden, onArrive, o
 }) {
   const seen = useRef<Record<string, number>>({});
   const [ids, setIds] = useState<string[]>([]);
+  const latest = useRef({ labels, conversations });
+  latest.current = { labels, conversations };
 
   useEffect(() => {
     const fresh = newlyUnread(seen.current, unreadByConv);
@@ -45,6 +58,7 @@ export function IncomingPopup({ unreadByConv, conversations, hidden, onArrive, o
     if (fresh.length) {
       onArrive();
       chime();
+      announce(latest.current.labels.newMessage, latest.current.conversations.find((c) => c.id === fresh[0])?.displayName ?? "");
     }
   }, [unreadByConv, onArrive]);
 

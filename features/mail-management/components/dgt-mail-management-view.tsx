@@ -29,6 +29,7 @@ import {
   Inbox,
 } from 'lucide-react';
 import { useErpScreen } from '@/lib/i18n/use-erp-screen';
+import { RemoveChannelDialog, RemovedChannels } from '@/components/ui/channel-guard';
 import { MailPageHeader } from '@/components/mail-management/mail-page-header';
 import { MailStatusBadge } from '@/components/mail-management/mail-status-badge';
 import { Th } from "@/components/ui/translated-th";
@@ -81,6 +82,8 @@ interface ScopeOptions {
 
 export function DgtMailManagementView({ canManage = false }: { canManage?: boolean }) {
   const s = useErpScreen('mail_management');
+  const [removing, setRemoving] = useState<Mailbox | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; email_address: string; display_name: string | null }[]>([]);
   const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +123,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
 
   useEffect(() => {
     fetchMailboxes();
+    void loadRemoved();
   }, []);
 
   useEffect(() => () => backupAbort.current?.abort(), []);
@@ -310,11 +314,21 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
     }
   }
 
-  async function handleDeleteMailbox(mailbox: Mailbox) {
-    setOpenMenuId(null);
-    if (!confirm(`Permanently delete mailbox ${mailbox.email_address}? This cannot be undone.`)) return;
+  async function loadRemoved() {
+    const d = await fetch('/api/erp/mail-management/mailboxes?removed=1', { credentials: 'include' }).then((r) => r.json()).catch(() => null);
+    setRemoved(d?.removed ?? []);
+  }
+
+  async function handleBringBack(id: string) {
+    const res = await fetch(`/api/erp/mail-management/mailboxes?id=${id}&action=bring_back`, { method: 'PATCH', credentials: 'include' });
+    if (!res.ok) setError((await res.json().catch(() => null))?.error || 'Failed to bring the mailbox back');
+    await fetchMailboxes();
+    await loadRemoved();
+  }
+
+  async function handleDeleteMailbox(mailbox: Mailbox, typed: string) {
     try {
-      const res = await fetch(`/api/erp/mail-management/mailboxes?id=${mailbox.id}`, {
+      const res = await fetch(`/api/erp/mail-management/mailboxes?id=${mailbox.id}&confirm=${encodeURIComponent(typed)}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -323,9 +337,12 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
         setError(d.error || 'Failed to delete mailbox');
       } else {
         await fetchMailboxes();
+        await loadRemoved();
       }
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setRemoving(null);
     }
   }
 
@@ -341,6 +358,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
 
   return (
     <div dir={s.dir} className="p-3 sm:p-4 lg:p-5 space-y-3 w-full max-w-none">
+      {removing && <RemoveChannelDialog value={removing.email_address} onCancel={() => setRemoving(null)} onRemove={(typed) => handleDeleteMailbox(removing, typed)} />}
       {/* 1. Standard Page Header */}
       <MailPageHeader
         title="Mailbox Management & Credentials"
@@ -943,10 +961,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
 
                               <div className="py-1">
                                 <button
-                                  onClick={() => {
-                                    alert(`Toggling status for ${mb.email_address}`);
-                                    setOpenMenuId(null);
-                                  }}
+                                  onClick={() => void handleToggleSuspend(mb)}
                                   className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center gap-2 cursor-pointer font-medium text-slate-600 dark:text-slate-300"
                                 >
                                   <Power className="h-3.5 w-3.5 text-slate-500" />
@@ -954,12 +969,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
                                 </button>
 
                                 <button
-                                  onClick={() => {
-                                    if (confirm(`Delete mailbox ${mb.email_address}?`)) {
-                                      // delete action
-                                    }
-                                    setOpenMenuId(null);
-                                  }}
+                                  onClick={() => { setOpenMenuId(null); setRemoving(mb); }}
                                   className="w-full text-left px-3.5 py-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer font-medium"
                                 >
                                   <Trash2 className="h-3.5 w-3.5 text-rose-600" />
@@ -978,6 +988,7 @@ export function DgtMailManagementView({ canManage = false }: { canManage?: boole
           </table>
         </div>
       </DemoTablePanel>
+      <RemovedChannels rows={removed.map((r) => ({ id: r.id, value: r.email_address, name: r.display_name ?? '' }))} onBringBack={handleBringBack} />
     </div>
   );
 }

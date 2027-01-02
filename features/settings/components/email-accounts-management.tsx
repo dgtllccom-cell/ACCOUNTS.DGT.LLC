@@ -29,6 +29,7 @@ import {
   Zap,
   ExternalLink
 } from "lucide-react";
+import { RemoveChannelDialog } from "@/components/ui/channel-guard";
 import { apiGet, apiPost, apiPut, apiDelete } from "@/lib/api/client";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -261,9 +262,9 @@ export function EmailAccountsManagement() {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(id: string, typed: string) {
     try {
-      await apiDelete(`/api/erp/email/accounts?id=${id}`);
+      await apiDelete(`/api/erp/email/accounts?id=${id}&confirm=${encodeURIComponent(typed)}`);
       setDeleteConfirmId(null);
       refresh();
     } catch (err: any) {
@@ -708,27 +709,12 @@ export function EmailAccountsManagement() {
         </SimpleModal>
       )}
 
-      {/* Delete Confirmation Modal */}
       {deleteConfirmId && (
-        <SimpleModal
-          title={tt("common.confirm_delete", "Delete Email Account")}
-          onClose={() => setDeleteConfirmId(null)}
-          className="max-w-sm"
-        >
-          <div className="space-y-4">
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/20 dark:text-red-300">
-              <AlertTriangle className="mr-1.5 inline h-3.5 w-3.5" />
-              {tt("email_acct.empty", "This will deactivate and soft-delete this email account.")}
-            </div>
-            <div className="flex gap-2">
-              <Button variant="destructive" onClick={() => handleDelete(deleteConfirmId)} className="flex-1">
-                <Trash2 className="mr-2 h-4 w-4" />
-                {tt("common.delete", "Delete Account")}
-              </Button>
-              <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>{tt("common.cancel", "Cancel")}</Button>
-            </div>
-          </div>
-        </SimpleModal>
+        <RemoveChannelDialog
+          value={data?.accounts?.find((a) => a.id === deleteConfirmId)?.emailAddress ?? ""}
+          onCancel={() => setDeleteConfirmId(null)}
+          onRemove={(typed) => handleDelete(deleteConfirmId, typed)}
+        />
       )}
     </div>
   );

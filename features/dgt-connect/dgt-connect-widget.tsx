@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   MessageCircle, X, Search, Plus, Users, ChevronLeft, Send, Paperclip,
   Check, CheckCheck, Languages, Circle,
@@ -10,6 +10,8 @@ import { t } from "@/lib/i18n/ui";
 import { cn } from "@/lib/utils";
 import { useDgtConnect } from "./use-dgt-connect";
 import { IncomingPopup } from "./incoming-popup";
+import { findPeople, messageTime } from "./messages";
+import { roleLabel } from "@/lib/hooks/use-branch-user-context";
 import { DGT_SHARE_EVENT } from "./share-bridge";
 import type { DgtConversation, DgtDirectoryUser, DgtMessage, DgtSharedRecord } from "@/lib/dgt-connect/types";
 
@@ -18,18 +20,15 @@ const RTL = new Set(["ur", "ar", "fa", "ps"]);
 function presenceDot(p: string | null | undefined) {
   return p === "online" ? "text-emerald-500" : p === "away" ? "text-amber-500" : "text-slate-300 dark:text-slate-600";
 }
-function timeShort(iso: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
+/** Opens or closes the chat from a button of the page itself (see `ownButton`). */
+export const DGT_CHAT_TOGGLE = "dgt-connect:toggle";
 
-export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
+export function DgtConnectWidget({ currentUserId, ownButton, onUnread }: { currentUserId: string; /** the page has its own chat button, so no floating one */ ownButton?: boolean; onUnread?: (count: number) => void }) {
   const lang = useActiveLanguage();
   const isRtl = RTL.has(lang);
   const tt = (k: string, f: string) => t(lang, k as never, f);
   const [open, setOpen] = useState(false);
-  const c = useDgtConnect(lang, true, currentUserId);
+  const c = useDgtConnect(lang, true, currentUserId, open);
 
   const [view, setView] = useState<"list" | "thread" | "new">("list");
   const [pendingShare, setPendingShare] = useState<DgtSharedRecord | null>(null);
@@ -37,8 +36,11 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
 
   // Closing also leaves the thread, so messages arriving afterwards stay unread and pop up.
   const closeWidget = () => { setOpen(false); setView("list"); c.setActiveId(null); };
-  const { refreshConversations } = c;
+  const { refreshConversations, loadDirectory } = c;
   const onArrive = useCallback(() => { void refreshConversations(); }, [refreshConversations]);
+
+  // the people list is ready as soon as the chat opens, so the search finds names too
+  useEffect(() => { if (open) { void refreshConversations(); void loadDirectory(); } }, [open, refreshConversations, loadDirectory]);
 
   // any ERP screen can push a record in via shareToDgtConnect()
   useEffect(() => {
@@ -69,6 +71,26 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
 
   const active = useMemo(() => c.conversations.find((x) => x.id === c.activeId) ?? null, [c.conversations, c.activeId]);
 
+  const toggle = () => {
+    if (open) { closeWidget(); return; }
+    setOpen(true);
+    // so that a message is also announced while the ERP is in a background tab
+    if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+  };
+  const toggleRef = useRef(toggle);
+  toggleRef.current = toggle;
+  useEffect(() => {
+    const go = () => toggleRef.current();
+    window.addEventListener(DGT_CHAT_TOGGLE, go);
+    return () => window.removeEventListener(DGT_CHAT_TOGGLE, go);
+  }, []);
+  useEffect(() => { onUnread?.(c.unreadTotal); }, [c.unreadTotal, onUnread]);
+
+  const people = useMemo(() => findPeople(c.directory, search), [c.directory, search]);
+  const problem = c.error === "send_failed" ? tt("dgtc.send_failed", "The message was not sent. Please try again.")
+    : c.error === "not_allowed" ? tt("dgtc.not_allowed", "You are not allowed to write to this person.")
+    : c.error ? tt("dgtc.load_failed", "The chat could not be loaded. Please try again.") : null;
+
   return (
     <div data-dgt-connect dir={isRtl ? "rtl" : "ltr"} className={cn("no-print fixed z-[9998] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4", isRtl ? "left-4" : "right-4")}>
       {open && (
@@ -88,6 +110,7 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
                   : view === "new" ? tt("dgtc.new_chat", "New chat")
                   : tt("dgtc.title", "DGT Connect")}
               </div>
+              {view === "thread" && active?.peerPlace && <div className="truncate text-[11px] font-medium text-slate-500">{active.peerPlace}</div>}
               {view === "thread" && active?.kind === "direct" && (
                 <div className={cn("text-[11px] font-bold", presenceDot(active.peerPresence))}>
                   {active.peerPresence === "online" ? tt("dgtc.online", "Online") : tt("dgtc.offline", "Offline")}
@@ -105,13 +128,13 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
             </button>
           </div>
 
-          {c.error && (
+          {problem && (
             <div className="flex items-center justify-between gap-2 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-              <span className="truncate">{c.error}</span>
+              <span>{problem}</span>
               <button onClick={c.clearError} className="shrink-0"><X className="h-3 w-3" /></button>
             </div>
           )}
-          {c.setupPending && !c.error && (
+          {c.setupPending && !problem && (
             <div className="bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
               {tt("dgtc.setup_pending", "DGT Connect is being set up on this server. Check back shortly.")}
             </div>
@@ -127,7 +150,13 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
               )}
               <ConversationListView
                 conversations={c.conversations} unreadByConv={c.unreadByConv} typingByConv={c.typingByConv}
-                search={search} setSearch={setSearch} searchResults={searchResults}
+                search={search} setSearch={setSearch} searchResults={searchResults} people={people}
+                onPerson={async (id) => {
+                  const conversationId = await c.openDirect(id);
+                  if (!conversationId) return;
+                  if (pendingShare) { await c.send("", { sharedRecord: pendingShare, conversationId }); setPendingShare(null); }
+                  setView("thread"); setSearch("");
+                }}
                 onOpen={async (id) => {
                   if (pendingShare) {
                     await c.send("", { sharedRecord: pendingShare, conversationId: id });
@@ -156,6 +185,7 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
               currentUserId={currentUserId}
               conversation={active}
               messages={c.messages}
+              hasEarlier={c.hasEarlier}
               loading={c.loadingMessages}
               typing={c.typingByConv[c.activeId] ?? []}
               translateView={c.translateView}
@@ -180,8 +210,9 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
 
       {/* floating button */}
       <button
-        onClick={() => (open ? closeWidget() : setOpen(true))}
-        className="relative ms-auto flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95"
+        hidden={ownButton}
+        onClick={toggle}
+        className={cn(ownButton ? "hidden" : "flex", "relative ms-auto h-14 w-14 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500 active:scale-95")}
         aria-label={tt("dgtc.open", "Open chat")}
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
@@ -196,8 +227,10 @@ export function DgtConnectWidget({ currentUserId }: { currentUserId: string }) {
 }
 
 function ConversationListView({
-  conversations, unreadByConv, typingByConv, search, setSearch, searchResults, onOpen, tt, isRtl,
+  conversations, unreadByConv, typingByConv, search, setSearch, searchResults, people, onPerson, onOpen, tt, isRtl,
 }: {
+  people: ReturnType<typeof findPeople>;
+  onPerson: (userId: string) => void;
   conversations: DgtConversation[];
   unreadByConv: Record<string, number>;
   typingByConv: Record<string, string[]>;
@@ -219,8 +252,14 @@ function ConversationListView({
         </div>
       </div>
       <div className="flex-1 overflow-y-auto">
+        {search.trim() && people.map((p) => (
+          <button key={p.id} data-testid="chat-person" onClick={() => onPerson(p.id)} className="flex w-full items-center gap-2.5 border-b border-slate-50 px-3 py-2 text-start hover:bg-slate-50 dark:border-slate-900 dark:hover:bg-slate-900">
+            <Circle className={cn("h-2.5 w-2.5 shrink-0 fill-current", presenceDot(p.presence))} />
+            <span className="min-w-0"><span className="block truncate text-xs font-bold text-slate-800 dark:text-slate-200">{p.name}</span><span className="block truncate text-[11px] text-slate-500">{p.place || roleLabel(p.role)}</span></span>
+          </button>
+        ))}
         {search.trim().length >= 2 ? (
-          searchResults.length === 0 ? (
+          searchResults.length === 0 ? people.length > 0 ? null : (
             <p className="p-4 text-center text-xs text-slate-400">{tt("dgtc.no_results", "No results")}</p>
           ) : searchResults.map((r) => (
             <button key={r.conversationId + r.createdAt} onClick={() => onOpen(r.conversationId)} className="flex w-full flex-col items-start gap-0.5 border-b border-slate-50 px-3 py-2 text-start hover:bg-slate-50 dark:border-slate-900 dark:hover:bg-slate-900">
@@ -246,10 +285,11 @@ function ConversationListView({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">{conv.displayName}</span>
-                  <span className="shrink-0 text-[11px] font-medium text-slate-400">{timeShort(conv.lastMessageAt)}</span>
+                  <span className="shrink-0 text-[11px] font-medium text-slate-400">{messageTime(conv.lastMessageAt)}</span>
                 </div>
+                {conv.peerPlace && <div className="truncate text-[11px] font-medium text-blue-700 dark:text-blue-300">{conv.peerPlace}</div>}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="line-clamp-1 text-[11px] text-slate-500">
+                  <span dir="auto" className="line-clamp-1 text-[11px] text-slate-500">
                     {typing.length ? <em className="text-emerald-600">{tt("dgtc.typing", "typing…")}</em> : (conv.lastMessagePreview || "")}
                   </span>
                   {unread > 0 && (
@@ -332,7 +372,7 @@ function NewConversationView({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-bold text-slate-800 dark:text-slate-200">{u.name}</div>
-                <div className="truncate text-[11px] text-slate-400">{u.role ?? ""}</div>
+                <div className="truncate text-[11px] text-slate-400">{roleLabel(u.role)}</div>
               </div>
               {mode === "group" && selected.includes(u.id) && <Check className="h-4 w-4 text-blue-600" />}
             </button>
@@ -353,18 +393,19 @@ function NewConversationView({
 }
 
 function MessageThreadView({
-  conversationId, currentUserId, conversation, messages, loading, typing, translateView, setTranslateView, onLoadMore, onSend, onTyping, tt, lang, isRtl,
+  conversationId, currentUserId, conversation, messages, hasEarlier, loading, typing, translateView, setTranslateView, onLoadMore, onSend, onTyping, tt, lang, isRtl,
 }: {
   conversationId: string;
   currentUserId: string;
   conversation: DgtConversation | null;
   messages: DgtMessage[];
+  hasEarlier: boolean;
   loading: boolean;
   typing: string[];
   translateView: boolean;
   setTranslateView: (v: boolean) => void;
   onLoadMore: (before: string) => void;
-  onSend: (body: string, extra?: any) => void;
+  onSend: (body: string, extra?: any) => Promise<boolean>;
   onTyping: () => void;
   tt: (k: string, f: string) => string; lang: string; isRtl: boolean;
 }) {
@@ -373,11 +414,26 @@ function MessageThreadView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  // a new message goes to the bottom (unless the person is reading older ones); earlier messages keep the place
+  const place = useRef({ first: "", last: "", height: 0 });
+  const firstId = messages[0]?.id ?? "", last = messages[messages.length - 1];
+  useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, typing.length]);
+    if (!el) return;
+    const was = place.current;
+    const nearBottom = was.height - el.scrollTop - el.clientHeight < 120;
+    if (was.last && was.first !== firstId && was.last === last?.id) el.scrollTop += el.scrollHeight - was.height;
+    else if (was.last !== (last?.id ?? "") && (!was.last || nearBottom || last?.senderId === currentUserId)) el.scrollTop = el.scrollHeight;
+    place.current = { first: firstId, last: last?.id ?? "", height: el.scrollHeight };
+  }, [firstId, last, currentUserId, messages]);
 
+  async function sendDraft() {
+    const text = draft.trim();
+    if (!text) return;
+    setDraft("");
+    // not sent: the text comes back, nothing has to be typed again
+    if (!(await onSend(text))) setDraft((now) => now || text);
+  }
 
   async function handleFile(file: File) {
     if (file.size > 15 * 1024 * 1024) { alert(tt("dgtc.attachment_too_large", "File too large (max 15 MB)")); return; }
@@ -400,7 +456,7 @@ function MessageThreadView({
       </div>
 
       <div ref={scrollRef} className="flex-1 space-y-2 overflow-y-auto p-3">
-        {messages.length >= 40 && (
+        {hasEarlier && messages.length > 0 && (
           <button onClick={() => onLoadMore(messages[0].createdAt)} className="mx-auto block rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-900">
             {tt("dgtc.load_more", "Load earlier messages")}
           </button>
@@ -419,8 +475,12 @@ function MessageThreadView({
                 {conversation?.kind === "group" && !mine && (
                   <div className="mb-0.5 text-[11px] font-black text-blue-600 dark:text-blue-300">{m.senderName}</div>
                 )}
+                {m.kind === "attachment" && m.attachment && /^image\/(png|jpeg|gif|webp)$/.test(m.attachment.mime) && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <a href={m.attachment.url || m.attachment.dataUrl} target="_blank" rel="noreferrer"><img src={m.attachment.url || m.attachment.dataUrl} alt={m.attachment.name} className="mb-1 max-h-44 rounded-lg object-contain" /></a>
+                )}
                 {m.kind === "attachment" && m.attachment && (
-                  <a href={m.attachment.dataUrl || m.attachment.url || "#"} download={m.attachment.name} className="mb-1 flex items-center gap-1.5 rounded-lg bg-black/10 px-2 py-1 text-[11px] font-bold underline">
+                  <a href={m.attachment.url || m.attachment.dataUrl || "#"} download={m.attachment.name} className="mb-1 flex items-center gap-1.5 rounded-lg bg-black/10 px-2 py-1 text-[11px] font-bold underline">
                     <Paperclip className="h-3 w-3" /> {m.attachment.name}
                   </a>
                 )}
@@ -430,14 +490,14 @@ function MessageThreadView({
                     {m.sharedRecord.summary && <div className="opacity-80">{m.sharedRecord.summary}</div>}
                   </a>
                 )}
-                {displayBody && <div className="whitespace-pre-wrap break-words text-xs">{displayBody}</div>}
+                {displayBody && <div dir="auto" className="whitespace-pre-wrap break-words text-[13px] leading-5">{displayBody}</div>}
                 {translateView && m.translated && !m.deletedAt && (
                   <button onClick={() => setShowOriginal((s) => ({ ...s, [m.id]: !s[m.id] }))} className={cn("mt-0.5 text-[11px] font-bold underline", mine ? "text-blue-100" : "text-slate-400")}>
                     {showOrig ? tt("dgtc.translated", "Translated") : `${tt("dgtc.show_original", "Show original")} (${m.bodyLang.toUpperCase()})`}
                   </button>
                 )}
                 <div className={cn("mt-0.5 flex items-center gap-1 text-[11px]", mine ? "text-blue-100" : "text-slate-400")}>
-                  <span>{timeShort(m.createdAt)}</span>
+                  <span>{messageTime(m.createdAt)}</span>
                   {mine && (m.readCount > 0 ? <CheckCheck className="h-3 w-3 text-sky-300" /> : m.deliveredCount > 0 ? <CheckCheck className="h-3 w-3" /> : <Check className="h-3 w-3" />)}
                 </div>
               </div>
@@ -461,13 +521,13 @@ function MessageThreadView({
         <textarea
           value={draft}
           onChange={(e) => { setDraft(e.target.value); onTyping(); }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (draft.trim()) { onSend(draft.trim()); setDraft(""); } } }}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendDraft(); } }}
           rows={1}
           placeholder={tt("dgtc.message_placeholder", "Type a message")}
           className="max-h-24 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-400 dark:border-slate-800 dark:bg-slate-900"
         />
         <button
-          onClick={() => { if (draft.trim()) { onSend(draft.trim()); setDraft(""); } }}
+          onClick={() => { void sendDraft(); }}
           disabled={!draft.trim()}
           className="rounded-xl bg-blue-600 p-2 text-white disabled:opacity-40"
           aria-label={tt("dgtc.send", "Send")}

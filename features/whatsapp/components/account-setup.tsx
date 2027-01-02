@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Wifi, WifiOff, Shield } from "lucide-react";
 import type { WhatsAppAccount } from "../types";
-import { deleteWhatsAppAccount } from "../api";
+import { bringBackWhatsAppAccount, deleteWhatsAppAccount, fetchRemovedWhatsAppAccounts } from "../api";
+import { RemoveChannelDialog, RemovedChannels } from "@/components/ui/channel-guard";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 
@@ -12,6 +13,8 @@ type Props = {
   onRefresh: () => void;
   onAdd: () => void;
   onEdit: (account: WhatsAppAccount) => void;
+  /** only the Super Admin removes a number or brings it back */
+  isSuperAdmin: boolean;
 };
 
 const SCOPE_KEY: Record<string, string> = {
@@ -41,26 +44,32 @@ function ScopeTag({ scope, tt }: { scope: string; tt: (k: string, f: string) => 
   );
 }
 
-export function AccountSetup({ accounts, onRefresh, onAdd, onEdit }: Props) {
+export function AccountSetup({ accounts, onRefresh, onAdd, onEdit, isSuperAdmin }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<WhatsAppAccount | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; displayName: string; phoneNumber: string }[]>([]);
+  const [failed, setFailed] = useState(false);
 
-  async function handleDelete(id: string) {
-    if (!confirm("Disconnect this WhatsApp account? Existing conversations will be preserved.")) return;
-    setDeletingId(id);
-    try {
-      await deleteWhatsAppAccount(id);
-      onRefresh();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to disconnect account");
-    } finally {
-      setDeletingId(null);
-    }
+  const loadRemoved = useCallback(() => {
+    if (isSuperAdmin) fetchRemovedWhatsAppAccounts().then(setRemoved).catch(() => setRemoved([]));
+  }, [isSuperAdmin]);
+  useEffect(loadRemoved, [loadRemoved]);
+
+  async function run(work: () => Promise<unknown>) {
+    setFailed(false);
+    try { await work(); } catch { setFailed(true); }
+    onRefresh();
+    loadRemoved();
   }
 
   return (
     <div className="space-y-4">
+      {failed && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{tt("meta.failed", "That did not work. Please try again.")}</p>}
+      {removing && (
+        <RemoveChannelDialog value={removing.phoneNumber} onCancel={() => setRemoving(null)} onRemove={async (typed) => { await run(() => deleteWhatsAppAccount(removing.id, typed)); setRemoving(null); }} />
+      )}
+      <RemovedChannels rows={removed.map((r) => ({ id: r.id, value: r.phoneNumber, name: r.displayName }))} onBringBack={(id) => run(() => bringBackWhatsAppAccount(id))} />
       {/* Add button */}
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <div>
@@ -158,17 +167,15 @@ export function AccountSetup({ accounts, onRefresh, onAdd, onEdit }: Props) {
                 >
                   <Edit2 className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  onClick={() => handleDelete(account.id)}
-                  disabled={deletingId === account.id}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-50"
-                  title={tt("wa.disconnect", "Disconnect")}
-                >
-                  {deletingId === account.id
-                    ? <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                    : <Trash2 className="h-3.5 w-3.5" />
-                  }
-                </button>
+                {isSuperAdmin && (
+                  <button
+                    onClick={() => setRemoving(account)}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                    title={tt("wa.disconnect", "Disconnect")}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))}
