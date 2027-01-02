@@ -3,6 +3,7 @@ import { saveDocumentBlob } from "@/lib/documents/document-storage";
 import { canSeeWhatsAppRow, limitToViewer, type WhatsAppRowScope, type WhatsAppViewer } from "@/lib/whatsapp/visibility";
 import { accountForNewChat } from "@/lib/whatsapp/account-names";
 import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
+import { freeState, PAID_TEXT } from "@/lib/whatsapp/free-only";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { safeFileName, type FileKind } from "@/lib/whatsapp/files";
 
@@ -185,12 +186,14 @@ export type Content =
   | { kind: "text"; text: string }
   | { kind: FileKind; mediaId: string; filename: string; mime: string; size: number; storageKey: string; caption?: string };
 
-/** Sends one message and records it, also when Meta refuses it, so the chat shows what happened. */
+/** Sends one message, only if it is free, and records it, also when Meta refuses it, so the chat shows what happened. */
 export async function deliver(
   supabase: any,
   input: { account: SendingAccount; conversationId: string; userId: string; to: string; content: Content }
-): Promise<{ ok: true; messageId: string } | { ok: false; error: string; code?: number }> {
+): Promise<{ ok: true; messageId: string } | { ok: false; error: string; code?: number | string }> {
   const { account, content } = input;
+  const { reason } = await freeState(supabase, { accountId: account.id, conversationId: input.conversationId });
+  if (reason) return { ok: false, error: PAID_TEXT[reason], code: reason };
   const to = input.to.replace(/^\+/, "");
   const base = { messaging_product: "whatsapp", recipient_type: "individual", to };
   const payload =

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { Send, StickyNote, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
+import { ExternalLink, Send, StickyNote, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
 import { ACCEPT, checkFile } from "@/lib/whatsapp/files";
-import type { SendMessagePayload, ConversationStatus } from "../types";
+import { ownWhatsAppLink } from "@/lib/whatsapp/in-app-chat";
+import type { SendMessagePayload, ConversationDetail, ConversationStatus } from "../types";
 import { cn } from "@/lib/utils";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
@@ -13,14 +14,15 @@ type Props = {
   onSendFile: (file: File, caption: string) => Promise<void>;
   isSending: boolean;
   conversationStatus: ConversationStatus;
-  windowExpiresAt: string | null;
+  free: ConversationDetail["free"];
+  phone: string;
   /** Message prepared elsewhere in the ERP: it stands ready in the box, the user presses Send */
   initialText?: string;
 };
 
 type Mode = "text" | "note";
 
-export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, windowExpiresAt, initialText }: Props) {
+export function SendMessageForm({ onSend, onSendFile, isSending, conversationStatus, free, phone, initialText }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [mode, setMode] = useState<Mode>("text");
@@ -59,7 +61,11 @@ export function SendMessageForm({ onSend, onSendFile, isSending, conversationSta
   }
 
   const isResolved = conversationStatus === "resolved";
-  const windowExpired = windowExpiresAt ? new Date(windowExpiresAt) < new Date() : false;
+  // Only free answers leave from here. Anything else is sent from the person's own WhatsApp, which is free.
+  const paid = free?.reason ?? (free?.freeUntil && new Date(free.freeUntil) < new Date() ? "WINDOW_CLOSED" : null);
+  const fromOwn = mode === "text" && Boolean(paid);
+  const ownLink = ownWhatsAppLink(phone, text.trim());
+  const ownRef = useRef<HTMLAnchorElement>(null);
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
@@ -94,7 +100,8 @@ export function SendMessageForm({ onSend, onSendFile, isSending, conversationSta
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      if (fromOwn) ownRef.current?.click();
+      else handleSend();
     }
   }
 
@@ -135,10 +142,12 @@ export function SendMessageForm({ onSend, onSendFile, isSending, conversationSta
         </button>
       </div>
 
-      {/* Window warning */}
-      {windowExpired && mode === "text" && (
-        <div className="mb-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-700 dark:bg-amber-900/20 dark:border-amber-800/40 dark:text-amber-400">
-          ⚠️ {tt("wa.window_expired", "The 24-hour messaging window has expired. You can only send template messages or internal notes.")}
+      {fromOwn && (
+        <div data-testid="wa-paid-stop" className="mb-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-900/20 dark:border-amber-800/40 dark:text-amber-300">
+          {paid === "FREE_LIMIT"
+            ? tt("wa.free_limit_hint", "This month's free messages from the ERP are used up. Write here and press the green button: your own WhatsApp opens with the message, press Send there. It is free.")
+            : tt("wa.free_window_hint", "This person has not written in the last 24 hours, so sending from the ERP would cost money. Write here and press the green button: your own WhatsApp opens with the message, press Send there. It is free.")}
+          {file ? <b className="mt-1 block">{tt("wa.free_file", "Attach the file yourself in WhatsApp.")}</b> : null}
         </div>
       )}
 
@@ -214,30 +223,49 @@ export function SendMessageForm({ onSend, onSendFile, isSending, conversationSta
           disabled={isSending}
         />
 
-        {/* Send button */}
-        <button
-          onClick={handleSend}
-          disabled={(!text.trim() && !(file && mode === "text")) || isSending}
-          className={cn(
-            "me-2 mb-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-all",
-            (text.trim() || (file && mode === "text")) && !isSending
-              ? mode === "note"
-                ? "bg-amber-500 text-white shadow-sm hover:bg-amber-600"
-                : "bg-[#25D366] text-white shadow-sm hover:bg-[#20ba59]"
-              : "bg-muted text-muted-foreground cursor-not-allowed"
-          )}
-          title={tt("wai.send_enter","Send (Enter)")}
-        >
-          {isSending ? (
-            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          ) : (
-            <Send className="h-3.5 w-3.5" />
-          )}
-        </button>
+        {/* Send button: from here while it is free, otherwise from the person's own WhatsApp */}
+        {fromOwn ? null : (
+          <button
+            onClick={handleSend}
+            disabled={(!text.trim() && !(file && mode === "text")) || isSending}
+            className={cn(
+              "me-2 mb-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full transition-all",
+              (text.trim() || (file && mode === "text")) && !isSending
+                ? mode === "note"
+                  ? "bg-amber-500 text-white shadow-sm hover:bg-amber-600"
+                  : "bg-[#25D366] text-white shadow-sm hover:bg-[#20ba59]"
+                : "bg-muted text-muted-foreground cursor-not-allowed"
+            )}
+            title={tt("wai.send_enter","Send (Enter)")}
+          >
+            {isSending ? (
+              <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
+          </button>
+        )}
       </div>
+
+      {mode === "text" && phone ? (
+        <a
+          ref={ownRef}
+          data-whatsapp-outside
+          href={ownLink}
+          target="erp-own-whatsapp"
+          className={cn(
+            "mt-2 flex items-center justify-center gap-2 rounded-lg",
+            fromOwn ? "bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#20ba59]" : "px-2 py-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          )}
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+          {tt("wa.free_own", "Send free from my WhatsApp")}
+        </a>
+      ) : null}
 
       <p className="mt-1 text-[11px] text-muted-foreground/50 text-end">
         {mode === "note" ? tt("wa.note_visibility", "Only visible to your team") : tt("wa.sent_via_wa", "Sent via WhatsApp")}
+        {mode === "text" && free ? <> · {tt("wa.free_used", "Free answers this month")} <bdi dir="ltr">{free.used} / {free.limit}</bdi></> : null}
       </p>
     </div>
   );

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Paperclip, X } from "lucide-react";
+import { Check, ExternalLink, Loader2, Paperclip, X } from "lucide-react";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 import { ACCEPT, checkFile } from "@/lib/whatsapp/files";
 import type { DirectoryRow } from "@/lib/whatsapp/directory";
+import { ownWhatsAppLink } from "@/lib/whatsapp/in-app-chat";
 import { sendProblem } from "../utils/send-problem";
 import { sendBroadcast, type BroadcastResult } from "../api";
 
@@ -25,6 +26,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(0);
   const [results, setResults] = useState<BroadcastResult[] | null>(null);
+  const [opened, setOpened] = useState<Set<string>>(new Set());
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -93,6 +95,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
     setText("");
     setFile(null);
     setResults(null);
+    setOpened(new Set());
     setProblem(null);
     onClose();
   }
@@ -119,13 +122,21 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
               <div key={r.phone} className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
                 <p className="font-medium">{nameOf(r.phone)} <span dir="ltr">{r.phone}</span></p>
                 <p>{reason(r)}</p>
+                {r.code !== "CHAT_ELSEWHERE" && (
+                  <a
+                    data-whatsapp-outside
+                    href={ownWhatsAppLink(r.phone, text.trim())}
+                    target="erp-own-whatsapp"
+                    onClick={() => setOpened((prev) => new Set(prev).add(r.phone))}
+                    className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${opened.has(r.phone) ? "border border-emerald-600 text-emerald-700 dark:text-emerald-400" : "bg-[#25D366] text-white"}`}
+                  >
+                    {opened.has(r.phone) ? <Check className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                    {tt("wa.free_own", "Send free from my WhatsApp")}
+                  </a>
+                )}
               </div>
             ))}
-            {results.some((r) => !r.ok && !sendProblem(r.error, r.code)) && (
-              <p className="text-xs text-muted-foreground">
-                {tt("wa.bc_window", "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.")}
-              </p>
-            )}
+            {file && results.some((r) => !r.ok) && <p className="text-xs text-muted-foreground">{tt("wa.free_file", "Attach the file yourself in WhatsApp.")}</p>}
             <button type="button" onClick={close} className="mt-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{tt("common.close", "Close")}</button>
           </div>
         ) : (
@@ -167,7 +178,7 @@ export function BroadcastDialog({ open, onClose, onSent, recipientRows }: { open
                 placeholder={tt("wa.bc_message", "Write the message…")}
               />
               <p className="text-[11px] text-muted-foreground">
-                {tt("wa.bc_window", "WhatsApp delivers a plain message only to people who wrote to you in the last 24 hours. Others need an approved template.")}
+                {tt("wa.free_rule", "Only free messages go from here: to people who wrote to you in the last 24 hours. For the others a green button opens your own WhatsApp with the message ready.")}
               </p>
               {problem && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">{problem}</p>}
               <div className="flex items-center gap-2">

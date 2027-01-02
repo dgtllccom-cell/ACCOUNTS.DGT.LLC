@@ -4,7 +4,15 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import type { WhatsAppMessage, ConversationDetail } from "../types";
 import { fetchMessages, fetchConversationDetail, sendMessage, sendFile } from "../api";
 import type { SendMessagePayload } from "../types";
+import { sendProblem } from "../utils/send-problem";
 import { mergeLatest } from "../utils/merge-latest";
+
+/** A refusal the screen can explain is kept as its code; anything else in the server's words. */
+function problemOf(err: unknown, otherwise: string) {
+  const code = (err as { code?: string } | null)?.code;
+  if (code && sendProblem(null, code)) return code;
+  return err instanceof Error ? err.message : otherwise;
+}
 
 export function useMessages(conversationId: string | null) {
   const [messages, setMessages] = useState<WhatsAppMessage[]>([]);
@@ -13,6 +21,9 @@ export function useMessages(conversationId: string | null) {
   const [isLoading, setIsLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const open = useRef(conversationId);
+  open.current = conversationId;
 
   const loadDetail = useCallback(async (id: string) => {
     setIsLoading(true);
@@ -60,7 +71,8 @@ export function useMessages(conversationId: string | null) {
       // Reload messages after sending
       await loadMessages(conversationId, 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send message");
+      setError(problemOf(err, "Failed to send message"));
+      void fetchConversationDetail(conversationId).then((d) => { if (open.current === conversationId) setDetail(d); }).catch(() => null);
       throw err;
     } finally {
       setIsSending(false);
@@ -75,7 +87,8 @@ export function useMessages(conversationId: string | null) {
       await sendFile(conversationId, file, caption);
       await loadMessages(conversationId, 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(problemOf(err, String(err)));
+      void fetchConversationDetail(conversationId).then((d) => { if (open.current === conversationId) setDetail(d); }).catch(() => null);
       throw err;
     } finally {
       setIsSending(false);
@@ -87,9 +100,7 @@ export function useMessages(conversationId: string | null) {
     loadMessages(conversationId, pagination.page + 1);
   }, [conversationId, pagination, loadMessages]);
 
-  /** Looks for new messages and new ticks in the background. Opening the chat's details also marks them as read. */
-  const open = useRef(conversationId);
-  open.current = conversationId;
+  /** Looks for new messages and new ticks in the background. Opening the chat's details also marks them as read and says whether an answer is free. */
   const known = useRef(messages);
   known.current = messages;
   const refresh = useCallback(async () => {
@@ -99,7 +110,7 @@ export function useMessages(conversationId: string | null) {
     if (!result || open.current !== id) return;
     const before = new Set(known.current.map((m) => m.id));
     setMessages((prev) => mergeLatest(prev, result.messages));
-    if (result.messages.some((m) => m.direction === "inbound" && !before.has(m.id))) void fetchConversationDetail(id).catch(() => null);
+    if (result.messages.some((m) => m.direction === "inbound" && !before.has(m.id))) void fetchConversationDetail(id).then((d) => { if (open.current === id) setDetail(d); }).catch(() => null);
   }, []);
 
   const addOptimisticMessage = useCallback((msg: WhatsAppMessage) => {

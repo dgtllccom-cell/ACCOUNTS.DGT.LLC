@@ -122,6 +122,8 @@ export type ConversationDetail = {
   };
   erpCustomer: ErpCustomer | null;
   activity: WhatsAppActivity[];
+  /** Whether an answer from the ERP is free right now; anything else goes from the person's own WhatsApp. */
+  free?: { reason: "WINDOW_CLOSED" | "FREE_LIMIT" | null; freeUntil: string | null; used: number; limit: number };
 };
 
 export type SendMessagePayload =
