@@ -1377,6 +1377,11 @@ export type UiKey =
   | "money_exchange.step_party"
   | "lgr2.ledgers"
   | "lp.validation_wh_account"
+  | "lp.undecided_title"
+  | "lp.undecided_help"
+  | "lp.undecided_to_truck"
+  | "lp.undecided_to_warehouse"
+  | "lp.undecided_failed"
   | "btr.four_numbers"
   | "om.tab_quality"
   | "om.pick"
@@ -24908,6 +24913,11 @@ const en: Dict = {
   "money_exchange.step_party": "Exchange & party",
   "lgr2.ledgers": "ledgers",
   "lp.validation_wh_account": "Please choose the warehouse account in \"Link with Warehouse Account\" (Step 3) before saving.",
+  "lp.undecided_title": "Bills with no destination yet",
+  "lp.undecided_help": "These posted bills have no Shipment Type, so they are in no queue. Choose where the goods go.",
+  "lp.undecided_to_truck": "Send to truck loading",
+  "lp.undecided_to_warehouse": "Send to warehouse transfer",
+  "lp.undecided_failed": "The destination was not saved.",
   "btr.four_numbers": "Bill numbers",
   "om.tab_quality": "Quality / Extra Details",
   "om.pick": "Select…",
@@ -63024,6 +63034,11 @@ const ur: Dict = {
   "money_exchange.step_party": "تبادلہ اور فریق",
   "lgr2.ledgers": "لیجرز",
   "lp.validation_wh_account": "محفوظ کرنے سے پہلے \"Link with Warehouse Account\" (مرحلہ 3) میں گودام کا اکاؤنٹ منتخب کریں۔",
+  "lp.undecided_title": "بل جن کی منزل ابھی طے نہیں",
+  "lp.undecided_help": "ان پوسٹ شدہ بلوں کی شپمنٹ ٹائپ نہیں ہے، اس لیے یہ کسی قطار میں نہیں۔ منتخب کریں کہ مال کہاں جائے گا۔",
+  "lp.undecided_to_truck": "ٹرک لوڈنگ میں بھیجیں",
+  "lp.undecided_to_warehouse": "گودام ٹرانسفر میں بھیجیں",
+  "lp.undecided_failed": "منزل محفوظ نہیں ہوئی۔",
   "btr.four_numbers": "بل نمبر",
   "om.tab_quality": "کوالٹی / اضافی تفصیل",
   "om.pick": "منتخب کریں…",
@@ -101031,6 +101046,11 @@ const ar: Dict = {
   "money_exchange.step_party": "الصرف والطرف",
   "lgr2.ledgers": "دفاتر",
   "lp.validation_wh_account": "يرجى اختيار حساب المستودع في \"Link with Warehouse Account\" (الخطوة 3) قبل الحفظ.",
+  "lp.undecided_title": "فواتير بلا وجهة بعد",
+  "lp.undecided_help": "هذه الفواتير المرحّلة بلا نوع شحن، لذلك ليست في أي قائمة. اختر وجهة البضاعة.",
+  "lp.undecided_to_truck": "إرسال إلى التحميل بالشاحنة",
+  "lp.undecided_to_warehouse": "إرسال إلى النقل للمستودع",
+  "lp.undecided_failed": "لم تُحفظ الوجهة.",
   "btr.four_numbers": "أرقام الفاتورة",
   "om.tab_quality": "الجودة / تفاصيل إضافية",
   "om.pick": "اختر…",
@@ -139039,6 +139059,11 @@ const fa: Dict = {
   "money_exchange.step_party": "تبادل و طرف",
   "lgr2.ledgers": "دفترها",
   "lp.validation_wh_account": "لطفاً پیش از ذخیره، حساب انبار را در \"Link with Warehouse Account\" (مرحله ۳) انتخاب کنید.",
+  "lp.undecided_title": "بل‌هایی که هنوز مقصد ندارند",
+  "lp.undecided_help": "این بل‌های ثبت‌شده نوع ارسال ندارند، پس در هیچ صفی نیستند. مقصد کالا را انتخاب کنید.",
+  "lp.undecided_to_truck": "ارسال به بارگیری کامیون",
+  "lp.undecided_to_warehouse": "ارسال به انتقال انبار",
+  "lp.undecided_failed": "مقصد ذخیره نشد.",
   "btr.four_numbers": "شماره‌های صورتحساب",
   "om.tab_quality": "کیفیت / جزئیات اضافی",
   "om.pick": "انتخاب کنید…",
@@ -177046,6 +177071,11 @@ const ps: Dict = {
   "money_exchange.step_party": "تبادله او اړخ",
   "lgr2.ledgers": "لیجرونه",
   "lp.validation_wh_account": "مهرباني وکړئ د ساتلو مخکې په \"Link with Warehouse Account\" (۳ پړاو) کې د ګودام حساب وټاکئ.",
+  "lp.undecided_title": "هغه بلونه چې لا منزل نه لري",
+  "lp.undecided_help": "دې پوسټ شویو بلونو د بار ډول نه لري، نو په هیڅ کتار کې نه دي. وټاکئ چې مال چېرته ځي.",
+  "lp.undecided_to_truck": "ټرک بارولو ته واستوئ",
+  "lp.undecided_to_warehouse": "ګودام لېږد ته واستوئ",
+  "lp.undecided_failed": "منزل خوندي نه شو.",
   "btr.four_numbers": "د بل شمېرې",
   "om.tab_quality": "کیفیت / اضافي جزئیات",
   "om.pick": "وټاکئ…",

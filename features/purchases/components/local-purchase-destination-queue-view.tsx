@@ -260,6 +260,10 @@ export function LocalPurchaseDestinationQueueView({
   const isBranchUser = !isSuperAdmin && !isCountryAdmin;
 
   const [purchases, setPurchases] = useState<LocalPurchaseDestinationRecord[]>([]);
+  // Posted bills with no destination (Shipment Type) saved: they belong to no queue until someone picks Truck Loading or Warehouse.
+  const [undecided, setUndecided] = useState<LocalPurchaseDestinationRecord[]>([]);
+  const [routingId, setRoutingId] = useState<string | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
   const [docReq, setDocReq] = useState<LoadingDocRequest | null>(null);
   // Print opens the paper window; paperDoc is the document request behind it (other documents, or when the bill cannot be read)
   const [papers, setPapers] = useState<LoadingPapersRequest | null>(null);
@@ -424,6 +428,9 @@ export function LocalPurchaseDestinationQueueView({
           return resolveLocalPurchaseDestination(p as any) === stage;
         });
         setPurchases(filtered);
+        if (stage !== "export") {
+          setUndecided(raw.filter((p) => String(p.status || "").toLowerCase() === "posted" && !resolveLocalPurchaseDestination(p as any)));
+        }
       }
     } catch (err) {
       console.error("Failed to load local purchase destination queue:", err);
@@ -729,6 +736,51 @@ export function LocalPurchaseDestinationQueueView({
     >
       {journalError && (
         <div role="alert" data-testid="lp-journal-error" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{journalError}</div>
+      )}
+      {stage !== "export" && undecided.length > 0 && (
+        <section data-testid="lp-undecided" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          <h2 className="font-bold">{tt("lp.undecided_title", "Bills with no destination yet")} ({undecided.length})</h2>
+          <p className="mb-2 text-xs">{tt("lp.undecided_help", "These posted bills have no Shipment Type, so they are in no queue. Choose where the goods go.")}</p>
+          {routeError && <p role="alert" className="mb-2 font-semibold text-rose-700">{routeError}</p>}
+          <ul className="space-y-2">
+            {undecided.map((p) => {
+              const a = p as any;
+              const serial = String(a.journal_serial_no || a.journalSerialNo || a.manual_bill_no || String(p.id).slice(0, 8));
+              const goods = String(a.goods_name || a.goodsName || a.product_name || "");
+              const qty = a.quantity ?? a.qty ?? "";
+              const unit = String(a.unit || a.packing_unit || "");
+              return (
+                <li key={String(p.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/70 p-2 dark:bg-slate-900/60">
+                  <span><span className="font-mono font-bold">{serial}</span> · {goods} {qty !== "" ? `· ${qty} ${unit}` : ""}</span>
+                  <span className="flex gap-2">
+                    {(["loading", "warehouse_transfer"] as const).map((target) => (
+                      <Button key={target} type="button" size="sm" variant={target === stage ? "default" : "outline"} disabled={routingId === String(p.id)}
+                        onClick={async () => {
+                          setRouteError(null);
+                          setRoutingId(String(p.id));
+                          try {
+                            const res = await fetch(`/api/erp/purchases/local-purchase/${encodeURIComponent(String(p.id))}/destination`, {
+                              method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage: target }),
+                            });
+                            const j = await res.json().catch(() => null);
+                            if (!res.ok || j?.ok === false) throw new Error(j?.error?.message || tt("lp.undecided_failed", "The destination was not saved."));
+                            if (target === stage) await loadPurchases();
+                            else router.push(localPurchaseDestinationHref(target, String(p.id)));
+                          } catch (e: any) {
+                            setRouteError(e?.message || tt("lp.undecided_failed", "The destination was not saved."));
+                          } finally {
+                            setRoutingId(null);
+                          }
+                        }}>
+                        {target === "loading" ? tt("lp.undecided_to_truck", "Send to truck loading") : tt("lp.undecided_to_warehouse", "Send to warehouse transfer")}
+                      </Button>
+                    ))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
       {linkedBillNotice && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
