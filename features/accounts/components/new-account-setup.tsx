@@ -3647,7 +3647,7 @@ export function NewAccountSetup({
         {/* Right Side: High-fidelity Live Report Preview */}
         <div className="min-w-0 h-fit space-y-3 xl:sticky xl:top-2" dir={isRtl ? "rtl" : "ltr"}>
           {/* Saving is done from the full View; a saved account or a kept form can be saved from any step */}
-          {screen === "view" || initialAccountId || initialDraftId ? <section className="rounded-[11px] bg-[#0b2a57] p-3.5 text-[13px] text-white" data-testid="account-save-box">
+          {screen === "view" || initialAccountId || initialDraftId ? <section className="rounded-2xl bg-gradient-to-br from-[#0b2347] to-[#173a86] p-4 shadow-lg text-[13px] text-white" data-testid="account-save-box">
             <h3 className="m-0 text-center text-[17px] font-bold leading-6 text-white [overflow-wrap:anywhere]"><bdi>{accountName || getLabel("accountName", lang)}</bdi></h3>
             <div className={cn("mt-2 grid gap-x-5", screen !== "view" && "sm:grid-cols-2")}>
               {[[getLabel("country", lang), selectedCountry ? localizeTerm(selectedCountry.name, lang) : ""], [getLabel("branchName", lang), ownershipLevel === "country" ? getLabel("countryLevel", lang) : branchInfo?.city || (branchType === "Main" ? selectedBranchName(mainBranches, branch) : "")], [getLabel("currency", lang), branchInfo?.currency || selectedCountry?.currency_code || ""], [getLabel("manualReference", lang), manualReferenceNumber]].map(([a, b]) => <div key={a} className="flex justify-between gap-3 border-b border-[#24457a] py-1"><span className="text-[#c9d5e8]">{a}</span><b className="text-end font-semibold [overflow-wrap:anywhere]"><bdi>{b || "—"}</bdi></b></div>)}

@@ -3,17 +3,9 @@
 import { accountSectionsFor } from "@/lib/accounts/account-type-sections";
 import { useMemo } from "react";
 import type { SupportedLanguage } from "@/lib/i18n/languages";
-import {
-  FileText,
-  User,
-  Building2,
-  Landmark,
-  Package,
-  Clock,
-  CheckCircle2,
-  FolderPlus,
-  MapPin
-} from "lucide-react";
+import { Building2, Clock, FileText, Landmark, MapPin, Package, ReceiptText, User } from "lucide-react";
+import { ACCOUNT_SHEET_CSS, SheetPart, SheetRows, SheetStrip, sheetInitials, type SheetRow } from "./account-sheet";
+import { t } from "@/lib/i18n/ui";
 import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { getLabel } from "./translations";
 
@@ -167,474 +159,64 @@ export function AccountLiveReportPanel({
     effectiveCompany?.email ||
     "-";
 
+  const L = (k: Parameters<typeof getLabel>[0]) => getLabel(k, lang), more = (required: boolean, n?: number) => (!required ? L("skippedInFlow") : n && n > 1 ? `+${n - 1}` : undefined);
+  const edit = (step: number) => ({ editLabel: L("edit"), onEdit: onEditStep ? () => onEditStep(step) : undefined });
+  const row = (k: Parameters<typeof getLabel>[0], value?: string | null, wide?: boolean, ltr?: boolean): SheetRow => [L(k), value, wide, ltr];
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs">
-            <FileText className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              {getLabel("liveSummaryTitle", lang)}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {getLabel("liveSummarySubtitle", lang)}
-            </p>
-          </div>
-        </div>
-
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          {getLabel("inProgress", lang)}
-        </span>
+    <div className="acs" data-testid="account-live-report">
+      <style dangerouslySetInnerHTML={{ __html: ACCOUNT_SHEET_CSS }} />
+      <div className="top">
+        <span className="av" aria-hidden>{accountName.trim() ? sheetInitials(accountName) : <FileText />}</span>
+        <div className="nm"><h2><bdi>{accountName || L("liveSummaryTitle")}</bdi></h2><p>{accountName ? L("liveSummaryTitle") : L("liveSummarySubtitle")}</p></div>
+        <span className="pill"><i />{L("inProgress")}</span>
       </div>
+      <SheetStrip items={[[L("localAccountCodeAuto"), accountCode], ...(globalAccountNumber ? [[L("globalAccountNumber"), globalAccountNumber] as [string, string]] : []), [L("referenceNo"), manualReferenceNumber]]} />
 
-      {/* ── Structured Cards Stack ── */}
-      <div className="p-5 space-y-4">
-        {/* Card 1: Account Information */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <User className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {getLabel("step1Label", lang)}
-              </h3>
-            </div>
-            {onEditStep && (
-              <button
-                type="button"
-                onClick={() => onEditStep(1)}
-                className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-              >
-                {getLabel("edit", lang)}
-              </button>
-            )}
-          </div>
+      <SheetPart color="#173a86" icon={ReceiptText} title={L("step1Label")} {...edit(1)}>
+        <SheetRows rows={[row("accountName", accountName, true), row("accountType", trTerm(accountTitle)), row("subType", trTerm(subType)), row("category", trTerm(category)), row("country", trTerm(selectedCountryName)), row("cityBranch", showName(selectedBranchName), true)]} />
+      </SheetPart>
 
-          <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("localAccountCodeAuto", lang)}</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white text-sm" dir="ltr">{accountCode || "-"}</span>
-            </div>
-            {globalAccountNumber && (
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("globalAccountNumber", lang)}</span>
-                <span className="font-mono font-bold text-blue-700 dark:text-blue-300 text-sm" dir="ltr">{globalAccountNumber}</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("accountName", lang)}</span>
-              <span className="font-bold text-slate-900 dark:text-white max-w-[220px] truncate">{accountName || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("accountType", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{trTerm(accountTitle) || "Customer"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("subType", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{trTerm(subType) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("category", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{trTerm(category) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("country", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{trTerm(selectedCountryName) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("cityBranch", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[220px] truncate">{showName(selectedBranchName) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("referenceNo", lang)}</span>
-              <span className="font-mono font-medium text-slate-700 dark:text-slate-300" dir="ltr">{manualReferenceNumber || "-"}</span>
-            </div>
-          </div>
-        </div>
+      <SheetPart color="#0e6b62" icon={MapPin} title={L("accountAddress")} {...edit(0)}>
+        <SheetRows rows={[row("country", addressCountryName || trTerm(selectedCountryName)), row("stateProvince", addressStateName), row("city", addressCityName), row("zipPostalCode", addressPostalCode, false, true), row("fullFinalAddress", fullAddress, true)]} />
+      </SheetPart>
 
-        {/* Card 2: Account Address */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <MapPin className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {getLabel("accountAddress", lang)}
-              </h3>
-            </div>
-            {onEditStep && (
-              <button
-                type="button"
-                onClick={() => onEditStep(0)}
-                className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-              >
-                {getLabel("edit", lang)}
-              </button>
-            )}
-          </div>
+      <SheetPart color="#3d4f9e" icon={Building2} title={L("operationalBranchFromMaster")} note={L("automaticFromBranchMaster")}>
+        <SheetRows rows={[row("branchName", showName(selectedBranchName), true), row("branchCode", selectedBranchCode, false, true), row("branchAddress", branchAddress)]} />
+      </SheetPart>
 
-          <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("country", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{addressCountryName || trTerm(selectedCountryName) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("stateProvince", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{addressStateName || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("city", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{addressCityName || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("zipPostalCode", lang)}</span>
-              <span className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">{addressPostalCode || "-"}</span>
-            </div>
-            <div className="flex items-start justify-between gap-4 pt-0.5">
-              <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">{getLabel("fullFinalAddress", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 text-right">{fullAddress || "-"}</span>
-            </div>
-          </div>
-        </div>
+      {show.customer && (
+        <SheetPart color="#8a4208" icon={User} title={L("customerInformation")} {...edit(2)}>
+          <SheetRows rows={[row("customerName", customerDetail?.customer_name, true), row("customerType", trTerm(customerDetail?.gender || subType)), row("industry", trTerm(customerDetail?.industry)), row("contactPerson", customerDetail?.contact_person), row("phone", primaryPhone, false, true),
+            row("email", primaryEmail, true, true), row("address", customerDetail?.address, true), row("taxNumber", customerDetail?.tax_number, true, true)]} />
+        </SheetPart>
+      )}
 
-        {/* Card 3: Operational Branch (From Branch Master) */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Building2 className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {getLabel("operationalBranchFromMaster", lang)}
-              </h3>
-            </div>
-            <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 whitespace-nowrap">
-              {getLabel("automaticFromBranchMaster", lang)}
-            </span>
-          </div>
+      {show.company && (
+        <SheetPart color="#1f5f9c" icon={Building2} title={L("step3Label")} note={more(companyRequired, linkedCompanies?.length)} {...edit(3)}>
+          <SheetRows rows={[row("companyName", showName(effectiveCompany?.name || effectiveCompany?.legal_name || effectiveCompany?.companyName), true), row("registrationNo", effectiveCompany?.registration_no || effectiveCompany?.registration_number, false, true),
+            row("businessType", trTerm(effectiveCompany?.company_type || effectiveCompany?.business_type)), row("industry", trTerm(effectiveCompany?.industry)), row("branch", showName(effectiveCompany?.city_name || effectiveCompany?.country || selectedBranchName)),
+            row("registeredAddress", effectiveCompany?.address || effectiveCompany?.registered_address, true)]} />
+        </SheetPart>
+      )}
 
-          <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("branchName", lang)}</span>
-              <span className="font-bold text-slate-900 dark:text-white max-w-[220px] truncate">{showName(selectedBranchName) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">{getLabel("branchCode", lang)}</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white" dir="ltr">{selectedBranchCode || "-"}</span>
-            </div>
-            <div className="flex items-start justify-between gap-4 pt-0.5">
-              <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">{getLabel("branchAddress", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 text-right">{branchAddress || "-"}</span>
-            </div>
-          </div>
-        </div>
+      {show.bank && (
+        <SheetPart color="#12703c" icon={Landmark} title={L("step4Label")} note={more(bankRequired, linkedBanks?.length)} {...edit(4)}>
+          <SheetRows rows={[row("bankName", showName(effectiveBank?.bank_name || effectiveBank?.bankName || effectiveBank?.name), true), row("accountTitle", effectiveBank ? showName(effectiveBank.account_title || accountName) : "", true), row("accountNumber", effectiveBank?.account_number || effectiveBank?.accountNumber, true, true),
+            row("iban", effectiveBank?.iban_number || effectiveBank?.iban, true, true), row("bankBranch", showName(effectiveBank?.branch_name || effectiveBank?.branchName || selectedBranchName)), row("swiftCode", effectiveBank?.swift_bic || effectiveBank?.swift_code, false, true)]} />
+        </SheetPart>
+      )}
 
-        {/* Card 2: Customer Information */}
-        {show.customer && (
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                <User className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-xs font-bold text-slate-900 dark:text-white">
-                {getLabel("customerInformation", lang)}
-              </h3>
-            </div>
-            {onEditStep && (
-              <button
-                type="button"
-                onClick={() => onEditStep(2)}
-                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
-              >
-                {getLabel("edit", lang)}
-              </button>
-            )}
-          </div>
+      {show.warehouse && (
+        <SheetPart color="#6b3fa0" icon={Package} title={L("warehouseDetails")} note={more(warehouseRequired, linkedWarehouses?.length)} {...edit(5)}>
+          <SheetRows rows={[row("warehouse", effectiveWarehouse?.warehouse_name || effectiveWarehouse?.name, true), row("location", effectiveWarehouse?.city_name || effectiveWarehouse?.location || effectiveWarehouse?.address || effectiveWarehouse?.full_address, true),
+            row("defaultStock", effectiveWarehouse?.is_default || effectiveWarehouse?.isPrimary ? t(lang, "common.yes", "Yes") : ""), row("remarks", effectiveWarehouse?.description || effectiveWarehouse?.remarks)]} />
+        </SheetPart>
+      )}
 
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("customerName", lang)}</span>
-              <span className="font-bold text-slate-900 dark:text-white max-w-[150px] truncate">{customerDetail?.customer_name || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("customerType", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{trTerm(customerDetail?.gender || subType) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("industry", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{trTerm(customerDetail?.industry) || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("contactPerson", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">{customerDetail?.contact_person || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("phone", lang)}</span>
-              <span className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">{primaryPhone || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("email", lang)}</span>
-              <span className="font-mono text-slate-800 dark:text-slate-200 max-w-[150px] truncate" dir="ltr">{primaryEmail || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("address", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">{customerDetail?.address || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("taxNumber", lang)}</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300" dir="ltr">{customerDetail?.tax_number || "-"}</span>
-            </div>
-          </div>
-        </div>
-        )}
-
-        {/* Card 3: Company Details */}
-        {show.company && (
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Building2 className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span>{getLabel("step3Label", lang)}</span>
-                {!companyRequired ? (
-                  <span className="text-[11px] font-normal text-slate-400">({lang === "ur" ? "شامل نہیں" : "Skipped"})</span>
-                ) : linkedCompanies && linkedCompanies.length > 1 ? (
-                  <span className="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" dir="ltr">
-                    +{linkedCompanies.length - 1}
-                  </span>
-                ) : null}
-              </h3>
-            </div>
-            {onEditStep && (
-              <button
-                type="button"
-                onClick={() => onEditStep(3)}
-                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
-              >
-                {getLabel("edit", lang)}
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("companyName", lang)}</span>
-              <span className="font-bold text-slate-900 dark:text-white max-w-[150px] truncate">
-                {showName(effectiveCompany?.name || effectiveCompany?.legal_name || effectiveCompany?.companyName) || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("registrationNo", lang)}</span>
-              <span className="font-mono font-medium text-slate-800 dark:text-slate-200" dir="ltr">
-                {effectiveCompany?.registration_no || effectiveCompany?.registration_number || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("businessType", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
-                {trTerm(effectiveCompany?.company_type || effectiveCompany?.business_type) || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("industry", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
-                {trTerm(effectiveCompany?.industry) || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("registeredAddress", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">
-                {effectiveCompany?.address || effectiveCompany?.registered_address || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("branch", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">
-                {showName(effectiveCompany?.city_name || effectiveCompany?.country || selectedBranchName) || "-"}
-              </span>
-            </div>
-          </div>
-        </div>
-        )}
-
-        {/* Card 4: Bank Details */}
-        {show.bank && (
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <Landmark className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span>{getLabel("step4Label", lang)}</span>
-                {!bankRequired ? (
-                  <span className="text-[11px] font-normal text-slate-400">({lang === "ur" ? "شامل نہیں" : "Skipped"})</span>
-                ) : linkedBanks && linkedBanks.length > 1 ? (
-                  <span className="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" dir="ltr">
-                    +{linkedBanks.length - 1}
-                  </span>
-                ) : null}
-              </h3>
-            </div>
-            {onEditStep && (
-              <button
-                type="button"
-                onClick={() => onEditStep(4)}
-                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
-              >
-                {getLabel("edit", lang)}
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("bankName", lang)}</span>
-              <span className="font-bold text-slate-900 dark:text-white max-w-[150px] truncate">
-                {showName(effectiveBank?.bank_name || effectiveBank?.bankName || effectiveBank?.name) || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("accountTitle", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">
-                {showName(effectiveBank?.account_title) || (effectiveBank ? showName(accountName) : "-")}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("accountNumber", lang)}</span>
-              <span className="font-mono font-medium text-slate-800 dark:text-slate-200" dir="ltr">
-                {effectiveBank?.account_number || effectiveBank?.accountNumber || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("iban", lang)}</span>
-              <span className="font-mono text-slate-800 dark:text-slate-200 max-w-[150px] truncate" dir="ltr">
-                {effectiveBank?.iban_number || effectiveBank?.iban || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("bankBranch", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">
-                {showName(effectiveBank?.branch_name || effectiveBank?.branchName || selectedBranchName) || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("swiftCode", lang)}</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300" dir="ltr">
-                {effectiveBank?.swift_bic || effectiveBank?.swift_code || "-"}
-              </span>
-            </div>
-          </div>
-        </div>
-        )}
-
-        {/* Card 5: Warehouse Details */}
-        {show.warehouse && (
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                <Package className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <span>{getLabel("warehouseDetails", lang)}</span>
-                {!warehouseRequired ? (
-                  <span className="text-[11px] font-normal text-slate-400">({lang === "ur" ? "شامل نہیں" : "Skipped"})</span>
-                ) : linkedWarehouses && linkedWarehouses.length > 1 ? (
-                  <span className="px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300" dir="ltr">
-                    +{linkedWarehouses.length - 1}
-                  </span>
-                ) : null}
-              </h3>
-            </div>
-            {onEditStep && (
-              <button
-                type="button"
-                onClick={() => onEditStep(5)}
-                className="text-[11px] font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline"
-              >
-                {getLabel("edit", lang)}
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("warehouse", lang)}</span>
-              <span className="font-bold text-slate-900 dark:text-white max-w-[150px] truncate">
-                {effectiveWarehouse?.warehouse_name || effectiveWarehouse?.name || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("location", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200 max-w-[150px] truncate">
-                {effectiveWarehouse?.city_name || effectiveWarehouse?.location || effectiveWarehouse?.address || effectiveWarehouse?.full_address || "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("defaultStock", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
-                {effectiveWarehouse?.is_default || effectiveWarehouse?.isPrimary ? "Yes" : "-"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("remarks", lang)}</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300 max-w-[150px] truncate">
-                {effectiveWarehouse?.description || effectiveWarehouse?.remarks || "-"}
-              </span>
-            </div>
-          </div>
-        </div>
-        )}
-
-        {/* Card 6: Audit Information */}
-        <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                <Clock className="h-3.5 w-3.5" />
-              </span>
-              <h3 className="text-xs font-bold text-slate-900 dark:text-white">
-                {getLabel("auditInformation", lang)}
-              </h3>
-            </div>
-          </div>
-
-          <div className="space-y-1.5 text-xs">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("createdBy", lang)}</span>
-              <span className="font-medium text-slate-900 dark:text-white">{auditCreatedBy}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("createdOn", lang)}</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">{displayCreatedOn}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("lastModifiedBy", lang)}</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300">{auditLastModifiedBy || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("lastModifiedOn", lang)}</span>
-              <span className="font-medium text-slate-700 dark:text-slate-300">{auditLastModifiedOn || "-"}</span>
-            </div>
-            <div className="flex items-center justify-between text-[11px] pt-1">
-              <span className="text-slate-500 dark:text-slate-400">{getLabel("status", lang)}</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 whitespace-nowrap">
-                {getLabel("inProgress", lang)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <SheetPart color="#7a5a10" icon={Clock} title={L("auditInformation")}>
+        <SheetRows rows={[row("createdBy", auditCreatedBy), row("createdOn", displayCreatedOn), row("lastModifiedBy", auditLastModifiedBy), row("lastModifiedOn", auditLastModifiedOn), row("status", L("inProgress"), true)]} />
+      </SheetPart>
     </div>
   );
 }
