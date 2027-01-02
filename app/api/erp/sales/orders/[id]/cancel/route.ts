@@ -6,7 +6,6 @@ import { requireErpSession } from "@/lib/auth/session";
 import { authorizeApiScope } from "@/lib/api/scope-middleware";
 import { writeAuditLog } from "@/lib/api/supabase";
 import { withLocalPg } from "@/lib/db/local-postgres";
-import { isLocalSalesFormData } from "@/lib/sales/local-sales-source";
 import { cancelPostedSale } from "@/lib/sales/cancel-posted-sale";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +16,7 @@ const CANCEL_ROLES = new Set(["super_admin", "business_super_admin", "country_ad
 
 /**
  * Cancel a posted Local Sales bill with a full reversal (owner rule 2-Jan-2027). Admins only; the ledger entries are reversed,
- * receipts cancelled, lot stock returned and the bill marked cancelled in one transaction. Sales Booking bills are not handled here.
+ * receipts cancelled, lot stock returned and the bill marked cancelled in one transaction. Sales Booking and Local Sales bills alike; a Stock Journal issue is refused (it needs a goods return).
  */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
@@ -32,9 +31,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       const [order] = await tx`select id, country_id, country_branch_id, city_branch_id, form_data from public.sales_orders where id = ${id}::uuid and deleted_at is null`;
       if (!order) throw new ApiClientError("Sales bill not found.", { status: 404, code: "NOT_FOUND" });
       authorizeApiScope(session, { resource: "sales", action: "delete", countryId: order.country_id, countryBranchId: order.country_branch_id, cityBranchId: order.city_branch_id });
-      if (!isLocalSalesFormData(order.form_data)) {
-        throw new ApiClientError("Only Local Sales bills can be cancelled here.", { status: 409, code: "NOT_LOCAL_SALE" });
-      }
       return cancelPostedSale(tx, { salesOrderId: id, userId: session.userId, reason });
     }));
     if (!result) throw new Error("The bill was not cancelled.");

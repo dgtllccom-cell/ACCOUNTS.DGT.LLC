@@ -51,7 +51,7 @@ export async function cancelPostedSale(tx: Tx, o: { salesOrderId: string; userId
     where sales_order_id = ${o.salesOrderId}::uuid and deleted_at is null order by created_at for update`;
   const sourced = await tx`
     select id from public.roznamcha_entries
-    where source_transaction_id = ${o.salesOrderId}::uuid and deleted_at is null and coalesce(status, '') <> 'cancelled'`;
+    where source_transaction_id = ${o.salesOrderId}::uuid and deleted_at is null and status::text is distinct from 'cancelled'`;
   const journalIds = Array.from(new Set([
     ...payments.map((p: any) => p.roznamcha_entry_id).filter(Boolean).map(String),
     ...sourced.map((r: any) => String(r.id)),
