@@ -271,7 +271,7 @@ export function AccountLiveReportPanel({
             {onEditStep && (
               <button
                 type="button"
-                onClick={() => onEditStep(1)}
+                onClick={() => onEditStep(0)}
                 className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
               >
                 {getLabel("edit", lang)}

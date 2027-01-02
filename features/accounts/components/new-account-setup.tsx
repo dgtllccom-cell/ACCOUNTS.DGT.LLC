@@ -82,6 +82,7 @@ import { localizeTerm, localizeName } from "@/lib/i18n/transliteration";
 import { getLabel } from "./translations";
 import { ShippingSectionQuestion } from "./shipping-section-question";
 import { AccountLiveReportPanel } from "./account-live-report-panel";
+import { AccountFormReview, type AccountFormScreen } from "./account-form-review";
 import { openMasterProfile } from "@/lib/reports/master-profiles";
 import { useErpScope } from "@/lib/hooks/use-erp-scope";
 import { LoginScopeBanner } from "@/components/layout/login-scope-banner";
@@ -396,7 +397,7 @@ export function NewAccountSetup({
   }, [reportRows, sidebarFilter]);
 
   // Step state (Dynamic steps matching canonical design)
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const [screen, setScreen] = useState<AccountFormScreen>("account");
 
   // Branch / Account form state (Step 1)
   const [countries, setCountries] = useState<LocationCountry[]>([]);
@@ -651,15 +652,26 @@ export function NewAccountSetup({
 
   const activeSteps = useMemo(() => activeStepDefs.map((s) => s.id), [activeStepDefs]);
 
-  /** All parts are on one page: go to one of them. */
-  const goPart = (n: 1 | 2 | 3 | 4 | 5 | 6) => { setCurrentStep(n); document.getElementById(`acct-part-${n}`)?.scrollIntoView?.({ behavior: "smooth", block: "start" }); };
+  /** The form in separate steps (owner, 2 Jan 2027): account, address and contacts, customer, linked companies/banks/warehouses, then the full View. */
+  const screens = useMemo(() => {
+    const linked = activeStepDefs.filter((d) => d.id === 3 || d.id === 4 || d.id === 5);
+    return [
+      { id: "account", title: getLabel("step1Label", lang) }, { id: "contact", title: t(lang, "apr.contact", "Contact and address") },
+      ...(activeSteps.includes(2) ? [{ id: "customer", title: getLabel("step2Label", lang) }] : []),
+      ...(linked.length ? [{ id: "linked", title: linked.map((d) => d.title).join(" · ") }] : []),
+      { id: "view", title: t(lang, "accw.full_view", "Full View and save") },
+    ] as { id: AccountFormScreen; title: string }[];
+  }, [activeStepDefs, activeSteps, lang]);
+  const screenAt = Math.max(0, screens.findIndex((x) => x.id === screen)), screenNo = (id: AccountFormScreen) => screens.findIndex((x) => x.id === id) + 1;
+  const stepsTop = useRef<HTMLDivElement>(null);
+  const goScreen = (id: AccountFormScreen) => { setScreen(id); stepsTop.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }); };
+  /** A part of the form by its number (0 = address and contacts): open the step that holds it. */
+  const goPart = (n: number) => goScreen(n === 0 ? "contact" : n === 1 ? "account" : n === 2 ? "customer" : n === 6 ? "view" : "linked");
 
-  // If currentStep becomes inactive because of dropdown change or toggles, reset to 1
+  // A step that is no longer needed (another account type, a linked master switched off) gives way to the first one
   useEffect(() => {
-    if (!activeSteps.includes(currentStep)) {
-      setCurrentStep(activeSteps[0] as 1 | 2 | 3 | 4 | 5 | 6);
-    }
-  }, [activeSteps, currentStep]);
+    if (!screens.some((x) => x.id === screen)) setScreen("account");
+  }, [screens, screen]);
 
 
   useEffect(() => {
@@ -1542,7 +1554,14 @@ export function NewAccountSetup({
   const addressGaps = !addressCountryId ? [] : ([[addressStateId, "stateProvince"], [addressCityId, "city"], [addressPostalCode.trim(), "zipPostalCode"], [fullAddress.trim(), "fullFinalAddress"]] as [string, string][]).filter(([v]) => !v).map(([, k]) => getLabel(k, lang));
   const goBack = onBack ?? (() => router.push("/dashboard/accounts"));
   const missing = [[country, "country"], [ownershipLevel === "country" || branch, "selectBranch"], [accountTitle, "accountTitle"], [subType, "subType"], [category, "category"], [accountName, "accountName"]].filter(([v]) => !v).map(([, k]) => getLabel(k as string, lang));
-  const partDone: Record<number, boolean> = { 1: readyToSave, 2: Boolean(linkedCustomerId), 3: linkedCompanies.length > 0, 4: linkedBanks.length > 0, 5: linkedWarehouses.length > 0, 6: saved };
+  const screenDone: Record<AccountFormScreen, boolean> = {
+    account: readyToSave, contact: Boolean(fullAddress.trim() && contacts.some((c) => c.value.trim())), customer: Boolean(linkedCustomerId), view: saved,
+    linked: (!activeSteps.includes(3) || linkedCompanies.length > 0) && (!activeSteps.includes(4) || linkedBanks.length > 0) && (!activeSteps.includes(5) || linkedWarehouses.length > 0),
+  };
+  const goNext = () => {
+    if (screen === "account" && missing.length) { setMessage(`${getLabel("missingFieldsPrefix", lang)}: ${missing.join(", ")}`); return; }
+    setMessage(""); goScreen(screens[Math.min(screenAt + 1, screens.length - 1)].id);
+  };
 
   useEffect(() => {
     if (!branchCode || branchCode === lastBranchCode) return;
@@ -1965,10 +1984,10 @@ export function NewAccountSetup({
         {[[t(lang, "ds.global_acct_no", "Global Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.country_acct_no", "Country Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.branch_acct_no", "Branch Account No."), t(lang, "ds.auto_on_save", "Auto on save")], [t(lang, "ds.created_on", "Created On"), new Date().toLocaleDateString(lang, { day: "2-digit", month: "short", year: "numeric" })], [t(lang, "act.status", "Status"), saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")]].map(([a, b]) => <span key={a} suppressHydrationWarning>{a} <b className="font-semibold text-[#0f1b33] dark:text-white">{b}</b></span>)}
       </p>
 
-      {/* The parts of the form; a press goes to that part */}
-      <div className="flex flex-wrap items-center gap-1.5" data-testid="account-parts">
-        {activeStepDefs.map((d, i) => { const done = partDone[d.id]; return (
-          <button key={d.id} type="button" title={d.subtitle} aria-current={currentStep === d.id ? "step" : undefined} onClick={() => goPart(d.id)} className={cn("inline-flex min-h-8 items-center gap-2 rounded-lg border px-3 text-xs font-semibold", done ? "border-[#8fcfae] bg-[#dcf5e6] text-[#0d5132]" : "border-[#c3cedd] bg-white text-[#0f1b33] hover:bg-indigo-50")}><b className="font-bold">{done ? "✓" : i + 1}</b>{d.title}</button>); })}
+      {/* The steps of the form; a press opens that step */}
+      <div ref={stepsTop} className="flex scroll-mt-16 flex-wrap items-center gap-1.5" data-testid="account-parts">
+        <ol className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0">{screens.map((x, i) => { const on = i === screenAt, done = screenDone[x.id]; return (
+          <li key={x.id}><button type="button" aria-current={on ? "step" : undefined} data-testid={`account-step-${x.id}`} onClick={() => goScreen(x.id)} className={cn("inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 text-start text-xs font-semibold", on ? "border-[#1b2f7a] bg-[#1b2f7a] text-white" : done ? "border-[#8fcfae] bg-[#dcf5e6] text-[#0d5132]" : "border-[#c3cedd] bg-white text-[#0f1b33] hover:bg-indigo-50")}><b className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold", on ? "bg-white text-[#1b2f7a]" : done ? "bg-[#0d7a3f] text-white" : "bg-[#e6ebf3] text-[#0f1b33]")}>{done && !on ? "✓" : i + 1}</b>{x.title}</button></li>); })}</ol>
         <span className="grow" />
         {!initialAccountId && (
           <VoiceFormFill
@@ -1993,7 +2012,7 @@ export function NewAccountSetup({
       </div>
 
       {/* â”€â”€ Left Column Form + Right Column Preview â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-3",screen === "view" ? "xl:grid-cols-[minmax(0,1fr)_280px]" : "xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]")}>
         {/* Left Side: Step View */}
         <div className="acct-form min-w-0 space-y-3" dir={isRtl ? "rtl" : "ltr"}>
           {loadingAccount ? (
@@ -2014,7 +2033,7 @@ export function NewAccountSetup({
               )}
           {/* Step 1: Account Info */}
           {activeSteps.includes(1) && (
-            <div id="acct-part-1" className="acct-part">
+            <div id="acct-part-1" className={cn("acct-part", screen !== "account" && "hidden")}>
               <div className="flex items-center gap-2.5 border-b pb-3">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">1</span>
                 <h2 className="text-sm font-bold text-slate-900">{getLabel("step1Label", lang)}</h2>
@@ -2740,7 +2759,18 @@ export function NewAccountSetup({
 
               </div>
 
-              {/* ── Account Address Card (Directly below Account Name) ── */}
+            </div>
+          )}
+
+          {/* Step 2: address and contacts */}
+          {activeSteps.includes(1) && (
+            <div id="acct-part-contact" className={cn("acct-part", screen !== "contact" && "hidden")}>
+              <div className="flex items-center gap-2.5 border-b pb-3">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">{screenNo("contact")}</span>
+                <h2 className="text-sm font-bold text-slate-900">{t(lang, "apr.contact", "Contact and address")}</h2>
+              </div>
+
+              {/* ── Account Address Card ── */}
               <div className="rounded-xl border border-blue-100 bg-blue-50/20 p-4 space-y-3 dark:border-blue-950 dark:bg-blue-950/10">
                 <div className="flex items-center justify-between border-b border-blue-100/70 pb-2 dark:border-blue-900/40">
                   <div className="flex items-center gap-2">
@@ -2860,116 +2890,51 @@ export function NewAccountSetup({
                 </div>
               </div>
 
-              {/* Contacts List */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <div className="flex items-center gap-2">
-                    <Phone className="h-4.5 w-4.5 text-blue-600" />
-                    <h3 className="font-semibold text-slate-800 text-sm">{getLabel("contacts", lang)}</h3>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setContacts([...contacts, { type: "Mobile", value: "" }])}
-                    className="h-7 text-xs border-blue-200 text-blue-700 hover:bg-blue-50 px-2.5 rounded-md font-semibold"
-                  >
-                    {getLabel("addContact", lang)}
-                  </Button>
-                </div>
-                <div className="space-y-3">
-                  {contacts.map((contact, idx) => {
-                    const isCustom = !["Mobile", "WhatsApp", "Email", "Landline", "Office"].includes(contact.type);
-                    return (
-                      <div key={idx} className="flex gap-2 items-end">
-                        <div className="w-1/3 space-y-1">
-                          <Label className="text-[11px] font-semibold text-slate-500">{getLabel("type", lang)}</Label>
-                          <select
-                            value={isCustom ? "Custom" : contact.type}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              const updated = [...contacts];
-                              updated[idx].type = val === "Custom" ? "Custom: " : val;
-                              setContacts(updated);
-                            }}
-                            className={selectClass() + " h-9 text-xs px-2"}
-                          >
-                            <option value="Mobile">{getLabel("mobile", lang)}</option>
-                            <option value="WhatsApp">{getLabel("whatsApp", lang)}</option>
-                            <option value="Email">{getLabel("email", lang)}</option>
-                            <option value="Landline">{getLabel("landline", lang)}</option>
-                            <option value="Office">{getLabel("office", lang)}</option>
-                            <option value="Custom">{getLabel("customType", lang)}</option>
-                          </select>
-                        </div>
-                        <div className="flex-1 space-y-1">
-                          <Label className="text-[11px] font-semibold text-slate-500">{getLabel("contactValue", lang)}</Label>
+              {/* Contacts: a small type box, a small number box with its own sign, and the + beside it */}
+              <div className="space-y-2 border-t border-[#dbe2ec] pt-3 dark:border-slate-700" data-testid="account-contacts">
+                <h3 className="m-0 flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><Phone className="h-4 w-4 text-blue-600" aria-hidden />{getLabel("contacts", lang)}</h3>
+                {contacts.map((contact, idx) => {
+                  const isCustom = !["Mobile", "WhatsApp", "Email", "Landline", "Office"].includes(contact.type), wrong = contactErrorKey(contact.type, contact.value);
+                  const Sign = contact.type === "Email" ? Mail : contact.type === "WhatsApp" ? MessageCircle : contact.type === "Office" ? Briefcase : Phone;
+                  const change = (next: { type?: string; value?: string }) => setContacts(contacts.map((c, i) => (i === idx ? { ...c, ...next } : c)));
+                  return (
+                    <div key={idx}>
+                      <div className="flex items-center gap-1.5">
+                        <select aria-label={getLabel("type", lang)} value={isCustom ? "Custom" : contact.type} onChange={(e) => change({ type: e.target.value === "Custom" ? "Custom: " : e.target.value })} className={cn(selectClass(), "!w-[7.25rem] shrink-0 px-2 text-xs")}>
+                          <option value="Mobile">{getLabel("mobile", lang)}</option>
+                          <option value="WhatsApp">{getLabel("whatsApp", lang)}</option>
+                          <option value="Email">{getLabel("email", lang)}</option>
+                          <option value="Landline">{getLabel("landline", lang)}</option>
+                          <option value="Office">{getLabel("office", lang)}</option>
+                          <option value="Custom">{getLabel("customType", lang)}</option>
+                        </select>
+                        <span dir="ltr" className="relative block min-w-0 max-w-[16rem] flex-1">
+                          <Sign className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#45536b] dark:text-slate-300" aria-hidden />
                           <Input
                             dir="ltr"
+                            aria-label={getLabel("contactValue", lang)}
                             value={contact.value}
-                            onChange={(e) => {
-                              const updated = [...contacts];
-                              updated[idx].value = normalizeContactInput(contact.type, e.target.value);
-                              setContacts(updated);
-                            }}
-                            placeholder={
-                              contact.type === "Email"
-                                ? "email@example.com"
-                                : contact.type === "WhatsApp"
-                                ? "+00 000 0000000"
-                                : getLabel("contactNumber", lang)
-                            }
-                            className={`h-9 text-xs font-mono text-left ${contactErrorKey(contact.type, contact.value) ? "border-rose-400 focus-visible:ring-rose-400" : ""}`}
+                            onChange={(e) => change({ value: normalizeContactInput(contact.type, e.target.value) })}
+                            placeholder={contact.type === "Email" ? "email@example.com" : contact.type === "WhatsApp" ? "+00 000 0000000" : getLabel("contactNumber", lang)}
+                            className={cn("!pl-8 text-left text-xs", wrong && "border-rose-400 focus-visible:ring-rose-400")}
                           />
-                          {contactErrorKey(contact.type, contact.value) && (
-                            <p className="text-[11px] font-semibold text-rose-500">{getLabel(contactErrorKey(contact.type, contact.value)!, lang)}</p>
-                          )}
-                        </div>
-                        {contacts.length > 1 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              const updated = contacts.filter((_, i) => i !== idx);
-                              setContacts(updated);
-                            }}
-                            className="h-9 w-9 text-rose-600 hover:bg-rose-50 rounded-lg flex items-center justify-center shrink-0"
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        )}
+                        </span>
+                        {contacts.length > 1 && <button type="button" aria-label={t(lang, "common.remove", "Remove")} title={t(lang, "common.remove", "Remove")} onClick={() => setContacts(contacts.filter((_, i) => i !== idx))} className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-[#e3b4b0] text-[#b42318] hover:bg-rose-50"><X className="h-4 w-4" aria-hidden /></button>}
+                        {idx === contacts.length - 1 && <button type="button" aria-label={getLabel("addContact", lang)} title={getLabel("addContact", lang)} onClick={() => setContacts([...contacts, { type: "Mobile", value: "" }])} className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-[#8fa6d8] bg-[#eef2fb] text-[#1b2f7a] hover:bg-[#dfe7f8]"><Plus className="h-4 w-4" aria-hidden /></button>}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button type="button" variant="outline" size="sm" onClick={goBack} data-testid="form-back" className="h-10 rounded-xl px-4 text-xs font-bold">
-                  <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{t(lang, "common.back", "Back")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void saveEntry(false, true)}
-                  disabled={saving || Boolean(initialAccountId)}
-                  data-testid="save-as-draft"
-                  className="font-bold text-xs h-10 px-4 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
-                >
-                  <Save className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
-                  {getLabel("saveAsDraft", lang) || "Save as Draft"}
-                </Button>
+                      {wrong && <p className="m-0 mt-1 text-[11px] font-semibold text-rose-600">{getLabel(wrong, lang)}</p>}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
           {/* Step 2: Customer Details — Master Form Picker */}
           {activeSteps.includes(2) && (
-            <div id="acct-part-2" className="acct-part">
+            <div id="acct-part-2" className={cn("acct-part", screen !== "customer" && "hidden")}>
               <div className="flex items-center gap-2.5 border-b pb-3">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">{activeSteps.indexOf(2) + 1}</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-600">{screenNo("customer")}</span>
                 <h2 className="text-sm font-bold text-slate-900">{getLabel("step2Label", lang)}</h2>
               </div>
 
@@ -3034,9 +2999,9 @@ export function NewAccountSetup({
 
           {/* Step 3: Company Details — Canonical Multi-Company */}
           {activeSteps.includes(3) && (
-            <div id="acct-part-3" className="acct-part">
+            <div id="acct-part-3" className={cn("acct-part", screen !== "linked" && "hidden")}>
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white shadow-xs">{activeSteps.indexOf(3) + 1}</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white shadow-xs">{screenNo("linked")}</span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
                     {getLabel("step3Label", lang)}
@@ -3250,9 +3215,9 @@ export function NewAccountSetup({
 
           {/* Step 4: Bank Details — Canonical Multi-Bank */}
           {activeSteps.includes(4) && (
-            <div id="acct-part-4" className="acct-part">
+            <div id="acct-part-4" className={cn("acct-part", screen !== "linked" && "hidden")}>
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-black text-white shadow-xs">{activeSteps.indexOf(4) + 1}</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-xs font-black text-white shadow-xs">{screenNo("linked")}</span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
                     {getLabel("step4Label", lang)}
@@ -3469,9 +3434,9 @@ export function NewAccountSetup({
 
           {/* Step 5: Warehouse Allocation (Canonical Multi-Warehouse) */}
           {activeSteps.includes(5) && (
-            <div id="acct-part-5" className="acct-part">
+            <div id="acct-part-5" className={cn("acct-part", screen !== "linked" && "hidden")}>
               <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white shadow-xs">{activeSteps.indexOf(5) + 1}</span>
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-purple-600 text-xs font-black text-white shadow-xs">{screenNo("linked")}</span>
                 <div>
                   <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
                     {getLabel("step5Label", lang)}
@@ -3644,204 +3609,44 @@ export function NewAccountSetup({
             </div>
           )}
 
-          {/* Step 6: Review & Save (Includes Full Verification & Save) */}
-          {activeSteps.includes(6) && (
-            <div id="acct-part-6" className="acct-part">
-              <div className="flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-black text-white shadow-xs">
-                  {activeStepDefs.length}
-                </span>
-                <div>
-                  <h2 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                    {getLabel("step6Label", lang)}
-                  </h2>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {lang === "ur" ? "اکاؤنٹ تفصیلات کا حتمی جائزہ اور توثیق" : "Final account review, master verification and ledger activation"}
-                  </p>
-                </div>
-              </div>
-
-              {/* 2-Column Summary Cards */}
-              <div className="grid gap-4 md:grid-cols-2 text-xs">
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 p-4 space-y-2">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200/60 dark:border-slate-800 pb-1.5 flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                    {getLabel("branchDetails", lang)}
-                  </h3>
-                  <div><b>{getLabel("company", lang)}:</b> {branchInfo?.company || "-"}</div>
-                  <div><b>{getLabel("branchName", lang)}:</b> {ownershipLevel === "country" ? `${selectedCountry?.name || "Country"} (${getLabel("countryLevel", lang)})` : branchType === "Main" ? selectedBranchName(mainBranches, branch) : selectedCityBranchName(cityBranches, branch)}</div>
-                  <div><b>{getLabel("branchCode", lang)}:</b> {branchInfo?.code || "-"}</div>
-                  <div><b>{getLabel("country", lang)}:</b> {selectedCountry?.name || "-"}</div>
-                  <div><b>{getLabel("branchType", lang)}:</b> {branchType || "-"}</div>
-                  <div><b>{getLabel("currency", lang)}:</b> {branchInfo?.currency || selectedCountry?.currency_code || "AED"}</div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 p-4 space-y-2">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200/60 dark:border-slate-800 pb-1.5 flex items-center gap-1.5">
-                    <Briefcase className="h-3.5 w-3.5 text-blue-600" />
-                    {getLabel("accountInfo", lang)}
-                  </h3>
-                  <div><b>{getLabel("accountTitle", lang)}:</b> {accountTitle || "-"}</div>
-                  <div><b>{getLabel("subType", lang)}:</b> {subType || "-"}</div>
-                  <div><b>{getLabel("category", lang)}:</b> {category || "-"}</div>
-                  <div><b>{getLabel("accountCodeAuto", lang)}:</b> {accountCode || "AUTO"}</div>
-                  <div><b>{getLabel("accountName", lang)}:</b> {accountName || "-"}</div>
-                  <div><b>{getLabel("manualReference", lang)}:</b> <span dir="ltr" className="font-mono font-medium">{manualReferenceNumber || "-"}</span></div>
-                </div>
-              </div>
-
-              {/* Linked Masters & Inter-Country Summary */}
-              {(linkedCustomerId || linkedCompanies.length > 0 || linkedCompanyId || linkedBanks.length > 0 || linkedBankId || linkedShippingLineId || linkedCountries.length > 0) && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 p-4 text-xs space-y-3">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200/60 dark:border-slate-800 pb-1.5 flex items-center gap-1.5">
-                    <Building2 className="h-3.5 w-3.5 text-blue-600" />
-                    {getLabel("linkedMasterRecords", lang)}
-                  </h3>
-                  {linkedCustomerId && <div><b>{getLabel("linkedCustomer", lang)}:</b> {linkedCustomerName} <span className="text-slate-400 font-mono">({linkedCustomerId})</span></div>}
-                  
-                  {/* Linked Companies */}
-                  {linkedCompanies.length > 0 ? (
-                    <div>
-                      <b>{getLabel("linkedCompaniesTitle", lang)} ({linkedCompanies.length}):</b>
-                      <div className="flex flex-wrap gap-1.5 mt-1">
-                        {linkedCompanies.map((c) => (
-                          <span key={c.id} className="inline-flex items-center gap-1 rounded-lg bg-blue-50 dark:bg-blue-950 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800 whitespace-nowrap">
-                            {c.isPrimary && <span className="text-blue-600 font-bold">★</span>}
-                            <span>{c.name}</span>
-                            {c.country && <span className="text-[11px] text-blue-500 font-normal">({c.country})</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : linkedCompanyId ? (
-                    <div><b>{getLabel("linkedCompany", lang)}:</b> {linkedCompanyName} <span className="text-slate-400 font-mono">({linkedCompanyId})</span></div>
-                  ) : null}
-
-                  {/* Linked Banks */}
-                  {linkedBanks.length > 0 ? (
-                    <div>
-                      <b>{getLabel("linkedBanksTitle", lang)} ({linkedBanks.length}):</b>
-                      <div className="flex flex-wrap gap-1.5 mt-1">
-                        {linkedBanks.map((b) => (
-                          <span key={b.id} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 whitespace-nowrap">
-                            {b.isPrimary && <span className="text-emerald-600 font-bold">★</span>}
-                            <span>{b.name}</span>
-                            {b.branchName && <span className="text-[11px] text-emerald-600 font-normal">• {b.branchName}</span>}
-                            {b.accountNumber && <span className="text-[11px] font-mono text-emerald-600 font-normal">• {b.accountNumber}</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : linkedBankId ? (
-                    <div><b>{getLabel("linkedBank", lang)}:</b> {linkedBankName} <span className="text-slate-400 font-mono">({linkedBankId})</span></div>
-                  ) : null}
-
-                  {linkedShippingLineId && (
-                    <div>
-                      <b>{getLabel("shippingLineCarrier", lang)}:</b> {shippingLineDetail?.name || linkedShippingLineName}
-                      {shippingLineDetail?.shipping_line_code && (
-                        <span className="text-slate-400 font-mono ml-1">({shippingLineDetail.shipping_line_code})</span>
-                      )}
-                    </div>
-                  )}
-                  {linkedCountries.length > 0 && (
-                    <div className="pt-1">
-                      <b className="block mb-1">{getLabel("linkedCountriesTitle", lang)}:</b>
-                      <div className="flex flex-wrap gap-1">
-                        {linkedCountries.map((cId) => {
-                          const matched = countries.find((c) => c.id === cId);
-                          return (
-                            <span key={cId} className="inline-flex items-center gap-1 rounded bg-emerald-100 dark:bg-emerald-950 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
-                              {localizeTerm(matched?.name || cId, lang)} ({matched?.iso2 || "-"})
-                            </span>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Linked Warehouses Summary (Canonical Multi-Warehouse) */}
-              {(linkedWarehouses.length > 0 || linkedWarehouseId) && (
-                <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 p-4 text-xs space-y-2">
-                  <h3 className="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200/60 dark:border-slate-800 pb-1.5 flex items-center gap-1.5">
-                    <Warehouse className="h-3.5 w-3.5 text-purple-600" />
-                    {getLabel("linkedWarehousesTitle", lang)} ({linkedWarehouses.length || 1})
-                  </h3>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {linkedWarehouses.length > 0 ? (
-                      linkedWarehouses.map((wh) => (
-                        <span
-                          key={wh.id}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 text-xs font-medium"
-                        >
-                          {wh.isPrimary && <span className="text-purple-600 font-bold">★</span>}
-                          <span>{wh.name}</span>
-                          {wh.code && <span className="font-mono text-[11px] text-purple-500">({wh.code})</span>}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200 text-xs font-medium">
-                        ★ {warehouseDetail?.name || "Warehouse"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {message && (
-                <div className={saved
-                  ? "rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800"
-                  : "rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800"
-                }>
-                  {message}
-                </div>
-              )}
-
-              {!readyToSave && !message && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs font-medium text-amber-800 flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span>
-                    {!country ? getLabel("countryRequired", lang) || "Country is required." :
-                     (ownershipLevel !== "country" && !branch) ? getLabel("branchRequired", lang) || "Branch is required." :
-                     !category ? getLabel("categoryRequired", lang) || "Category is required." :
-                     !accountName.trim() ? getLabel("accountNameRequired", lang) || "Account Name is required." :
-                     getLabel("completeRequiredFields", lang) || "Please fill all required fields before saving."}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex items-center justify-end pt-1">
-                <Button
-                  type="button"
-                  size="default"
-                  onClick={() => void saveEntry(false, Boolean(initialDraftId), Boolean(initialDraftId))}
-                  disabled={saving}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-6 h-10 font-bold tracking-wide rounded-xl shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>{getLabel("saving", lang)}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4" />
-                      <span>{initialDraftId ? t(lang, "accw.correct", "Correct, accept") : initialAccountId ? getLabel("updateAccount", lang) : getLabel("createSaveAccount", lang)}</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
+          {/* Last step: the full View of everything that was filled */}
+          {screen === "view" && (
+            <AccountFormReview
+              lang={lang}
+              account={{ name: accountName, code: accountCode || getLabel("generatedOnSave", lang), globalNo: globalAccountNumber || getLabel("generatedOnSave", lang), manualNo: manualReferenceNumber, title: accountTitle, type: subType, category, currency: branchInfo?.currency || selectedCountry?.currency_code || "", className: accountClass }}
+              branch={{ country: selectedCountry?.name ?? "", kind: ownershipLevel === "country" ? getLabel("countryLevel", lang) : localizedOption(branchType, lang), name: ownershipLevel === "country" ? selectedCountry?.name ?? "" : !branch ? "" : branchType === "Main" ? selectedBranchName(mainBranches, branch) : selectedCityBranchName(cityBranches, branch), code: branchInfo?.code ?? "", company: branchInfo?.company ?? "" }}
+              address={{ country: addressCountries.find((c) => c.id === addressCountryId)?.name ?? "", state: addressStates.find((x) => x.id === addressStateId)?.name ?? "", city: addressCities.find((x) => x.id === addressCityId)?.name ?? "", postal: addressPostalCode, full: fullAddress }}
+              contacts={contacts}
+              customer={linkedCustomerId ? customerDetail ?? { customer_name: linkedCustomerName } : null}
+              companies={linkedCompanies.length || !linkedCompanyId ? linkedCompanies : [{ id: linkedCompanyId, name: linkedCompanyName }]}
+              banks={linkedBanks.length || !linkedBankId ? linkedBanks : [{ id: linkedBankId, name: linkedBankName }]}
+              warehouses={linkedWarehouses.length || !linkedWarehouseId ? linkedWarehouses : [{ id: linkedWarehouseId, name: warehouseDetail?.name ?? "" }]}
+              countries={linkedCountries.map((id) => countries.find((c) => c.id === id)?.name ?? "").filter(Boolean)}
+              shippingLine={linkedShippingLineId ? shippingLineDetail?.name || linkedShippingLineName : ""}
+              show={{ customer: activeSteps.includes(2), companies: activeSteps.includes(3), banks: activeSteps.includes(4), warehouses: activeSteps.includes(5) }}
+              statusText={saved ? t(lang, "god.active", "Active") : t(lang, "ds.in_progress", "In Progress")}
+              onEdit={goScreen}
+            />
           )}
+
+          {/* Back, draft and next: the same row under every step */}
+          <div className="flex flex-wrap items-center gap-2" data-testid="account-step-nav">
+            <Button type="button" variant="outline" size="sm" onClick={() => (screenAt ? goScreen(screens[screenAt - 1].id) : goBack())} data-testid="form-back" className="h-10 rounded-lg bg-white px-4 text-xs font-bold">
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5 rtl:rotate-180" aria-hidden />{t(lang, "common.back", "Back")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => void saveEntry(false, true)} disabled={saving || Boolean(initialAccountId)} data-testid="save-as-draft" className="h-10 rounded-lg bg-white px-4 text-xs font-bold">
+              <Save className="me-1.5 h-3.5 w-3.5 text-slate-500" aria-hidden />{getLabel("saveAsDraft", lang)}
+            </Button>
+            {screen !== "view" && <button type="button" data-testid="form-next" onClick={goNext} className="ms-auto inline-flex h-10 items-center gap-2 rounded-lg bg-[#1b2f7a] px-6 text-sm font-bold text-white hover:bg-[#2a43a5]">{getLabel("next", lang)}<ArrowLeft className="h-4 w-4 rotate-180 rtl:rotate-0" aria-hidden /></button>}
+          </div>
             </>
           )}
         </div>
 
         {/* Right Side: High-fidelity Live Report Preview */}
         <div className="min-w-0 h-fit space-y-3 xl:sticky xl:top-2" dir={isRtl ? "rtl" : "ltr"}>
-          <section className="rounded-[11px] bg-[#0b2a57] p-3.5 text-[13px] text-white" data-testid="account-save-box">
+          {/* Saving is done from the full View; a saved account or a kept form can be saved from any step */}
+          {screen === "view" || initialAccountId || initialDraftId ? <section className="rounded-[11px] bg-[#0b2a57] p-3.5 text-[13px] text-white" data-testid="account-save-box">
             <h3 className="m-0 text-center text-[17px] font-bold leading-6 text-white [overflow-wrap:anywhere]"><bdi>{accountName || getLabel("accountName", lang)}</bdi></h3>
             <div className="mt-2 grid gap-x-5 sm:grid-cols-2">
               {[[getLabel("country", lang), selectedCountry ? localizeTerm(selectedCountry.name, lang) : ""], [getLabel("branchName", lang), ownershipLevel === "country" ? getLabel("countryLevel", lang) : branchInfo?.city || (branchType === "Main" ? selectedBranchName(mainBranches, branch) : "")], [getLabel("currency", lang), branchInfo?.currency || selectedCountry?.currency_code || ""], [getLabel("manualReference", lang), manualReferenceNumber]].map(([a, b]) => <div key={a} className="flex justify-between gap-3 border-b border-[#24457a] py-1"><span className="text-[#c9d5e8]">{a}</span><b className="text-end font-semibold [overflow-wrap:anywhere]"><bdi>{b || "—"}</bdi></b></div>)}
@@ -3857,8 +3662,8 @@ export function NewAccountSetup({
             {initialAccountId ? null : <button type="button" data-testid="save-for-acceptance" onClick={() => void saveEntry(true)} disabled={!readyToSave || saving} className="mt-2 h-10 w-full rounded-lg border border-[#ffb4ad] bg-[#b42318] text-sm font-bold text-white hover:bg-[#8f1c13] disabled:cursor-default disabled:border-transparent disabled:bg-[#3a5580] disabled:text-[#c9d5e8]">{t(lang, "accw.send", "Save for acceptance (red)")}</button>}
             </>}
             <button type="button" data-testid="save-box-back" onClick={goBack} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-white text-sm font-bold text-[#0b2a57] hover:bg-slate-100"><ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden />{t(lang, "common.back", "Back")}</button>
-          </section>
-          <AccountLiveReportPanel
+          </section> : null}
+          {screen !== "view" && <AccountLiveReportPanel
             accountName={accountName}
             lang={lang}
             accountCode={accountCode || (branchInfo || selectedCountry ? (generatedPreviewCode.endsWith("-001") ? generatedPreviewCode : `${generatedPreviewCode}-001`) : "AUTO")}
@@ -3924,9 +3729,9 @@ export function NewAccountSetup({
               window.open(`https://wa.me/?text=${text}`, "_blank");
             }}
             onEditStep={(step) => {
-              goPart(step as 1 | 2 | 3 | 4 | 5 | 6);
+              goPart(step);
             }}
-          />
+          />}
         </div>
       </div>
 

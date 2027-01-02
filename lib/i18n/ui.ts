@@ -2,6 +2,7 @@ import type { SupportedLanguage } from "@/lib/i18n/languages";
 import { translateHeader, registerUiDictionaryFallback } from "@/lib/i18n/table-headers";
 
 export type UiKey =
+  | "accw.full_view"
   | "pjy.not_loaded"
   | "pjy.on_the_way"
   | "pjy.arrived"
@@ -23549,6 +23550,7 @@ export type UiKey =
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "accw.full_view": "Full View and save",
   "pjy.not_loaded": "Not loaded yet",
   "pjy.on_the_way": "On the way",
   "pjy.arrived": "Arrived",
@@ -61605,6 +61607,7 @@ const en: Dict = {
 
 const ur: Dict = {
   ...en,
+  "accw.full_view": "مکمل ویو اور محفوظ",
   "pjy.not_loaded": "ابھی لوڈ نہیں ہوا",
   "pjy.on_the_way": "راستے میں",
   "pjy.arrived": "پہنچ گیا",
@@ -99628,6 +99631,7 @@ const ur: Dict = {
 
 const ar: Dict = {
   ...en,
+  "accw.full_view": "العرض الكامل والحفظ",
   "pjy.not_loaded": "لم يُحمّل بعد",
   "pjy.on_the_way": "في الطريق",
   "pjy.arrived": "وصل",
@@ -137652,6 +137656,7 @@ const ar: Dict = {
 
 const fa: Dict = {
   ...en,
+  "accw.full_view": "نمای کامل و ذخیره",
   "pjy.not_loaded": "هنوز بارگیری نشده",
   "pjy.on_the_way": "در راه",
   "pjy.arrived": "رسیده",
@@ -175675,6 +175680,7 @@ const fa: Dict = {
 
 const ps: Dict = {
   ...en,
+  "accw.full_view": "بشپړ لید او خوندي کول",
   "pjy.not_loaded": "لا بار شوی نه دی",
   "pjy.on_the_way": "په لاره کې",
   "pjy.arrived": "رارسېدلی",
