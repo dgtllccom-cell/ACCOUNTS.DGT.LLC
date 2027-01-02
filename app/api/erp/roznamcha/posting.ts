@@ -586,12 +586,15 @@ async function postRoznamchaWithErpSessionPg(sql: any, input: {
       operationalDomain = shippingOnlySession ? "shipping" : requested === "shipping" || requested === "business" ? requested : "business";
     }
   }
-  // Investment accounts take postings from both domains: the entry keeps the domain of the branch it was posted FROM.
+  // Investment accounts, and accounts of another branch, take postings from both domains: the entry keeps the domain of the branch it
+  // was posted FROM, so it stands in that branch's own Roznamcha. The account's owner sees it in the account's ledger.
   if ((body.cityBranchId || body.countryBranchId) && body.lines?.some((l) => l.ledgerId)) {
     const source = await sql`
       select coalesce((select operational_domain from public.city_branches where id = ${body.cityBranchId ?? null}),
                       (select operational_domain from public.country_branches where id = ${body.countryBranchId ?? null})) as domain
-      where exists (select 1 from public.ledgers l where l.id = any(${body.lines.map((l) => l.ledgerId).filter(Boolean)}::uuid[]) and public.is_investment_account(l.enterprise_account_id))
+      where exists (select 1 from public.ledgers l where l.id = any(${body.lines.map((l) => l.ledgerId).filter(Boolean)}::uuid[]) and (
+        public.is_investment_account(l.enterprise_account_id)
+        or (l.city_branch_id is not null and l.city_branch_id <> ${body.cityBranchId ?? null}::uuid)))
     `;
     if (source[0]?.domain === "business" || source[0]?.domain === "shipping") operationalDomain = source[0].domain;
   }
@@ -739,12 +742,7 @@ async function postRoznamchaEntryAtomically(sql: any, ctx: {
         throw new Error("The selected account does not belong to the posting branch. (Missing permission: cross_branch_payment:post)");
       }
 
-      const domains: string[] = input.session?.operationalDomains ?? ["business"];
-      const isShippingOnly = !input.session?.isSuperAdmin && domains.length === 1 && domains[0] === "shipping";
-      if (isShippingOnly) {
-        throw new Error("Cross-branch customer payments are restricted to authorized Business users.");
-      }
-
+      // Owner rule 2-Jan-2027: inside one country a Shipping Line login may post on a Business account and the other way round.
       const effectiveEntryCountryId = effectiveCountryId || (ledger.country_id as string | null);
       if (ledger.country_id && effectiveEntryCountryId && ledger.country_id !== effectiveEntryCountryId) {
         throw new Error("Cross-country payment is strictly prohibited. Both branches must belong to the same country.");
@@ -1074,12 +1072,7 @@ async function postRoznamchaWithErpSessionSupabase(input: {
         throw new Error("The selected account does not belong to the posting branch. (Missing permission: cross_branch_payment:post)");
       }
 
-      const domains: string[] = input.session?.operationalDomains ?? ["business"];
-      const isShippingOnly = !input.session?.isSuperAdmin && domains.length === 1 && domains[0] === "shipping";
-      if (isShippingOnly) {
-        throw new Error("Cross-branch customer payments are restricted to authorized Business users.");
-      }
-
+      // Owner rule 2-Jan-2027: inside one country a Shipping Line login may post on a Business account and the other way round.
       const effectiveEntryCountryId = effectiveCountryId || (ledger.country_id as string | null);
       if (ledger.country_id && effectiveEntryCountryId && ledger.country_id !== effectiveEntryCountryId) {
         throw new Error("Cross-country payment is strictly prohibited. Both branches must belong to the same country.");

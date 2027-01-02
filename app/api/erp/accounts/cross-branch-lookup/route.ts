@@ -3,7 +3,6 @@ import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { hasRolePermission, ErpPermissionError } from "@/lib/permissions/middleware";
 import { withReadPg } from "@/lib/db/local-postgres";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getRequestLanguage } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +25,8 @@ export type RestrictedCrossBranchAccount = {
   owningBranchName: string | null;
   owningBranchCode: string | null;
   cityName: string | null;
+  /** "business" | "shipping" | "both": shown so that the user knows whose account it is */
+  operationalDomain: string;
   ledgerId: string | null;
   ledgerCode: string | null;
   ledgerName: string | null;
@@ -38,23 +39,16 @@ export async function GET(request: NextRequest) {
   try {
     const session = await requireErpSession();
 
-    // 1. Business Domain Enforcement
-    // Cross-branch recipient lookup is restricted to authorized Business users.
-    // Shipping-only accounts are strictly forbidden.
-    const domains = session.operationalDomains ?? ["business"];
-    const isShippingOnly = !session.isSuperAdmin && domains.length === 1 && domains[0] === "shipping";
-    if (isShippingOnly) {
-      throw new ErpPermissionError(
-        "Cross-branch account lookup is restricted to authorized Business users. Shipping-only accounts are not permitted."
-      );
-    }
+    // 1. Owner rule 2-Jan-2027: Business and Shipping Line share their accounts inside one country. A Shipping Line branch may post on a
+    // Business account and a Business branch on a Shipping Line account; only the identity is shown here, never the ledger or balance.
 
     // 2. Explicit Permission Check
     // Explicit permission separate from general ledger-read access.
     const hasLookupPermission =
       session.isSuperAdmin ||
       hasRolePermission(session, "cross_branch_payment", "lookup") ||
-      hasRolePermission(session, "accounts", "cross_branch_lookup");
+      hasRolePermission(session, "accounts", "cross_branch_lookup") ||
+      hasRolePermission(session, "roznamcha", "post_cross_branch");
 
     if (!hasLookupPermission) {
       throw new ErpPermissionError(
@@ -107,6 +101,7 @@ export async function GET(request: NextRequest) {
           ea.country_id,
           ea.country_branch_id,
           ea.city_branch_id,
+          coalesce(ea.operational_domain, 'business') as operational_domain,
           co.name as country_name,
           coalesce(cb.name, mb.name, 'Main Branch') as owning_branch_name,
           coalesce(cb.code, mb.code, '') as owning_branch_code,
@@ -114,7 +109,7 @@ export async function GET(request: NextRequest) {
           l.id as ledger_id,
           l.code as ledger_code,
           l.name as ledger_name,
-          c.full_name as customer_name
+          c.customer_name as customer_name
         from public.enterprise_accounts ea
         left join public.ledgers l on l.enterprise_account_id = ea.id and l.deleted_at is null and l.is_active is not false
         left join public.city_branches cb on cb.id = ea.city_branch_id and cb.deleted_at is null
@@ -122,66 +117,25 @@ export async function GET(request: NextRequest) {
         left join public.countries co on co.id = ea.country_id
         left join public.customers c on c.id = ea.customer_id and c.deleted_at is null
         where ea.deleted_at is null
-          and ea.is_active is not false
+          and ea.status = 'active'
           -- Investment accounts are offered only on their own page, by posting grant
           and not public.is_investment_account(ea.id)
           and ea.country_id = ${effectiveCountryId}::uuid
-          and coalesce(ea.operational_domain, 'business') in ('business', 'both')
           and (
             ea.code ilike ${likeValue}
             or ea.name ilike ${likeValue}
             or ea.account_number ilike ${likeValue}
             or ea.manual_reference_number ilike ${likeValue}
             or ea.customer_number ilike ${likeValue}
-            or c.full_name ilike ${likeValue}
+            or c.customer_name ilike ${likeValue}
           )
         order by ea.name asc
         limit 50
       `;
     });
 
-    let records: any[] = rows ?? [];
-
-    if (!records.length) {
-      // Fallback via Supabase admin if pg read yielded nothing
-      const admin = createSupabaseAdminClient() as any;
-      const { data } = await admin
-        .from("enterprise_accounts")
-        .select(`
-          id, code, name, account_number, manual_reference_number, customer_number, currency,
-          country_id, country_branch_id, city_branch_id,
-          countries(name),
-          city_branches(name, code, city_name),
-          country_branches(name, code),
-          ledgers(id, code, name),
-          customers(full_name)
-        `)
-        .eq("country_id", effectiveCountryId)
-        .is("deleted_at", null)
-        .or(`code.ilike.%${q}%,name.ilike.%${q}%,account_number.ilike.%${q}%,manual_reference_number.ilike.%${q}%,customer_number.ilike.%${q}%`)
-        .limit(50);
-
-      records = (data || []).map((row: any) => ({
-        id: row.id,
-        code: row.code,
-        name: row.name,
-        account_number: row.account_number,
-        manual_reference_number: row.manual_reference_number,
-        customer_number: row.customer_number,
-        currency: row.currency,
-        country_id: row.country_id,
-        country_branch_id: row.country_branch_id,
-        city_branch_id: row.city_branch_id,
-        country_name: row.countries?.name || null,
-        owning_branch_name: row.city_branches?.name || row.country_branches?.name || null,
-        owning_branch_code: row.city_branches?.code || row.country_branches?.code || null,
-        city_name: row.city_branches?.city_name || null,
-        ledger_id: row.ledgers?.[0]?.id || null,
-        ledger_code: row.ledgers?.[0]?.code || null,
-        ledger_name: row.ledgers?.[0]?.name || null,
-        customer_name: row.customers?.full_name || null
-      }));
-    }
+    // without the database connection the investment rule cannot be checked, so nothing is offered
+    const records: any[] = rows ?? [];
 
     // Format restricted account projection: balance, ledger history, transactions and reports are strictly excluded
     const accounts: RestrictedCrossBranchAccount[] = records.map((r: any) => {
@@ -211,6 +165,7 @@ export async function GET(request: NextRequest) {
         owningBranchName: r.owning_branch_name || "Unknown Branch",
         owningBranchCode: r.owning_branch_code,
         cityName: r.city_name,
+        operationalDomain: r.operational_domain ?? "business",
         ledgerId: r.ledger_id,
         ledgerCode: r.ledger_code,
         ledgerName: r.ledger_name,
