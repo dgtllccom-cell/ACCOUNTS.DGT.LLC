@@ -1,5 +1,4 @@
-import { t } from "@/lib/i18n/ui";
-import { getRequestLanguage } from "@/lib/i18n/server";
+import { typeToConfirmMessage } from "@/lib/channels/confirmation-message";
 import { typedMatches } from "@/lib/channels/typed-confirmation";
 import { smtpRelayFor } from "@/lib/email/smtp-relay";
 import { ensureDgtMailProvider } from "@/lib/email/ensure-dgt-mail-provider";
@@ -424,7 +423,7 @@ export async function DELETE(request: NextRequest) {
     const { data: existing } = await admin.from("erp_email_accounts").select("id, email_address").eq("id", id).is("deleted_at", null).maybeSingle();
     if (!existing) return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
     if (!typedMatches(existing.email_address, new URL(request.url).searchParams.get("confirm"))) {
-      return NextResponse.json({ error: t(await getRequestLanguage(), "guard.type_to_confirm", "To remove it, type this exactly:") }, { status: 422 });
+      return NextResponse.json({ error: await typeToConfirmMessage() }, { status: 422 });
     }
 
     const { error } = await admin

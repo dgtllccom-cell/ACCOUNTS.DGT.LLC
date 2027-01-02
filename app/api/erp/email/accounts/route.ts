@@ -1,5 +1,4 @@
-import { t } from "@/lib/i18n/ui";
-import { getRequestLanguage } from "@/lib/i18n/server";
+import { typeToConfirmMessage } from "@/lib/channels/confirmation-message";
 import { typedMatches } from "@/lib/channels/typed-confirmation";
 import { canAccessScopedMailbox, mailboxOrganization } from "@/lib/email/mailbox-scope";
 import { NextRequest, NextResponse } from "next/server";
@@ -322,7 +321,7 @@ export async function DELETE(request: NextRequest) {
     const admin = createSupabaseAdminClient() as any;
     const { data: account } = await admin.from("erp_email_accounts").select("email_address").eq("id", id).is("deleted_at", null).maybeSingle();
     if (!typedMatches(account?.email_address, searchParams.get("confirm"))) {
-      return NextResponse.json({ ok: false, error: { code: "CONFIRMATION_NEEDED", message: t(await getRequestLanguage(), "guard.type_to_confirm", "To remove it, type this exactly:") } }, { status: 422 });
+      return NextResponse.json({ ok: false, error: { code: "CONFIRMATION_NEEDED", message: await typeToConfirmMessage() } }, { status: 422 });
     }
     const { error } = await admin
       .from("erp_email_accounts")

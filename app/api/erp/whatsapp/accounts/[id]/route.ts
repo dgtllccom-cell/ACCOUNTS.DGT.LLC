@@ -1,5 +1,4 @@
-import { t } from "@/lib/i18n/ui";
-import { getRequestLanguage } from "@/lib/i18n/server";
+import { typeToConfirmMessage } from "@/lib/channels/confirmation-message";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError, apiOk, handleApiError } from "@/lib/api/response";
@@ -75,7 +74,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
     const { data: account } = await supabase.from("whatsapp_accounts").select("id, phone_number, display_name").eq("id", id).is("deleted_at", null).maybeSingle();
     if (!account) return apiError("NOT_FOUND", "This number is not connected", 404);
     if (!typedMatches(account.phone_number, request.nextUrl.searchParams.get("confirm"))) {
-      return apiError("CONFIRMATION_NEEDED", t(await getRequestLanguage(), "guard.type_to_confirm", "To remove it, type this exactly:"), 422);
+      return apiError("CONFIRMATION_NEEDED", await typeToConfirmMessage(), 422);
     }
 
     const { error } = await supabase.from("whatsapp_accounts").update({ deleted_at: new Date().toISOString(), is_active: false }).eq("id", id);
