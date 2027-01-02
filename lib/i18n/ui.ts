@@ -13317,7 +13317,7 @@ export type UiKey =
   | "asr.col_branch_serial" | "asr.col_category" | "asr.col_country_serial" | "asr.col_current_balance"
   | "asr.col_customer_account" | "asr.col_manual_ref" | "asr.col_opening_credit" | "asr.col_opening_debit"
   | "asr.col_owner" | "asr.col_parent_account" | "asr.col_sad_code" | "asr.countries" | "asr.country"
-  | "accw.waiting" | "accw.hint" | "accw.prepared_by" | "accw.accept" | "accw.reject" | "accw.edit" | "accw.accepted" | "accw.rejected" | "accw.confirm_reject" | "accw.in_chain" | "accw.no_right" | "accw.send" | "accw.failed" | "accw.keep" | "accw.address_gaps" | "accw.filled_form" | "accw.table_title" | "accw.none" | "accw.tick_all" | "accw.name" | "accw.check" | "accw.place" | "accw.mobile" | "accw.date" | "accw.sent" | "shipq.title" | "shipq.business" | "shipq.business_note" | "shipq.shipping" | "shipq.shipping_note" | "shipq.cancel" | "accw.view" | "accw.accept_all" | "accw.confirm_all" | "accw.correct" | "accw.fix" | "accw.next" | "accw.country" | "accw.branch" | "accw.section" | "accw.category" | "accw.address" | "accw.business" | "accw.shipping" | "act.waiting"
+  | "accw.waiting" | "accw.next_stage" | "accw.hint" | "accw.prepared_by" | "accw.accept" | "accw.reject" | "accw.edit" | "accw.accepted" | "accw.rejected" | "accw.confirm_reject" | "accw.in_chain" | "accw.no_right" | "accw.send" | "accw.failed" | "accw.keep" | "accw.address_gaps" | "accw.filled_form" | "accw.table_title" | "accw.none" | "accw.tick_all" | "accw.name" | "accw.check" | "accw.place" | "accw.mobile" | "accw.date" | "accw.sent" | "shipq.title" | "shipq.business" | "shipq.business_note" | "shipq.shipping" | "shipq.shipping_note" | "shipq.cancel" | "accw.view" | "accw.accept_all" | "accw.confirm_all" | "accw.correct" | "accw.fix" | "accw.next" | "accw.country" | "accw.branch" | "accw.section" | "accw.category" | "accw.address" | "accw.business" | "accw.shipping" | "act.waiting"
   | "asr.currency" | "asr.customers" | "asr.dashboard" | "asr.edit" | "asr.excel" | "asr.expense_accounts"
   | "asr.finance" | "asr.generated_on" | "asr.loading" | "asr.new_account" | "asr.new_account_entry"
   | "asr.new_this_month" | "asr.no_accounts" | "asr.of" | "asr.pdf" | "asr.print" | "asr.print_title"
@@ -38407,6 +38407,7 @@ const en: Dict = {
   "accw.rejected": "Refused. The account is archived.",
   "accw.confirm_reject": "Refuse this account? It will be archived.",
   "accw.in_chain": "This account is decided in Shipping Line account approvals.",
+  "accw.next_stage": "Your approval is saved. The account now waits for the next approver.",
   "accw.no_right": "Your login cannot accept accounts.",
   "accw.send": "Save for acceptance (red)",
   "accw.failed": "It was not saved.",
@@ -76349,6 +76350,7 @@ const ur: Dict = {
   "accw.rejected": "رد ہو گیا۔ اکاؤنٹ بند کر دیا گیا۔",
   "accw.confirm_reject": "کیا یہ اکاؤنٹ رد کرنا ہے؟ یہ بند ہو جائے گا۔",
   "accw.in_chain": "اس اکاؤنٹ کا فیصلہ شپنگ لائن اکاؤنٹ منظوری میں ہوتا ہے۔",
+  "accw.next_stage": "آپ کی منظوری محفوظ ہو گئی۔ اکاؤنٹ اب اگلی منظوری کا انتظار کر رہا ہے۔",
   "accw.no_right": "آپ کے لاگ اِن کو اکاؤنٹ قبول کرنے کی اجازت نہیں۔",
   "accw.send": "قبولیت کے لیے محفوظ کریں (لال)",
   "accw.failed": "یہ محفوظ نہیں ہوا۔",
@@ -114305,6 +114307,7 @@ const ar: Dict = {
   "accw.rejected": "تم الرفض. تمت أرشفة الحساب.",
   "accw.confirm_reject": "هل تريد رفض هذا الحساب؟ ستتم أرشفته.",
   "accw.in_chain": "يُبت في هذا الحساب ضمن موافقات حسابات خط الشحن.",
+  "accw.next_stage": "تم حفظ موافقتك. الحساب الآن بانتظار الموافقة التالية.",
   "accw.no_right": "لا يملك حسابك صلاحية قبول الحسابات.",
   "accw.send": "حفظ بانتظار القبول (أحمر)",
   "accw.failed": "لم يتم الحفظ.",
@@ -152311,6 +152314,7 @@ const fa: Dict = {
   "accw.rejected": "رد شد. حساب بایگانی شد.",
   "accw.confirm_reject": "این حساب رد شود؟ بایگانی خواهد شد.",
   "accw.in_chain": "تصمیم این حساب در تأیید حساب‌های خط کشتیرانی گرفته می‌شود.",
+  "accw.next_stage": "تأیید شما ذخیره شد. حساب اکنون منتظر تأیید بعدی است.",
   "accw.no_right": "ورود شما اجازه پذیرش حساب را ندارد.",
   "accw.send": "ذخیره برای پذیرش (قرمز)",
   "accw.failed": "ذخیره نشد.",
@@ -190315,6 +190319,7 @@ const ps: Dict = {
   "accw.rejected": "رد شو. حساب آرشیف شو.",
   "accw.confirm_reject": "دا حساب رد کړئ؟ آرشیف به شي.",
   "accw.in_chain": "د دې حساب پرېکړه د بار وړلو کرښې د حسابونو په منظورۍ کې کېږي.",
+  "accw.next_stage": "ستاسو منظوري خوندي شوه. حساب اوس بلې منظورۍ ته په تمه دی.",
   "accw.no_right": "ستاسو ننوتل د حساب منلو اجازه نه لري.",
   "accw.send": "د منلو لپاره خوندي کړئ (سور)",
   "accw.failed": "خوندي نه شو.",

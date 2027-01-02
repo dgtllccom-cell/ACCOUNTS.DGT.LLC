@@ -10,10 +10,12 @@ import { useErpScreen } from "@/lib/i18n/use-erp-screen";
 
 export const isWaiting = (status: string | null | undefined) => String(status ?? "").toLowerCase() === "pending_approval";
 
-export async function decideWaitingAccount(accountId: string, action: "accept" | "reject", failed: string): Promise<string | null> {
+/** `onNextStage`: the approval was saved, and the account still waits for the next approver (Shipping Line). */
+export async function decideWaitingAccount(accountId: string, action: "accept" | "reject", failed: string, onNextStage?: () => void): Promise<string | null> {
   try {
     const res = await fetch(`/api/erp/accounting/accounts/${accountId}/acceptance`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
     const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok && action === "accept" && json.data?.status === "pending_approval") onNextStage?.();
     return res.ok && json?.ok ? null : [failed, json?.error?.message].filter(Boolean).join(" ");
   } catch (e) {
     return e instanceof Error ? `${failed} ${e.message}` : failed;
@@ -46,14 +48,14 @@ export function WaitingAccountsPanel({ rows, loading = false, onView, onChanged 
   }, [s.lang]);
   useEffect(() => { void loadDrafts(); }, [loadDrafts]);
   const waiting = [...drafts, ...rows.filter((r) => isWaiting(r.status))].sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")));
-  const [ticked, setTicked] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState(false), [errors, setErrors] = useState<string[]>([]);
+  const [ticked, setTicked] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState(false), [errors, setErrors] = useState<string[]>([]), [passed, setPassed] = useState<string[]>([]);
   const picked = waiting.filter((r) => ticked[r.accountId]), allTicked = waiting.length > 0 && picked.length === waiting.length;
   const place = (r: Waiting) => [r.countryName, r.cityBranchName || r.branchName].filter(Boolean).join(" · ");
   const accept = async (list: Waiting[]) => {
     if (!window.confirm(`${s.t("confirm_all", "Accept these accounts? They become active.")}\n\n${list.map((r) => `• ${r.accountName} (${place(r)})`).join("\n")}`)) return;
-    setBusy(true); const wrong: string[] = [];
-    for (const r of list) { const failed = s.t("failed", "It was not saved."), w = r.draft ? await acceptDraft(r.accountId, failed) : await decideWaitingAccount(r.accountId, "accept", failed); if (w) wrong.push(`${r.accountName}: ${w}`); }
-    setErrors(wrong); setTicked({}); setBusy(false); await Promise.all([loadDrafts(), onChanged()]);
+    setBusy(true); const wrong: string[] = [], next: string[] = [];
+    for (const r of list) { const failed = s.t("failed", "It was not saved."), w = r.draft ? await acceptDraft(r.accountId, failed) : await decideWaitingAccount(r.accountId, "accept", failed, () => next.push(r.accountName)); if (w) wrong.push(`${r.accountName}: ${w}`); }
+    setErrors(wrong); setPassed(next); setTicked({}); setBusy(false); await Promise.all([loadDrafts(), onChanged()]);
   };
   const th = "px-3 py-2 text-start text-xs font-bold whitespace-nowrap", td = "px-3 py-2 align-middle";
   return (
@@ -63,6 +65,7 @@ export function WaitingAccountsPanel({ rows, loading = false, onView, onChanged 
         {waiting.length ? <button type="button" disabled={busy || !picked.length} onClick={() => void accept(picked)} data-testid="accept-all" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#12803f] px-4 text-sm font-bold text-white hover:bg-[#0e6a34] disabled:opacity-50"><CheckCircle2 className="h-4 w-4" aria-hidden />{s.t("accept_all", "Accept all ticked")} <bdi>({picked.length})</bdi></button> : null}
       </div>
       {errors.length ? <div role="alert" className="px-3 pt-2 text-xs font-bold text-red-700">{errors.map((e) => <p key={e} className="m-0">{e}</p>)}</div> : null}
+      {passed.length ? <div role="status" className="px-3 pt-2 text-xs font-bold text-emerald-800">{passed.map((n) => <p key={n} className="m-0"><bdi>{n}</bdi>: {s.t("next_stage", "Your approval is saved. The account now waits for the next approver.")}</p>)}</div> : null}
       {!waiting.length ? <p className="m-0 px-3 py-3 text-sm text-slate-600">{loading ? "…" : s.t("none", "No new account is waiting.")}</p> : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
@@ -95,7 +98,7 @@ export function WaitingAccountsPanel({ rows, loading = false, onView, onChanged 
 /** The red bar on top of an opened account that still waits. Shows nothing for every other account. */
 export function AccountAcceptanceBar({ accountId }: { accountId: string }) {
   const s = useErpScreen("accw");
-  const [info, setInfo] = useState<Info | null>(null), [busy, setBusy] = useState(false), [done, setDone] = useState<"accept" | "reject" | null>(null), [error, setError] = useState("");
+  const [info, setInfo] = useState<Info | null>(null), [busy, setBusy] = useState(false), [done, setDone] = useState<"accept" | "reject" | "next" | null>(null), [error, setError] = useState("");
   const load = useCallback(async () => {
     if (!accountId) return;
     const json = await fetch(`/api/erp/accounting/accounts/${accountId}/acceptance`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
@@ -105,11 +108,12 @@ export function AccountAcceptanceBar({ accountId }: { accountId: string }) {
   const decide = async (action: "accept" | "reject") => {
     if (action === "reject" && !window.confirm(s.t("confirm_reject", "Refuse this account? It will be archived."))) return;
     setBusy(true); setError("");
-    const wrong = await decideWaitingAccount(accountId, action, s.t("failed", "It was not saved."));
+    let result: "accept" | "reject" | "next" = action;
+    const wrong = await decideWaitingAccount(accountId, action, s.t("failed", "It was not saved."), () => { result = "next"; });
     setBusy(false);
-    if (wrong) setError(wrong); else setDone(action);
+    if (wrong) setError(wrong); else setDone(result);
   };
-  if (done) return <div dir={s.dir} role="status" data-testid="account-accepted" className={`mb-3 rounded-lg border px-4 py-3 text-sm font-bold print:hidden ${done === "accept" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-slate-50 text-slate-700"}`}>{done === "accept" ? s.t("accepted", "Accepted. The account is active.") : s.t("rejected", "Refused. The account is archived.")} <Link href={"/dashboard/accounts/setup" as any} className="ms-3 underline">{s.t("next", "Back to the waiting accounts")}</Link></div>;
+  if (done) return <div dir={s.dir} role="status" data-testid="account-accepted" className={`mb-3 rounded-lg border px-4 py-3 text-sm font-bold print:hidden ${done !== "reject" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-slate-50 text-slate-700"}`}>{done === "next" ? s.t("next_stage", "Your approval is saved. The account now waits for the next approver.") : done === "accept" ? s.t("accepted", "Accepted. The account is active.") : s.t("rejected", "Refused. The account is archived.")} <Link href={"/dashboard/accounts/setup" as any} className="ms-3 underline">{s.t("next", "Back to the waiting accounts")}</Link></div>;
   if (!info?.waiting) return null;
   const btn = "inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-sm font-bold disabled:opacity-60";
   return (

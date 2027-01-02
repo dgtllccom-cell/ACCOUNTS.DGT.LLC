@@ -28,8 +28,8 @@ function serial(prefix: string) {
  * Shipping Line cross-branch DR/CR posting: the counterpart to the existing
  * `/api/erp/roznamcha` route, which deliberately rejects shipping/agent branches
  * (assertBusinessCityBranch — Roznamcha is a business ledger there). This route is the
- * shipping-domain equivalent: it targets an enterprise_accounts row already tagged
- * operational_domain 'shipping'/'both' and posts through the SAME canonical engine
+ * shipping-domain equivalent: it targets an active enterprise_accounts row of the
+ * same country (Shipping Line or Business, owner rule 2-Jan-2027) and posts through the SAME canonical engine
  * (postRoznamchaWithErpSession, posting.ts) so the transaction is byte-for-byte a real
  * roznamcha_entries/roznamcha_lines row — no parallel ledger.
  *
@@ -51,9 +51,6 @@ export async function POST(request: NextRequest) {
     if (!account.ledgerId) throw new ApiClientError("This account has no active ledger to post against.", { status: 400 });
     if (!session.isSuperAdmin && account.countryId !== body.countryId) {
       throw new ApiClientError("Account country does not match the posting country.", { status: 400 });
-    }
-    if (account.operationalDomain !== "shipping" && account.operationalDomain !== "both") {
-      throw new ApiClientError("This account is not part of the Shipping operational domain.", { status: 400 });
     }
 
     const isDebit = body.paymentEntryType === "debit";

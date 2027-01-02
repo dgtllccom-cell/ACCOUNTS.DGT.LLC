@@ -611,6 +611,7 @@ export function CashEntryForm({
     ledgerId: string;
     currency: string;
     isOwnBranch: boolean;
+    operationalDomain?: string;
   }>>([]);
   const [loadingCrossBranch, setLoadingCrossBranch] = useState(false);
   const [selectedCrossBranchAccount, setSelectedCrossBranchAccount] = useState<{
@@ -625,6 +626,7 @@ export function CashEntryForm({
     ledgerId: string;
     currency: string;
     isOwnBranch: boolean;
+    operationalDomain?: string;
   } | null>(null);
   const [crossBranchDropdownOpen, setCrossBranchDropdownOpen] = useState(false);
 
@@ -6039,6 +6041,7 @@ export function CashEntryForm({
                                     </div>
                                     <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
                                       <span>🏢 {acc.owningBranchName} ({acc.owningBranchCode})</span>
+                                      <span className="font-bold text-indigo-700 dark:text-indigo-300">{acc.operationalDomain === "shipping" ? tr("accw.shipping", "Shipping Line") : tr("accw.business", "Business")}</span>
                                       {acc.cityName && <span>• {acc.cityName}</span>}
                                       {acc.currency && <span className="font-mono font-bold">• <CurrencyName code={acc.currency} /></span>}
                                     </div>

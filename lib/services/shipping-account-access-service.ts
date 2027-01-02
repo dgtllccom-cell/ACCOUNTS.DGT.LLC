@@ -62,7 +62,7 @@ function project(row: any, session: ErpSession): MinimalAccountView {
   // A shared ("both") account's stored balance mixes Business and Shipping activity — a
   // Shipping-only login must never receive that combined figure; it gets the Shipping-only
   // running balance from the statement instead.
-  const showBalance = (ownBranch || hasFullLedgerView(session)) && !(shippingOnly && row.operational_domain === "both");
+  const showBalance = (ownBranch || hasFullLedgerView(session)) && !(shippingOnly && (row.operational_domain ?? "business") !== "shipping");
   return {
     id: row.id,
     code: row.code,
@@ -109,7 +109,7 @@ export async function searchSameCountryAccounts(
       left join public.ledgers l on l.enterprise_account_id = ea.id and l.deleted_at is null
       where ea.deleted_at is null
         and ea.country_id = ${params.countryId}
-        and ea.operational_domain in ('shipping', 'both')
+        and ea.status = 'active'
         and ${sqlInvestmentAccountVisible(sql, session, "ea.id")}
         and (
           ea.code ilike ${likeValue} or ea.name ilike ${likeValue} or
@@ -149,8 +149,6 @@ export async function getAccountForCrossBranchAccess(session: ErpSession, accoun
   const row = rows?.[0];
   if (!row) return null;
   assertSameCountry(session, row.country_id);
-  const shippingOnlyDetail = !session.isSuperAdmin && !(session.operationalDomains ?? ["business"]).some((d) => d === "business" || d === "both");
-  if (shippingOnlyDetail && (row.operational_domain ?? "business") === "business") return null;
   return project(row, session);
 }
 
@@ -253,10 +251,10 @@ export async function getAccountStatement(
 
   const shippingOnly = !session.isSuperAdmin && !(session.operationalDomains ?? ["business"]).some((d) => d === "business" || d === "both");
   const accountDomain = row.operational_domain ?? "business";
-  if (shippingOnly && accountDomain === "business") return null;
-
-  const mode: StatementMode = fullStatementAllowed(session, row) ? "full" : "own";
-  const domainFilter = shippingOnly ? ("shipping" as const) : null;
+  // On a Business account a Shipping-only login sees only the entries it made itself.
+  const mode: StatementMode = !(shippingOnly && accountDomain === "business") && fullStatementAllowed(session, row) ? "full" : "own";
+  // A Shipping account is shown with every entry on it, also those a Business branch posted; only a shared account is filtered.
+  const domainFilter = shippingOnly && accountDomain === "both" ? ("shipping" as const) : null;
 
   const lines = await withReadPg(async (sql) => sql`
     select rl.id as line_id, rl.debit, rl.credit, rl.currency, rl.usd_amount, rl.description,
