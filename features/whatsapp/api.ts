@@ -127,7 +127,7 @@ export async function sendMessage(
 async function sendForm<T>(url: string, form: FormData): Promise<T> {
   const res = await fetch(url, { method: "POST", body: form });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.ok) throw new Error(json?.error?.message ?? "API error");
+  if (!res.ok || !json?.ok) throw Object.assign(new Error(json?.error?.message ?? "API error"), { code: json?.error?.code });
   return json.data as T;
 }
 

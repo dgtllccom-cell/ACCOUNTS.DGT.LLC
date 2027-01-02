@@ -32,13 +32,14 @@ export function WhatsAppInbox({ session, fill }: Props) {
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [showContact, setShowContact] = useState(true);
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
+  const [noNumber, setNoNumber] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcastRecipients, setBroadcastRecipients] = useState<DirectoryRow[] | undefined>();
   const [accountsOpen, setAccountsOpen] = useState(false);
 
   useEffect(() => {
     fetchWhatsAppAccounts()
-      .then(setAccounts)
+      .then((list) => { setAccounts(list); setNoNumber(!list.some((a) => a.isActive)); })
       .catch((err) => console.error("Error loading accounts:", err));
   }, []);
 
@@ -167,8 +168,8 @@ export function WhatsAppInbox({ session, fill }: Props) {
       <div className={`${activeConversationId ? "hidden md:flex" : "flex"} w-full md:w-[320px] flex-shrink-0 flex-col border-e border-border/50 bg-card/80 backdrop-blur-sm`}>
         {/* Header (phone app only — the dashboard shows the kit's top bar above the panels) */}
         {fill ? (
-        <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#25D366]/15">
               <MessageSquare className="h-4 w-4 text-[#25D366]" />
             </div>
@@ -183,6 +184,12 @@ export function WhatsAppInbox({ session, fill }: Props) {
         </div>
         ) : null}
 
+        {noNumber && !chatError ? (
+          <div role="alert" data-testid="wa-no-number" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+            {tt("wai.no_number", "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.")}{" "}
+            <Link href="/dashboard/messages/whatsapp/setup" className="underline">{tt("wai.open_setup", "Open setup")}</Link>
+          </div>
+        ) : null}
         {chatError ? (
           <div role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
             {chatError}{" "}
