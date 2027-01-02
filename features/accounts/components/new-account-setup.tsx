@@ -2893,7 +2893,7 @@ export function NewAccountSetup({
 
               {/* Contacts: a small type box, a small number box with its own sign, and the + beside it */}
               <div className="space-y-2 border-t border-[#dbe2ec] pt-3 dark:border-slate-700" data-testid="account-contacts">
-                <h3 className="m-0 flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><Phone className="h-4 w-4 text-blue-600" aria-hidden />{getLabel("contacts", lang)}</h3>
+                <h3 className="m-0 flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><Phone className="h-4 w-4 text-blue-600" aria-hidden />{getLabel("contacts", lang)}<button type="button" aria-label={getLabel("addContact", lang)} onClick={() => setContacts([...contacts, { type: "Mobile", value: "" }])} className="ms-auto grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-[#8fa6d8] bg-[#eef2fb] text-[#1b2f7a] sm:hidden"><Plus className="h-4 w-4" aria-hidden /></button></h3>
                 {contacts.map((contact, idx) => {
                   const isCustom = !["Mobile", "WhatsApp", "Email", "Landline", "Office"].includes(contact.type), wrong = contactErrorKey(contact.type, contact.value);
                   const Sign = contact.type === "Email" ? Mail : contact.type === "WhatsApp" ? MessageCircle : contact.type === "Office" ? Briefcase : Phone;
@@ -2901,7 +2901,7 @@ export function NewAccountSetup({
                   return (
                     <div key={idx}>
                       <div className="flex items-center gap-1.5">
-                        <select aria-label={getLabel("type", lang)} value={isCustom ? "Custom" : contact.type} onChange={(e) => change({ type: e.target.value === "Custom" ? "Custom: " : e.target.value })} className={cn(selectClass(), "!w-[7.25rem] shrink-0 px-2 text-xs")}>
+                        <select aria-label={getLabel("type", lang)} value={isCustom ? "Custom" : contact.type} onChange={(e) => change({ type: e.target.value === "Custom" ? "Custom: " : e.target.value })} className={cn(selectClass(), "!w-[5.5rem] shrink-0 px-2 text-xs sm:!w-[7.25rem]")}>
                           <option value="Mobile">{getLabel("mobile", lang)}</option>
                           <option value="WhatsApp">{getLabel("whatsApp", lang)}</option>
                           <option value="Email">{getLabel("email", lang)}</option>
@@ -2921,7 +2921,7 @@ export function NewAccountSetup({
                           />
                         </span>
                         {contacts.length > 1 && <button type="button" aria-label={t(lang, "common.remove", "Remove")} title={t(lang, "common.remove", "Remove")} onClick={() => setContacts(contacts.filter((_, i) => i !== idx))} className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-[#e3b4b0] text-[#b42318] hover:bg-rose-50"><X className="h-4 w-4" aria-hidden /></button>}
-                        {idx === contacts.length - 1 && <button type="button" aria-label={getLabel("addContact", lang)} title={getLabel("addContact", lang)} onClick={() => setContacts([...contacts, { type: "Mobile", value: "" }])} className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-[#8fa6d8] bg-[#eef2fb] text-[#1b2f7a] hover:bg-[#dfe7f8]"><Plus className="h-4 w-4" aria-hidden /></button>}
+                        {idx === contacts.length - 1 && <button type="button" aria-label={getLabel("addContact", lang)} title={getLabel("addContact", lang)} onClick={() => setContacts([...contacts, { type: "Mobile", value: "" }])} className="hidden h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] border border-[#8fa6d8] bg-[#eef2fb] text-[#1b2f7a] hover:bg-[#dfe7f8] sm:grid"><Plus className="h-4 w-4" aria-hidden /></button>}
                       </div>
                       {wrong && <p className="m-0 mt-1 text-[11px] font-semibold text-rose-600">{getLabel(wrong, lang)}</p>}
                     </div>

@@ -54,7 +54,7 @@ export function AccountFormReview({ lang: langProp, account, branch, address, co
         </div>
         <div className="t2">
           <section className="sec"><h3><MapPin className="h-4 w-4" aria-hidden />{P("address", "Address")}{edit("contact")}</h3>
-            <LinkTable cols={[s.t("field", "Field"), s.t("value", "Saved")]} rows={([[P("country", "Country"), w(address.country)], [s.t("state", "State / Province"), address.state], [s.t("city", "City"), address.city], [s.t("postal", "Postal code"), address.postal], [s.t("full_address", "Full address"), address.full]]).map(([k, v]) => [<span key="k" className="whitespace-nowrap">{k}</span>, <b key="v"><bdi>{v || "—"}</bdi></b>])} /></section>
+            <dl className="rounded-lg border border-[#9fb0c6] px-3 py-1">{[[P("country", "Country"), w(address.country)], [s.t("state", "State / Province"), address.state], [s.t("city", "City"), address.city], [s.t("postal", "Postal code"), address.postal], [s.t("full_address", "Full address"), address.full]].map(([k, v]) => <div key={k} className="kv"><dt>{k}</dt><dd><bdi>{v || "—"}</bdi></dd></div>)}</dl></section>
           {table(Phone, s.t("contacts", "Contacts"), "contact", ["#", s.t("contact_type", "Type"), P("number", "Number")], filled.map((c, i) => [String(i + 1), w(c.type), ltr(c.value)]), s.t("no_contacts", "No contact is saved."))}
         </div>
         {show.companies ? table(Building2, P("companies", "Company information"), "linked", ["#", P("company_name", "Company Name"), P("code", "Code"), P("country", "Country")], companies.map((c, i) => [String(i + 1), name(c), ltr(c.code), w(c.country) || "—"]), s.t("no_companies", "No company is linked.")) : null}
