@@ -1122,7 +1122,11 @@ export class LedgerReportService {
 
     // Business-only login on a SHARED ("both") account: Shipping-tagged roznamcha activity is never part of its statement or its
     // opening balance (the mirror of the Shipping-only domain filter of the Shipping statement).
-    if (!investmentLedger && sessionDomainFilter(input.session) === "business") {
+    // An account of one domain is shown with every entry on it: the other domain may post on it (owner rule 2-Jan-2027).
+    const sharedAccount = sessionDomainFilter(input.session) === "business" && ((await withReadPg((sql: any) => sql`
+      select ea.operational_domain from public.enterprise_accounts ea
+      where ea.id = (select l.enterprise_account_id from public.ledgers l where l.id = ${header.ledgerId}::uuid)`)) as any)?.[0]?.operational_domain === "both";
+    if (!investmentLedger && sharedAccount) {
       const notShipping = "operational_domain.is.null,operational_domain.neq.shipping";
       rozQuery = rozQuery.or(notShipping, { foreignTable: "roznamcha_entries" });
       priorRozQuery = priorRozQuery.or(notShipping, { foreignTable: "roznamcha_entries" });

@@ -1,4 +1,4 @@
-import { chainOf } from "@/lib/approval/account-approval-chain";
+import { advanceChain, canDecideChainStage, chainOf } from "@/lib/approval/account-approval-chain";
 import { ApiClientError } from "@/lib/api/response";
 import type { ErpSession } from "@/lib/auth/session";
 import { canApprove } from "@/lib/permissions/middleware";
@@ -6,7 +6,8 @@ import { rowInSessionDomain } from "@/lib/permissions/domain-scope";
 
 /**
  * An account that waits to be accepted (status `pending_approval`): who may decide, and the decision itself.
- * It uses the existing approval_requests / approval_status_history records. Shipping accounts with the two-stage chain keep their own queue.
+ * It uses the existing approval_requests / approval_status_history records. A Shipping Line account with the two-stage chain is decided here
+ * too, by the same rule as its own queue: each approver decides the stage of their role, a Super Admin decides all the stages that are left.
  */
 export type WaitingAccount = { id: string; code: string; name: string; status: string; account_number: string; country_id: string | null; city_branch_id: string | null; operational_domain: string | null; request_id: string | null; request_status: string | null; after_data: unknown; reason: string | null; requested_by: string | null; requested_by_name: string | null; created_at: string; country_name?: string | null; branch_name?: string | null; category?: string | null; contacts?: unknown; full_address?: string | null };
 
@@ -30,8 +31,15 @@ function branchAdminOfAccount(session: ErpSession, a: WaitingAccount): boolean {
   return (session.roles ?? []).includes("city_branch_admin") && Boolean(a.city_branch_id) && (session.cityBranchIds ?? []).includes(String(a.city_branch_id));
 }
 
+/** The stage a chain account waits for, when this login may decide it. */
+function mayDecideStage(session: ErpSession, a: WaitingAccount): boolean {
+  const chain = chainOf(a.after_data), stage = Number(chain?.approvalStage ?? 1), def = chain?.approvalChain?.find((x) => x.stage === stage);
+  return Boolean(def) && a.request_status === "pending" && canDecideChainStage(session, def!.role, { country_id: a.country_id, requested_by: a.requested_by, operational_domain: a.operational_domain });
+}
+
 export function mayAcceptAccount(session: ErpSession, a: WaitingAccount): boolean {
-  return a.status === "pending_approval" && !inTwoStageChain(a) && rowInSessionDomain(session, a.operational_domain)
+  if (inTwoStageChain(a)) return a.status === "pending_approval" && rowInSessionDomain(session, a.operational_domain) && mayDecideStage(session, a);
+  return a.status === "pending_approval" && rowInSessionDomain(session, a.operational_domain)
     && (canApprove(session, a.country_id, a.city_branch_id) || branchAdminOfAccount(session, a));
 }
 
@@ -41,9 +49,18 @@ export async function decideAccount(sql: any, session: ErpSession, id: string, a
     const a = await readWaitingAccount(tx, id, true);
     if (!a) throw new ApiClientError("Account not found.", { status: 404, code: "ACCOUNT_NOT_FOUND" });
     if (a.status !== "pending_approval") throw new ApiClientError("This account is not waiting to be accepted any more.", { status: 409, code: "ACCOUNT_NOT_WAITING" });
-    if (inTwoStageChain(a)) throw new ApiClientError("This shipping account is decided in Shipping Line account approvals.", { status: 409, code: "ACCOUNT_IN_CHAIN" });
     if (!mayAcceptAccount(session, a)) throw new ApiClientError("You are not allowed to accept this account.", { status: 403, code: "FORBIDDEN" });
     const by = session.userId, decided = accept ? "approved" : "rejected";
+    let chain = chainOf(a.after_data);
+    while (accept && chain) {
+      const stage = Number(chain.approvalStage ?? 1), { done, next } = advanceChain(chain, by, note);
+      await tx`update public.approval_requests set after_data = ${tx.json(next)}, updated_at = now() where id = ${a.request_id}::uuid`;
+      if (done) break;
+      const label = chain.approvalChain?.find((x) => x.stage === stage)?.label ?? "approver";
+      await tx`insert into public.approval_status_history (approval_request_id, from_status, to_status, actor_id, note) values (${a.request_id}::uuid, 'pending', 'pending', ${by}::uuid, ${`Stage ${stage} approved (${label}). Waiting for stage ${stage + 1}.${note ? ` ${note}` : ""}`})`;
+      if (!session.isSuperAdmin) return { before: a, status: "pending_approval" };
+      chain = next;
+    }
     await tx`update public.enterprise_accounts set status = ${accept ? "active" : "archived"}, approved_by = ${accept ? by : null}::uuid, updated_at = now() where id = ${id}::uuid`;
     await tx`update public.ledgers set is_active = ${accept}, updated_at = now() where enterprise_account_id = ${id}::uuid and deleted_at is null`;
     if (a.request_id && a.request_status === "pending") {
