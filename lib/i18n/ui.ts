@@ -1519,6 +1519,8 @@ export type UiKey =
   | "war.war2_charges_title"
   | "war.war2_charges_sub"
   | "war.war2_click_country"
+  | "war.empty_hidden"
+  | "war.show_empty_btn"
   | "urw3.branch"
   | "urw3.country"
   | "urw3.created_for"
@@ -25066,6 +25068,8 @@ const en: Dict = {
   "war.war2_charges_title": "Warehouse Charges",
   "war.war2_charges_sub": "Total charges, paid and remaining payment",
   "war.war2_click_country": "Click a country to filter the table",
+  "war.empty_hidden": "{n} warehouses have no goods yet, so they are hidden.",
+  "war.show_empty_btn": "Show them",
   "urw3.branch": "Branch",
   "urw3.country": "Country",
   "urw3.created_for": "User created for",
@@ -63198,6 +63202,8 @@ const ur: Dict = {
   "war.war2_charges_title": "گودام کے اخراجات",
   "war.war2_charges_sub": "کل اخراجات، ادا شدہ اور باقی رقم",
   "war.war2_click_country": "ٹیبل فلٹر کرنے کے لیے ملک پر کلک کریں",
+  "war.empty_hidden": "{n} گوداموں میں ابھی کوئی مال نہیں، اس لیے یہ چھپے ہوئے ہیں۔",
+  "war.show_empty_btn": "انہیں دکھائیں",
   "urw3.branch": "برانچ",
   "urw3.country": "ملک",
   "urw3.created_for": "یوزر کس کے لیے",
@@ -101221,6 +101227,8 @@ const ar: Dict = {
   "war.war2_charges_title": "رسوم المستودع",
   "war.war2_charges_sub": "إجمالي الرسوم والمدفوع والمتبقي",
   "war.war2_click_country": "انقر على دولة لتصفية الجدول",
+  "war.empty_hidden": "{n} مستودعات ليس فيها بضاعة بعد، لذلك هي مخفية.",
+  "war.show_empty_btn": "إظهارها",
   "urw3.branch": "الفرع",
   "urw3.country": "الدولة",
   "urw3.created_for": "المستخدم مُنشأ لـ",
@@ -139245,6 +139253,8 @@ const fa: Dict = {
   "war.war2_charges_title": "هزینه‌های انبار",
   "war.war2_charges_sub": "کل هزینه‌ها، پرداخت‌شده و باقی‌مانده",
   "war.war2_click_country": "برای فیلتر جدول روی کشور کلیک کنید",
+  "war.empty_hidden": "{n} انبار هنوز کالایی ندارند، برای همین پنهان هستند.",
+  "war.show_empty_btn": "نمایش آن‌ها",
   "urw3.branch": "شعبه",
   "urw3.country": "کشور",
   "urw3.created_for": "کاربر ساخته شده برای",
@@ -177268,6 +177278,8 @@ const ps: Dict = {
   "war.war2_charges_title": "د ګدام لګښتونه",
   "war.war2_charges_sub": "ټول لګښتونه، ورکړل شوي او پاتې پیسې",
   "war.war2_click_country": "د جدول د فلټر لپاره په هېواد کلیک وکړئ",
+  "war.empty_hidden": "{n} ګودامونو کې لا مال نشته، نو پټ دي.",
+  "war.show_empty_btn": "هغه وښایاست",
   "urw3.branch": "څانګه",
   "urw3.country": "هېواد",
   "urw3.created_for": "کارن د دې لپاره جوړ شو",
