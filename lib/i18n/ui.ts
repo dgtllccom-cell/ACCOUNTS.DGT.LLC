@@ -6347,6 +6347,8 @@ export type UiKey =
   | "wa.photo"
   | "wa.document"
   | "wa.download"
+  | "wa.err_test_number"
+  | "wa.err_elsewhere"
   | "wa.remove_file"
   | "wa.file_big"
   | "wa.file_type"
@@ -45898,6 +45900,8 @@ const en: Dict = {
   "wa.photo": "Photo",
   "wa.document": "Document",
   "wa.download": "Download",
+  "wa.err_test_number": "This is Meta's test number: it can write only to the 5 numbers listed in Meta. Connect a real number to write to everyone.",
+  "wa.err_elsewhere": "This person already has a chat with the head office or another branch.",
   "wa.remove_file": "Remove file",
   "wa.file_big": "This file is too large. Pictures up to 5 MB, documents up to 16 MB.",
   "wa.file_type": "This file type is not supported. Use a picture (JPG, PNG), PDF, Word, Excel, PowerPoint, TXT or CSV.",
@@ -83538,6 +83542,8 @@ const ur: Dict = {
   "wa.photo": "تصویر",
   "wa.document": "دستاویز",
   "wa.download": "ڈاؤن لوڈ",
+  "wa.err_test_number": "یہ میٹا کا ٹیسٹ نمبر ہے، یہ صرف میٹا میں درج 5 نمبروں کو میسج بھیج سکتا ہے۔ سب کو بھیجنے کے لیے اصلی نمبر جوڑیں۔",
+  "wa.err_elsewhere": "اس شخص کی بات چیت پہلے سے ہیڈ آفس یا کسی اور برانچ کے ساتھ چل رہی ہے۔",
   "wa.remove_file": "فائل ہٹائیں",
   "wa.file_big": "یہ فائل بہت بڑی ہے۔ تصویر 5 MB تک، دستاویز 16 MB تک۔",
   "wa.file_type": "اس قسم کی فائل نہیں چلتی۔ تصویر (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV استعمال کریں۔",
@@ -121513,6 +121519,8 @@ const ar: Dict = {
   "wa.photo": "صورة",
   "wa.document": "مستند",
   "wa.download": "تنزيل",
+  "wa.err_test_number": "هذا رقم اختبار من ميتا، ولا يمكنه المراسلة إلا مع الأرقام الخمسة المسجلة في ميتا. اربط رقماً حقيقياً لمراسلة الجميع.",
+  "wa.err_elsewhere": "لدى هذا الشخص محادثة قائمة مع المكتب الرئيسي أو فرع آخر.",
   "wa.remove_file": "إزالة الملف",
   "wa.file_big": "الملف كبير جداً. الصور حتى 5 ميغابايت والمستندات حتى 16 ميغابايت.",
   "wa.file_type": "نوع الملف غير مدعوم. استخدم صورة (JPG, PNG) أو PDF أو Word أو Excel أو PowerPoint أو TXT أو CSV.",
@@ -159538,6 +159546,8 @@ const fa: Dict = {
   "wa.photo": "عکس",
   "wa.document": "سند",
   "wa.download": "دانلود",
+  "wa.err_test_number": "این شماره آزمایشی متا است و فقط به ۵ شماره ثبت‌شده در متا پیام می‌دهد. برای پیام به همه، یک شماره واقعی وصل کنید.",
+  "wa.err_elsewhere": "این شخص از قبل با دفتر مرکزی یا شعبه دیگری گفتگو دارد.",
   "wa.remove_file": "حذف فایل",
   "wa.file_big": "این فایل بسیار بزرگ است. عکس تا ۵ مگابایت و سند تا ۱۶ مگابایت.",
   "wa.file_type": "این نوع فایل پشتیبانی نمی‌شود. عکس (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV بفرستید.",
@@ -197559,6 +197569,8 @@ const ps: Dict = {
   "wa.photo": "انځور",
   "wa.document": "سند",
   "wa.download": "ډاونلوډ",
+  "wa.err_test_number": "دا د میټا ازمایښتي شمېره ده او یوازې په میټا کې ثبت ۵ شمېرو ته پیغام لېږلی شي. ټولو ته د لېږلو لپاره اصلي شمېره ونښلوئ.",
+  "wa.err_elsewhere": "دا کس له مخکې د مرکزي دفتر یا بلې څانګې سره خبرې لري.",
   "wa.remove_file": "فایل لرې کړئ",
   "wa.file_big": "دا فایل ډیر لوی دی. انځور تر ۵ MB او سند تر ۱۶ MB پورې.",
   "wa.file_type": "دا ډول فایل نه منل کېږي. انځور (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV وکاروئ.",

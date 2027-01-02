@@ -7,7 +7,8 @@ import { canonicalWhatsAppPhone } from "@/lib/whatsapp/phone";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { limitToViewer } from "@/lib/whatsapp/visibility";
+import { pickAccount } from "@/lib/whatsapp/outbound";
+import { canSeeWhatsAppRow, limitToViewer } from "@/lib/whatsapp/visibility";
 import { getRequestLanguage } from "@/lib/i18n/server";
 import { localizeJoinedNames } from "@/lib/i18n/localize-records";
 
@@ -51,6 +52,7 @@ export async function GET(request: NextRequest) {
 
     // Optional filters
     if (status && status !== "all") query = query.eq("status", status);
+    if (searchParams.get("unread") === "1") query = query.gt("unread_count", 0);
     if (accountId) query = query.eq("whatsapp_account_id", accountId);
     if (assignedUserId) query = query.eq("assigned_user_id", assignedUserId);
     if (countryId) query = query.eq("country_id", countryId);
@@ -115,19 +117,8 @@ export async function POST(request: NextRequest) {
 
     const supabase = createSupabaseAdminClient();
 
-    // 1. Find the active/default WhatsApp account matching the user's scope
-    let accountQuery = (supabase as any)
-      .from("whatsapp_accounts")
-      .select("id, country_id, country_branch_id, city_branch_id, scope, is_default")
-      .eq("is_active", true)
-      .is("deleted_at", null);
-
-    accountQuery = limitToViewer(accountQuery, session);
-    
-    const { data: accounts } = await accountQuery;
-    // The Super Admin sends from the company number, not from whichever branch number is listed first.
-    const account = (session.isSuperAdmin ? accounts?.find((a: any) => a.scope === "super_admin") : null)
-      ?? accounts?.find((a: any) => a.is_default) ?? accounts?.[0] ?? null;
+    // 1. The number this person writes from: their own, or the company's
+    const account = await pickAccount(supabase, session);
     if (!account) {
       // Nothing can be sent until a WhatsApp Business number is connected (Messages → WhatsApp → Setup → Connect Account).
       return apiError("NO_WHATSAPP_NUMBER", "No WhatsApp Business number is connected for your scope yet. Open WhatsApp Setup → Connect Account.", 409);
@@ -172,11 +163,15 @@ export async function POST(request: NextRequest) {
     // 3. Create or find conversation
     let { data: conv } = await (supabase as any)
       .from("whatsapp_conversations")
-      .select("id")
+      .select("id, country_id, country_branch_id, city_branch_id")
       .eq("whatsapp_account_id", account.id)
       .eq("contact_id", contact.id)
       .is("deleted_at", null)
       .maybeSingle();
+
+    if (conv && !canSeeWhatsAppRow(session, conv)) {
+      return apiError("CHAT_ELSEWHERE", "This person already has a chat with the head office or another branch.", 409);
+    }
 
     if (!conv) {
       const { data: newConv, error: createConvErr } = await (supabase as any)

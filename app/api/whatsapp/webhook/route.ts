@@ -9,11 +9,12 @@
  * All data is scoped by matching the phone_number_id to the whatsapp_accounts table.
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { matchCustomerByPhone } from "@/lib/whatsapp/customer-match";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { loadWebhookSecrets } from "@/lib/whatsapp/webhook-config";
+import { fetchMetaMedia, keepCopy, plainMime } from "@/lib/whatsapp/media";
 
 // ─── GET: Webhook verification ───────────────────────────────────────────────
 
@@ -92,7 +93,7 @@ async function processWebhookPayload(payload: MetaWebhookPayload) {
 
       const { data: account } = await supabase
         .from("whatsapp_accounts")
-        .select("id, country_id, country_branch_id, city_branch_id, is_active")
+        .select("id, country_id, country_branch_id, city_branch_id, is_active, access_token")
         .eq("phone_number_id", phoneNumberId)
         .is("deleted_at", null)
         .maybeSingle();
@@ -111,7 +112,7 @@ async function processWebhookPayload(payload: MetaWebhookPayload) {
 
       // Process messages
       for (const msg of value.messages ?? []) {
-        await processInboundMessage(supabase, scopeCols, msg, value.contacts?.[0]);
+        await processInboundMessage(supabase, scopeCols, msg, value.contacts?.[0], account.access_token);
       }
 
       // Process status updates
@@ -128,7 +129,8 @@ async function processInboundMessage(
   supabase: any,
   scope: ScopeColumns,
   msg: MetaMessage,
-  contactInfo?: MetaContact
+  contactInfo?: MetaContact,
+  accessToken?: string | null
 ) {
   const phoneNumber = normalizePhone(msg.from);
 
@@ -158,7 +160,7 @@ async function processInboundMessage(
     "whatsapp_conversations",
     { whatsapp_account_id: scope.whatsapp_account_id, contact_id: contact.id },
     { country_id: scope.country_id, country_branch_id: scope.country_branch_id, city_branch_id: scope.city_branch_id },
-    "id"
+    "id, country_id, country_branch_id, city_branch_id"
   );
   await supabase.from("whatsapp_conversations").update({ status: "open" }).eq("id", conversation.id);
 
@@ -171,10 +173,21 @@ async function processInboundMessage(
   if ((count ?? 0) > 0) return; // Already processed
 
   // 4. Build message record
-  const messageRecord = buildMessageRecord(scope, conversation.id, msg);
+  // A chat a branch started on the company's number belongs to that branch, and so does the answer.
+  const owner = { country_id: conversation.country_id, country_branch_id: conversation.country_branch_id, city_branch_id: conversation.city_branch_id };
+  const messageRecord = buildMessageRecord({ ...scope, ...owner }, conversation.id, msg);
 
-  const { error } = await supabase.from("whatsapp_messages").insert(messageRecord);
+  const { data: saved, error } = await supabase.from("whatsapp_messages").insert(messageRecord).select("id").maybeSingle();
   if (error && error.code !== "23505") throw new Error(error.message);
+
+  // A picture, voice message or document: our own copy, fetched once Meta has its answer.
+  const mediaId = (msg.image ?? msg.document ?? msg.audio ?? msg.video ?? msg.sticker)?.id;
+  if (saved && mediaId && accessToken) {
+    after(async () => {
+      const file = await fetchMetaMedia(mediaId, accessToken);
+      if (file) await keepCopy(supabase, { id: saved.id, raw_payload: msg, media_filename: messageRecord.media_filename }, { bytes: file.bytes, mime: plainMime(file.mime ?? messageRecord.media_mime_type ?? "application/octet-stream") });
+    });
+  }
 }
 
 async function findOrCreate(supabase: any, table: string, key: Record<string, string>, rest: Record<string, unknown>, columns: string) {

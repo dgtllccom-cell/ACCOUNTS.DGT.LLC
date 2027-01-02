@@ -5,6 +5,7 @@ import { requireErpSession } from "@/lib/auth/session";
 import { readDocumentFileBuffer } from "@/lib/documents/document-storage";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { safeFileName } from "@/lib/whatsapp/files";
+import { fetchMetaMedia, keepCopy, plainMime } from "@/lib/whatsapp/media";
 import { canSeeWhatsAppRow } from "@/lib/whatsapp/visibility";
 
 // A picture or document of a chat message: the copy we sent, or the file the customer sent, fetched from Meta.
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     if (!row || !canSeeWhatsAppRow(session, row)) return notFound();
 
     let bytes: Buffer | null = null;
-    let mime: string = row.media_mime_type ?? "application/octet-stream";
+    let mime: string = plainMime(row.media_mime_type ?? "application/octet-stream");
     const storageKey = row.raw_payload?.storage_key;
     if (storageKey) {
       bytes = await readDocumentFileBuffer(storageKey);
@@ -38,14 +39,11 @@ export async function GET(request: NextRequest, { params }: Params) {
       const mediaId = row.raw_payload?.[row.message_type]?.id;
       const token = row.whatsapp_accounts?.access_token;
       if (mediaId && token) {
-        const headers = { Authorization: `Bearer ${token}` };
-        const info = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(mediaId)}`, { headers, signal: AbortSignal.timeout(30_000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        if (info?.url && new URL(info.url).protocol === "https:") {
-          const file = await fetch(info.url, { headers, signal: AbortSignal.timeout(60_000) }).catch(() => null);
-          if (file?.ok) {
-            bytes = Buffer.from(await file.arrayBuffer());
-            mime = info.mime_type ?? mime;
-          }
+        const file = await fetchMetaMedia(mediaId, token);
+        if (file) {
+          bytes = file.bytes;
+          mime = plainMime(file.mime ?? mime);
+          await keepCopy(supabase, { id: messageId, raw_payload: row.raw_payload, media_filename: row.media_filename }, { bytes, mime });
         }
       }
     }

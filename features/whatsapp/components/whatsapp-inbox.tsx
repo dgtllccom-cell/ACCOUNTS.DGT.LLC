@@ -13,6 +13,8 @@ import { ContactPanel } from "./contact-panel";
 import { useConversations } from "../hooks/use-conversations";
 import { useMessages } from "../hooks/use-messages";
 import { useWhatsAppRealtime } from "../hooks/use-realtime";
+import { sendProblem } from "../utils/send-problem";
+import { useLiveRefresh } from "../hooks/use-live-refresh";
 import { fetchWhatsAppAccounts, startNewConversation } from "../api";
 import type { WhatsAppAccount, WhatsAppConversation } from "../types";
 import type { ErpSession } from "@/lib/auth/session";
@@ -30,7 +32,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
   const lang = useActiveLanguage();
   const tt = (key: string, fallback: string) => t(lang, key as never, fallback);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-  const [showContact, setShowContact] = useState(true);
+  const [showContact, setShowContact] = useState(false);
   const [accounts, setAccounts] = useState<WhatsAppAccount[]>([]);
   const [noNumber, setNoNumber] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
@@ -57,6 +59,8 @@ export function WhatsAppInbox({ session, fill }: Props) {
       refreshConversations();
     } catch (err) {
       const code = (err as { code?: string })?.code;
+      const known = sendProblem(null, code);
+      if (known) { setChatError(tt(...known)); return; }
       setChatError(code === "NO_WHATSAPP_NUMBER"
         ? tt("wai.no_number", "No WhatsApp Business number is connected yet, so messages cannot be sent. Open WhatsApp Setup → Connect Account.")
         : err instanceof Error ? err.message : tt("wai.start_failed", "Could not start the chat."));
@@ -69,6 +73,7 @@ export function WhatsAppInbox({ session, fill }: Props) {
     isLoading: convLoading,
     applyFilters,
     refresh: refreshConversations,
+    refreshQuietly,
     setConversations
   } = useConversations({ status: "all", limit: 25 });
 
@@ -80,6 +85,8 @@ export function WhatsAppInbox({ session, fill }: Props) {
     const params = new URLSearchParams(window.location.search);
     const phone = params.get("phone")?.trim();
     const name = params.get("name")?.trim().slice(0, 200) || undefined;
+    const conversation = params.get("conversation");
+    if (conversation) setActiveConversationId(conversation);
     const given = takeHandover();
     if (given && (given.phone || given.text)) setHandover(given);
     if (phone || given?.phone) void handleNewChat(phone || given!.phone, name);
@@ -95,8 +102,12 @@ export function WhatsAppInbox({ session, fill }: Props) {
     error: msgError,
     send,
     sendAttachment,
-    loadMore
+    loadMore,
+    refresh: refreshMessages
   } = useMessages(activeConversationId);
+
+  // The list and the open chat look for news by themselves, so nobody has to press Refresh.
+  useLiveRefresh(() => { void refreshQuietly(); void refreshMessages(); });
 
   // Live updates via Supabase Realtime
   const handleNewMessage = useCallback(

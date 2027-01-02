@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { WhatsAppConversation, ConversationFilters } from "../types";
 import { fetchConversations } from "../api";
 
@@ -41,5 +41,16 @@ export function useConversations(initialFilters: ConversationFilters = {}) {
 
   const refresh = useCallback(() => load(filters), [filters, load]);
 
-  return { conversations, pagination, filters, isLoading, error, applyFilters, goToPage, refresh, setConversations };
+  /** A background look: no spinner, a failed one is simply tried again, and an answer for an older filter is dropped. */
+  const current = useRef(filters);
+  current.current = filters;
+  const refreshQuietly = useCallback(async () => {
+    const asked = current.current;
+    const result = await fetchConversations(asked).catch(() => null);
+    if (!result || current.current !== asked) return;
+    setConversations(result.conversations);
+    setPagination(result.pagination);
+  }, []);
+
+  return { conversations, pagination, filters, isLoading, error, applyFilters, goToPage, refresh, refreshQuietly, setConversations };
 }

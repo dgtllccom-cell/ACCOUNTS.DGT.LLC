@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       storeSentFile(bytes, checked.mime, file.name),
     ]);
     const sent = await deliver(supabase, {
-      account: conv.whatsapp_accounts,
+      account: { ...conv.whatsapp_accounts, country_id: conv.country_id, country_branch_id: conv.country_branch_id, city_branch_id: conv.city_branch_id },
       conversationId: id,
       userId: session.userId,
       to: conv.whatsapp_contacts.phone_number,

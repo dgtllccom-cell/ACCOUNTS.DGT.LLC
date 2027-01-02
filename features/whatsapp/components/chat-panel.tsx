@@ -10,6 +10,7 @@ import { SendMessageForm } from "./send-message-form";
 import { MessageBubble } from "./message-bubble";
 import { StatusBadge } from "./status-badge";
 import { updateConversation } from "../api";
+import { sendProblem } from "../utils/send-problem";
 import { useActiveLanguage } from "@/lib/i18n/use-active-language";
 import { t } from "@/lib/i18n/ui";
 
@@ -167,7 +168,7 @@ export function ChatPanel({
         {error && (
           <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
-            {error}
+            {(() => { const known = sendProblem(error); return known ? tt(...known) : error; })()}
           </div>
         )}
 

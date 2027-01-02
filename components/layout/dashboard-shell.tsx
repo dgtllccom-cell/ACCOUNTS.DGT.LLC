@@ -5,6 +5,7 @@ import { sidebarTree } from "@/lib/navigation/sidebar";
 import { DashboardFrame } from "@/components/layout/dashboard-frame";
 import { InstallAppBanner } from "@/components/layout/install-app-banner";
 import { DgtConnectWidget } from "@/features/dgt-connect/dgt-connect-widget";
+import { WhatsAppAlert } from "@/features/whatsapp/components/whatsapp-alert";
 import { NativeAppShell } from "@/components/layout/native-app-shell";
 import { TableTokenGuard } from "@/components/layout/table-token-guard";
 import type { MenuPosition } from "@/lib/ui/menu-layout-model";
@@ -65,6 +66,7 @@ export function DashboardShell({
         {children}
       </DashboardFrame>
       {!isDemoMode && currentUserId ? <DgtConnectWidget currentUserId={currentUserId} /> : null}
+      {!isDemoMode && currentUserId ? <WhatsAppAlert /> : null}
       <NativeAppShell />
       <TableTokenGuard />
     </div>
