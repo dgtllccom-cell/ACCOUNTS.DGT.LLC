@@ -2926,6 +2926,10 @@ export type UiKey =
   | "lgdet.debit_only"
   | "lgdet.open_by_no"
   | "lgdet.open_btn"
+  | "ls.cancel_bill"
+  | "ls.cancel_reason"
+  | "ls.cancel_confirm"
+  | "ls.cancel_failed"
   | "bankled.title"
   | "bankled.note"
   | "bankled.col_no"
@@ -32506,6 +32510,10 @@ const en: Dict = {
   "lgdet.debit_only": "Debit only",
   "lgdet.open_by_no": "Open any account by its number",
   "lgdet.open_btn": "Open",
+  "ls.cancel_bill": "Cancel Bill (with reversal)",
+  "ls.cancel_reason": "Why is this bill cancelled? Its ledger entries and receipts will be reversed and its stock returned.",
+  "ls.cancel_confirm": "Cancel this bill now? This cannot be undone.",
+  "ls.cancel_failed": "The bill was not cancelled.",
   "bankled.title": "Bank accounts in the ledger",
   "bankled.note": "From the Roznamcha entries, in each account's own currency.",
   "bankled.col_no": "Account No.",
@@ -70876,6 +70884,10 @@ const ur: Dict = {
   "lgdet.debit_only": "صرف ڈیبٹ",
   "lgdet.open_by_no": "اکاؤنٹ نمبر لکھ کر کوئی بھی اکاؤنٹ کھولیں",
   "lgdet.open_btn": "کھولیں",
+  "ls.cancel_bill": "بل منسوخ کریں (واپسی کے ساتھ)",
+  "ls.cancel_reason": "یہ بل کیوں منسوخ ہو رہا ہے؟ اس کی لیجر انٹریاں اور وصولیاں الٹ دی جائیں گی اور اسٹاک واپس آ جائے گا۔",
+  "ls.cancel_confirm": "کیا یہ بل ابھی منسوخ کریں؟ یہ واپس نہیں ہو سکتا۔",
+  "ls.cancel_failed": "بل منسوخ نہیں ہوا۔",
   "bankled.title": "لیجر میں بینک اکاؤنٹ",
   "bankled.note": "روزنامچہ کی انٹریوں سے، ہر اکاؤنٹ کی اپنی کرنسی میں۔",
   "bankled.col_no": "اکاؤنٹ نمبر",
@@ -108812,6 +108824,10 @@ const ar: Dict = {
   "lgdet.debit_only": "المدين فقط",
   "lgdet.open_by_no": "افتح أي حساب برقمه",
   "lgdet.open_btn": "فتح",
+  "ls.cancel_bill": "إلغاء الفاتورة (مع القيد العكسي)",
+  "ls.cancel_reason": "لماذا تُلغى هذه الفاتورة؟ ستُعكس قيودها في الدفتر ومقبوضاتها ويُعاد مخزونها.",
+  "ls.cancel_confirm": "هل تُلغى هذه الفاتورة الآن؟ لا يمكن التراجع عن ذلك.",
+  "ls.cancel_failed": "لم تُلغَ الفاتورة.",
   "bankled.title": "الحسابات البنكية في دفتر الأستاذ",
   "bankled.note": "من قيود الروزنامچة، بعملة كل حساب.",
   "bankled.col_no": "رقم الحساب",
@@ -146738,6 +146754,10 @@ const fa: Dict = {
   "lgdet.debit_only": "فقط بدهکار",
   "lgdet.open_by_no": "هر حسابی را با شماره‌اش باز کنید",
   "lgdet.open_btn": "باز کردن",
+  "ls.cancel_bill": "لغو صورتحساب (با برگشت)",
+  "ls.cancel_reason": "چرا این صورتحساب لغو می‌شود؟ ثبت‌های دفتر و دریافت‌هایش برگشت می‌خورد و کالایش بازمی‌گردد.",
+  "ls.cancel_confirm": "این صورتحساب همین حالا لغو شود؟ این کار برگشت‌پذیر نیست.",
+  "ls.cancel_failed": "صورتحساب لغو نشد.",
   "bankled.title": "حساب‌های بانکی در دفتر کل",
   "bankled.note": "از ثبت‌های روزنامچه، به ارز خود هر حساب.",
   "bankled.col_no": "شماره حساب",
@@ -184702,6 +184722,10 @@ const ps: Dict = {
   "lgdet.debit_only": "یوازې ډیبټ",
   "lgdet.open_by_no": "هر حساب د شمېرې په لیکلو پرانیزئ",
   "lgdet.open_btn": "پرانیزئ",
+  "ls.cancel_bill": "بیل لغوه کړئ (له بېرته ګرځولو سره)",
+  "ls.cancel_reason": "دا بیل ولې لغوه کېږي؟ د لیجر ثبتونه او ترلاسه شوې پیسې یې بېرته ګرځي او مال یې بېرته راځي.",
+  "ls.cancel_confirm": "دا بیل اوس لغوه شي؟ دا بېرته نه شي کېدای.",
+  "ls.cancel_failed": "بیل لغوه نه شو.",
   "bankled.title": "په لیجر کې بانکي حسابونه",
   "bankled.note": "د روزنامچې له ثبتونو، د هر حساب په خپله اسعارو کې.",
   "bankled.col_no": "د حساب شمېره",
