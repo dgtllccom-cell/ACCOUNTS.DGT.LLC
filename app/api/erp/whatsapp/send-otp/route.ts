@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiOk, handleApiError } from "@/lib/api/response";
 import { requireErpSession } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { freeState, PAID_TEXT } from "@/lib/whatsapp/free-only";
 import { getSystemMetaConfig } from "@/lib/services/meta-whatsapp-config";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +69,16 @@ export async function POST(request: NextRequest) {
 
     // If Meta Cloud API credentials exist, send via official Meta Graph API to target phone
     if (!isFakeToken && !isFakePnid) {
+      const { data: chat } = await (admin as any)
+        .from("whatsapp_conversations")
+        .select("id, whatsapp_account_id, whatsapp_accounts!inner(phone_number_id), whatsapp_contacts!inner(phone_number)")
+        .eq("whatsapp_accounts.phone_number_id", phoneNumberId)
+        .in("whatsapp_contacts.phone_number", [formattedPhone, `+${formattedPhone}`])
+        .limit(1)
+        .maybeSingle();
+      const reason = chat ? (await freeState(admin, { accountId: chat.whatsapp_account_id, conversationId: chat.id })).reason : "WINDOW_CLOSED";
+      if (reason) return apiOk({ success: false, metaDelivered: false, error: PAID_TEXT[reason] });
+
       console.log(`[Official Meta OTP Send] Sending code to +${formattedPhone} via Meta Graph API`);
 
       const metaRes = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}/messages`, {

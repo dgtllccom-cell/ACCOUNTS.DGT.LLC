@@ -6349,6 +6349,14 @@ export type UiKey =
   | "wa.download"
   | "wa.err_test_number"
   | "wa.err_elsewhere"
+  | "wa.free_own"
+  | "wa.free_window"
+  | "wa.free_limit"
+  | "wa.free_window_hint"
+  | "wa.free_limit_hint"
+  | "wa.free_file"
+  | "wa.free_rule"
+  | "wa.free_used"
   | "wa.remove_file"
   | "wa.file_big"
   | "wa.file_type"
@@ -45902,6 +45910,14 @@ const en: Dict = {
   "wa.download": "Download",
   "wa.err_test_number": "This is Meta's test number: it can write only to the 5 numbers listed in Meta. Connect a real number to write to everyone.",
   "wa.err_elsewhere": "This person already has a chat with the head office or another branch.",
+  "wa.free_own": "Send free from my WhatsApp",
+  "wa.free_window": "Not sent, because it would cost money: this person has not written to you in the last 24 hours. Send it free from your own WhatsApp.",
+  "wa.free_limit": "Not sent, because it would cost money: this month's free messages are used up. Send it free from your own WhatsApp.",
+  "wa.free_window_hint": "This person has not written in the last 24 hours, so sending from the ERP would cost money. Write here and press the green button: your own WhatsApp opens with the message, press Send there. It is free.",
+  "wa.free_limit_hint": "This month's free messages from the ERP are used up. Write here and press the green button: your own WhatsApp opens with the message, press Send there. It is free.",
+  "wa.free_file": "Attach the file yourself in WhatsApp.",
+  "wa.free_rule": "Only free messages go from here: to people who wrote to you in the last 24 hours. For the others a green button opens your own WhatsApp with the message ready.",
+  "wa.free_used": "Free answers this month",
   "wa.remove_file": "Remove file",
   "wa.file_big": "This file is too large. Pictures up to 5 MB, documents up to 16 MB.",
   "wa.file_type": "This file type is not supported. Use a picture (JPG, PNG), PDF, Word, Excel, PowerPoint, TXT or CSV.",
@@ -83544,6 +83560,14 @@ const ur: Dict = {
   "wa.download": "ڈاؤن لوڈ",
   "wa.err_test_number": "یہ میٹا کا ٹیسٹ نمبر ہے، یہ صرف میٹا میں درج 5 نمبروں کو میسج بھیج سکتا ہے۔ سب کو بھیجنے کے لیے اصلی نمبر جوڑیں۔",
   "wa.err_elsewhere": "اس شخص کی بات چیت پہلے سے ہیڈ آفس یا کسی اور برانچ کے ساتھ چل رہی ہے۔",
+  "wa.free_own": "میرے واٹس ایپ سے فری بھیجیں",
+  "wa.free_window": "نہیں بھیجا گیا، کیونکہ اس پر پیسہ لگتا: اس شخص نے پچھلے 24 گھنٹوں میں آپ کو نہیں لکھا۔ اسے اپنے واٹس ایپ سے فری بھیجیں۔",
+  "wa.free_limit": "نہیں بھیجا گیا، کیونکہ اس پر پیسہ لگتا: اس مہینے کے فری میسج ختم ہو گئے ہیں۔ اسے اپنے واٹس ایپ سے فری بھیجیں۔",
+  "wa.free_window_hint": "اس شخص نے پچھلے 24 گھنٹوں میں نہیں لکھا، اس لیے ERP سے بھیجنے پر پیسہ لگے گا۔ یہاں لکھیں اور سبز بٹن دبائیں: آپ کا اپنا واٹس ایپ اسی میسج کے ساتھ کھلے گا، وہاں Send دبائیں۔ یہ فری ہے۔",
+  "wa.free_limit_hint": "ERP سے اس مہینے کے فری میسج ختم ہو گئے ہیں۔ یہاں لکھیں اور سبز بٹن دبائیں: آپ کا اپنا واٹس ایپ اسی میسج کے ساتھ کھلے گا، وہاں Send دبائیں۔ یہ فری ہے۔",
+  "wa.free_file": "فائل واٹس ایپ میں خود لگائیں۔",
+  "wa.free_rule": "یہاں سے صرف فری میسج جاتے ہیں: انہیں جنہوں نے پچھلے 24 گھنٹوں میں آپ کو لکھا ہو۔ باقیوں کے لیے سبز بٹن آپ کا اپنا واٹس ایپ تیار میسج کے ساتھ کھولتا ہے۔",
+  "wa.free_used": "اس مہینے کے فری جواب",
   "wa.remove_file": "فائل ہٹائیں",
   "wa.file_big": "یہ فائل بہت بڑی ہے۔ تصویر 5 MB تک، دستاویز 16 MB تک۔",
   "wa.file_type": "اس قسم کی فائل نہیں چلتی۔ تصویر (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV استعمال کریں۔",
@@ -121521,6 +121545,14 @@ const ar: Dict = {
   "wa.download": "تنزيل",
   "wa.err_test_number": "هذا رقم اختبار من ميتا، ولا يمكنه المراسلة إلا مع الأرقام الخمسة المسجلة في ميتا. اربط رقماً حقيقياً لمراسلة الجميع.",
   "wa.err_elsewhere": "لدى هذا الشخص محادثة قائمة مع المكتب الرئيسي أو فرع آخر.",
+  "wa.free_own": "أرسل مجاناً من واتساب الخاص بي",
+  "wa.free_window": "لم تُرسل لأنها ستكلف مالاً: لم يراسلك هذا الشخص خلال آخر 24 ساعة. أرسلها مجاناً من واتساب الخاص بك.",
+  "wa.free_limit": "لم تُرسل لأنها ستكلف مالاً: انتهت الرسائل المجانية لهذا الشهر. أرسلها مجاناً من واتساب الخاص بك.",
+  "wa.free_window_hint": "لم يكتب هذا الشخص خلال آخر 24 ساعة، لذا فإن الإرسال من النظام سيكلف مالاً. اكتب هنا واضغط الزر الأخضر: يفتح واتساب الخاص بك والرسالة جاهزة، فاضغط إرسال هناك. هذا مجاني.",
+  "wa.free_limit_hint": "انتهت الرسائل المجانية من النظام لهذا الشهر. اكتب هنا واضغط الزر الأخضر: يفتح واتساب الخاص بك والرسالة جاهزة، فاضغط إرسال هناك. هذا مجاني.",
+  "wa.free_file": "أرفق الملف بنفسك في واتساب.",
+  "wa.free_rule": "من هنا تُرسل الرسائل المجانية فقط: إلى من راسلك خلال آخر 24 ساعة. وللآخرين يفتح زر أخضر واتساب الخاص بك والرسالة جاهزة.",
+  "wa.free_used": "الردود المجانية هذا الشهر",
   "wa.remove_file": "إزالة الملف",
   "wa.file_big": "الملف كبير جداً. الصور حتى 5 ميغابايت والمستندات حتى 16 ميغابايت.",
   "wa.file_type": "نوع الملف غير مدعوم. استخدم صورة (JPG, PNG) أو PDF أو Word أو Excel أو PowerPoint أو TXT أو CSV.",
@@ -159548,6 +159580,14 @@ const fa: Dict = {
   "wa.download": "دانلود",
   "wa.err_test_number": "این شماره آزمایشی متا است و فقط به ۵ شماره ثبت‌شده در متا پیام می‌دهد. برای پیام به همه، یک شماره واقعی وصل کنید.",
   "wa.err_elsewhere": "این شخص از قبل با دفتر مرکزی یا شعبه دیگری گفتگو دارد.",
+  "wa.free_own": "ارسال رایگان از واتس‌اپ من",
+  "wa.free_window": "ارسال نشد چون هزینه داشت: این شخص در ۲۴ ساعت گذشته به شما ننوشته است. آن را رایگان از واتس‌اپ خودتان بفرستید.",
+  "wa.free_limit": "ارسال نشد چون هزینه داشت: پیام‌های رایگان این ماه تمام شده است. آن را رایگان از واتس‌اپ خودتان بفرستید.",
+  "wa.free_window_hint": "این شخص در ۲۴ ساعت گذشته ننوشته است، پس ارسال از سیستم هزینه دارد. اینجا بنویسید و دکمه سبز را بزنید: واتس‌اپ خودتان با همین پیام باز می‌شود، آنجا ارسال را بزنید. رایگان است.",
+  "wa.free_limit_hint": "پیام‌های رایگان این ماه از سیستم تمام شده است. اینجا بنویسید و دکمه سبز را بزنید: واتس‌اپ خودتان با همین پیام باز می‌شود، آنجا ارسال را بزنید. رایگان است.",
+  "wa.free_file": "فایل را خودتان در واتس‌اپ پیوست کنید.",
+  "wa.free_rule": "از اینجا فقط پیام‌های رایگان می‌رود: به کسانی که در ۲۴ ساعت گذشته به شما نوشته‌اند. برای بقیه دکمه سبز واتس‌اپ خودتان را با پیام آماده باز می‌کند.",
+  "wa.free_used": "پاسخ‌های رایگان این ماه",
   "wa.remove_file": "حذف فایل",
   "wa.file_big": "این فایل بسیار بزرگ است. عکس تا ۵ مگابایت و سند تا ۱۶ مگابایت.",
   "wa.file_type": "این نوع فایل پشتیبانی نمی‌شود. عکس (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV بفرستید.",
@@ -197571,6 +197611,14 @@ const ps: Dict = {
   "wa.download": "ډاونلوډ",
   "wa.err_test_number": "دا د میټا ازمایښتي شمېره ده او یوازې په میټا کې ثبت ۵ شمېرو ته پیغام لېږلی شي. ټولو ته د لېږلو لپاره اصلي شمېره ونښلوئ.",
   "wa.err_elsewhere": "دا کس له مخکې د مرکزي دفتر یا بلې څانګې سره خبرې لري.",
+  "wa.free_own": "زما له واټساپ څخه وړیا ولېږئ",
+  "wa.free_window": "ونه لېږل شو، ځکه پیسې پرې لګېدې: دې کس په تېرو ۲۴ ساعتونو کې تاسو ته نه دي لیکلي. له خپل واټساپ څخه یې وړیا ولېږئ.",
+  "wa.free_limit": "ونه لېږل شو، ځکه پیسې پرې لګېدې: د دې میاشتې وړیا پیغامونه خلاص شوي دي. له خپل واټساپ څخه یې وړیا ولېږئ.",
+  "wa.free_window_hint": "دې کس په تېرو ۲۴ ساعتونو کې نه دي لیکلي، نو له سیستم څخه لېږل پیسې غواړي. دلته ولیکئ او شنه تڼۍ کېکاږئ: ستاسو خپل واټساپ له همدې پیغام سره پرانیستل کېږي، هلته لېږل کېکاږئ. دا وړیا دی.",
+  "wa.free_limit_hint": "له سیستم څخه د دې میاشتې وړیا پیغامونه خلاص شوي دي. دلته ولیکئ او شنه تڼۍ کېکاږئ: ستاسو خپل واټساپ له همدې پیغام سره پرانیستل کېږي، هلته لېږل کېکاږئ. دا وړیا دی.",
+  "wa.free_file": "فایل په واټساپ کې پخپله ونښلوئ.",
+  "wa.free_rule": "له دې ځایه یوازې وړیا پیغامونه ځي: هغو ته چې په تېرو ۲۴ ساعتونو کې یې تاسو ته لیکلي وي. د نورو لپاره شنه تڼۍ ستاسو خپل واټساپ له چمتو پیغام سره پرانیزي.",
+  "wa.free_used": "د دې میاشتې وړیا ځوابونه",
   "wa.remove_file": "فایل لرې کړئ",
   "wa.file_big": "دا فایل ډیر لوی دی. انځور تر ۵ MB او سند تر ۱۶ MB پورې.",
   "wa.file_type": "دا ډول فایل نه منل کېږي. انځور (JPG، PNG)، PDF، Word، Excel، PowerPoint، TXT یا CSV وکاروئ.",

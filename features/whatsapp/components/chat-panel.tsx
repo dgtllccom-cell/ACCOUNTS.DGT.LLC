@@ -171,7 +171,8 @@ export function ChatPanel({
           onSendFile={onSendFile}
           isSending={isSending}
           conversationStatus={conv.status}
-          windowExpiresAt={conv.windowExpiresAt}
+          free={detail.free}
+          phone={conv.contact?.phoneNumber ?? ""}
           initialText={initialText}
         />
       </div>
