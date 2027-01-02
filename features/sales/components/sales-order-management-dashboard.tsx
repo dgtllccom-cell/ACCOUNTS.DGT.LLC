@@ -4,7 +4,7 @@ import { DemoListBar } from "@/components/design/demo-kit";
 import { pl } from "@/lib/reports/print-label";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeDollarSign, Copy, Edit3, Eye, FileText, MoreVertical, Printer } from "lucide-react";
+import { Ban, BadgeDollarSign, Copy, Edit3, Eye, FileText, MoreVertical, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { openSalesA4ReportWindow } from "@/lib/reports/open-sales-a4-report-window";
 import { apiGet, apiPatch } from "@/lib/api/client";
@@ -215,6 +215,23 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
   }
 
   // Load orders
+  // Owner rule 2-Jan-2027: an admin can cancel any sales bill from the list. A draft is simply removed; a posted bill has its
+  // ledger entries and receipts reversed and its lot stock returned, all in one step on the server.
+  const canCancelBills = scope.isSuperAdmin || scope.roles.some((r) => ["business_super_admin", "country_admin", "main_branch_admin", "city_branch_admin"].includes(r));
+  async function cancelBill(order: SalesOrder) {
+    const reason = window.prompt(t(activeLang, "ls.cancel_reason", "Why is this bill cancelled? Its ledger entries and receipts will be reversed and its stock returned."));
+    if (!reason || reason.trim().length < 3) return;
+    if (!window.confirm(t(activeLang, "ls.cancel_confirm", "Cancel this bill now? This cannot be undone."))) return;
+    try {
+      const res = await fetch(`/api/erp/sales/orders/${encodeURIComponent(order.id)}/cancel`, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ reason: reason.trim() }) });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || j?.ok === false) throw new Error(j?.error?.message || t(activeLang, "ls.cancel_failed", "The bill was not cancelled."));
+      await loadOrders();
+    } catch (e: any) {
+      window.alert(e?.message || t(activeLang, "ls.cancel_failed", "The bill was not cancelled."));
+    }
+  }
+
   async function loadOrders(offset = 0) {
     const version = ++requestVersion.current;
     setLoading(true);
@@ -739,6 +756,13 @@ export function SalesOrderManagementDashboard({ initialStage, transferOnly = fal
                                 <Copy aria-hidden="true" className="h-4 w-4 shrink-0" />
                                 {invoiceDuplicateLabel}
                               </Button>
+                              {canCancelBills && (
+                                <Button type="button" variant="ghost" className={`${ACTION_ITEM} text-rose-700`} data-testid="so-cancel-bill"
+                                  onClick={() => { setOpenActionsId(null); void cancelBill(order); }}>
+                                  <Ban aria-hidden="true" className="h-4 w-4 shrink-0" />
+                                  {t(activeLang, "ls.cancel_bill", "Cancel Bill (with reversal)")}
+                                </Button>
+                              )}
                             </PopoverContent>
                           </Popover>
                           </>}
